@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import {
   ArrowUp,
   Contact,
@@ -47,12 +48,6 @@ interface OfficeAddress {
   isEditing: boolean;
 }
 
-interface QuickLink {
-  id: string;
-  label: string;
-  href: string;
-}
-
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 export default function SettingsPage() {
@@ -75,13 +70,6 @@ export default function SettingsPage() {
     { id: uid(), title: 'Head Office', street: 'Plot No. 1, Sector 5', city: 'Gurugram', state: 'Haryana', zipCode: '122001', mapLink: '', isEditing: false },
   ]);
 
-  const [quickLinks, setQuickLinks] = useState<QuickLink[]>([
-    { id: uid(), label: 'Appliance Repair', href: '/services/refrigerator-service' },
-    { id: uid(), label: 'Home Cleaning', href: '/home-cleaning' },
-  ]);
-  const [newLinkLabel, setNewLinkLabel] = useState('');
-  const [newLinkHref, setNewLinkHref] = useState('');
-  const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -143,29 +131,6 @@ export default function SettingsPage() {
   const startEditingAddress = (id: string) => setAddresses((prev) => prev.map((a) => (a.id === id ? { ...a, isEditing: true } : a)));
   const removeAddress = (id: string) => setAddresses((prev) => prev.filter((a) => a.id !== id));
 
-  // Quick links
-  const submitLink = () => {
-    if (!newLinkLabel.trim() || !newLinkHref.trim()) return;
-    if (editingLinkId) {
-      setQuickLinks((prev) => prev.map((l) => (l.id === editingLinkId ? { ...l, label: newLinkLabel, href: newLinkHref } : l)));
-      setEditingLinkId(null);
-    } else {
-      setQuickLinks((prev) => [...prev, { id: uid(), label: newLinkLabel, href: newLinkHref }]);
-    }
-    setNewLinkLabel('');
-    setNewLinkHref('');
-  };
-  const startEditingLink = (link: QuickLink) => {
-    setEditingLinkId(link.id);
-    setNewLinkLabel(link.label);
-    setNewLinkHref(link.href);
-  };
-  const cancelLinkEdit = () => {
-    setEditingLinkId(null);
-    setNewLinkLabel('');
-    setNewLinkHref('');
-  };
-  const removeLink = (id: string) => setQuickLinks((prev) => prev.filter((l) => l.id !== id));
 
   return (
     <div className="min-h-[calc(100vh-100px)] w-[calc(100%+12px)] -mt-3 -ml-3 bg-white text-[#18233b]">
@@ -346,7 +311,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* RIGHT COLUMN — ADDRESSES & QUICK LINKS */}
+          {/* RIGHT COLUMN — ADDRESSES */}
           <div className="space-y-5 lg:col-span-2">
             {/* Registration Number Series — saved on its own (has a backend) */}
             <RegistrationNumberCard />
@@ -446,92 +411,13 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* Quick Links */}
-            <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
-              <div className="border-b bg-[#233D4D] px-4 py-2.5">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-white">Quick Links</h2>
-                <p className="mt-0.5 text-[9px] font-medium uppercase text-slate-200">{quickLinks.length} Links Listed</p>
-              </div>
-
-              <div className="p-4">
-                <div className="mb-4 rounded-lg border border-gray-100 bg-gray-50 p-3">
-                  <h3 className="mb-2 text-[8px] font-bold uppercase tracking-widest text-gray-500">{editingLinkId ? 'Edit' : 'Add New'} Quick Link</h3>
-                  <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                    <div className="space-y-0.5">
-                      <label className="text-[8px] font-bold uppercase text-gray-400">Label</label>
-                      <input
-                        value={newLinkLabel}
-                        onChange={(e) => setNewLinkLabel(e.target.value)}
-                        placeholder="e.g. Refrigerator Service"
-                        className="w-full rounded border border-gray-200 px-2 py-1 text-[11px] outline-none focus:border-[#3e8914]"
-                      />
-                    </div>
-                    <div className="space-y-0.5">
-                      <label className="text-[8px] font-bold uppercase text-gray-400">URL / Path</label>
-                      <div className="flex gap-1">
-                        <input
-                          value={newLinkHref}
-                          onChange={(e) => setNewLinkHref(e.target.value)}
-                          placeholder="/services/..."
-                          className="flex-1 rounded border border-gray-200 px-2 py-1 text-[11px] outline-none focus:border-[#3e8914]"
-                        />
-                        <button type="button" onClick={submitLink} disabled={!newLinkLabel || !newLinkHref} className="rounded bg-[#3e8914] px-2.5 text-white transition-colors hover:bg-[#347311] disabled:opacity-50">
-                          {editingLinkId ? <Save className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
-                        </button>
-                        {editingLinkId && (
-                          <button type="button" onClick={cancelLinkEdit} className="rounded border border-gray-200 bg-white px-2.5 text-gray-400 hover:bg-gray-50">
-                            <X className="h-3 w-3" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <table className="w-full border-collapse text-left">
-                  <thead>
-                    <tr className="bg-[#233D4D] text-[9px] font-bold uppercase tracking-wider text-white">
-                      <th className="px-2.5 py-1.5">S.No</th>
-                      <th className="px-2.5 py-1.5">Link Label</th>
-                      <th className="px-2.5 py-1.5">URL / Path</th>
-                      <th className="px-2.5 py-1.5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {quickLinks.length === 0 ? (
-                      <tr><td colSpan={4} className="py-6 text-center text-[11px] text-gray-400">No quick links yet.</td></tr>
-                    ) : (
-                      quickLinks.map((link, index) => (
-                        <tr key={link.id} className="transition hover:bg-slate-50/80">
-                          <td className="px-2.5 py-1.5 text-[11px] font-semibold text-[#3e8914]">{index + 1}</td>
-                          <td className="px-2.5 py-1.5 text-[11px] font-medium text-gray-800">{link.label}</td>
-                          <td className="px-2.5 py-1.5 font-mono text-[10px] text-gray-500">{link.href}</td>
-                          <td className="px-2.5 py-1.5 text-right">
-                            <div className="flex justify-end gap-1">
-                              <button
-                                type="button"
-                                onClick={() => startEditingLink(link)}
-                                title="Edit"
-                                className="flex h-6 w-6 items-center justify-center rounded-[6px] bg-blue-500/10 text-blue-600 backdrop-blur-md border border-blue-400/30 shadow-[0_2px_6px_rgba(37,99,235,0.12)] transition-all hover:bg-blue-500/20 hover:scale-105 active:scale-95"
-                              >
-                                <Edit2 className="h-3 w-3" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => removeLink(link.id)}
-                                title="Delete"
-                                className="flex h-6 w-6 items-center justify-center rounded-[6px] bg-red-500/10 text-red-600 backdrop-blur-md border border-red-400/30 shadow-[0_2px_6px_rgba(220,38,38,0.12)] transition-all hover:bg-red-500/20 hover:scale-105 active:scale-95"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+            {/* Footer links live in Website Section → Footer (saved in the backend). */}
+            <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-gray-900">Footer Links</h2>
+              <p className="mt-1 text-[11px] text-gray-600">
+                Quick Links, Popular Services, contact details and app links of the website footer are edited in{' '}
+                <Link href="/dashboard/website/footer" className="font-bold text-[#3e8914] hover:underline">Website Section → Footer</Link>.
+              </p>
             </div>
           </div>
         </div>

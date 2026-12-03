@@ -1,19 +1,25 @@
 'use client';
 
 import { useState } from 'react';
-import { FileCode, FileText, Globe, Save, Trash2, Upload } from 'lucide-react';
+import { ExternalLink, FileCode, FileText, Globe, Save, Trash2, Upload } from 'lucide-react';
 import Swal from 'sweetalert2';
+import {
+  MAX_SEO_FILE_BYTES, RESERVED_SEO_FILES, SEO_FILE_NAME, SeoFile, useDeleteSeoFile, useSaveSeoFile, useSeoFiles,
+} from '@/lib/hooks/useSeoFiles';
+import { WEBSITE_ORIGIN } from '@/lib/hooks/useSeoMeta';
+import { errorMessage } from '@/components/help-now/HelpNowShared';
+import { formatDate } from '@/lib/registrations/format';
 
-interface SeoFile {
-  id: string;
-  name: string;
-}
+const sizeLabel = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
 
 export default function AdvancedSeoPage() {
   const [scripts, setScripts] = useState({ headerScripts: '', footerScripts: '' });
-  const [seoFiles, setSeoFiles] = useState<SeoFile[]>([]);
   const [isSaving, setIsSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  // SEO files are saved in the backend and served at citycalls.in/<name>.
+  const { data: seoFiles = [], isLoading: filesLoading } = useSeoFiles();
+  const saveFile = useSaveSeoFile();
+  const deleteFile = useDeleteSeoFile();
+  const uploading = saveFile.isPending;
 
   const handleSaveScripts = () => {
     setIsSaving(true);
@@ -23,29 +29,53 @@ export default function AdvancedSeoPage() {
     }, 400);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
 
-    const ext = file.name.split('.').pop()?.toLowerCase();
-    if (!ext || !['xml', 'html', 'txt'].includes(ext)) {
-      void Swal.fire({ icon: 'error', title: 'Invalid File', text: 'Only .xml, .html, and .txt files are allowed', confirmButtonColor: '#3e8914' });
+    const name = file.name.trim().toLowerCase();
+    if (RESERVED_SEO_FILES.includes(name)) {
+      void Swal.fire({ icon: 'info', title: 'Made automatically', text: 'robots.txt and sitemap.xml are made by the website itself, so they can\'t be uploaded here.', confirmButtonColor: '#3e8914' });
       return;
     }
+    if (!SEO_FILE_NAME.test(name)) {
+      void Swal.fire({ icon: 'error', title: 'Invalid File', text: 'Use a .txt, .xml or .html file with a simple name, e.g. llms.txt or google123abc.html (letters, numbers, - _ . only).', confirmButtonColor: '#3e8914' });
+      return;
+    }
+    if (file.size > MAX_SEO_FILE_BYTES) {
+      void Swal.fire({ icon: 'error', title: 'File too large', text: 'SEO files can be up to 1 MB.', confirmButtonColor: '#3e8914' });
+      return;
+    }
+    if (seoFiles.some((f) => f.name === name)) {
+      const replace = await Swal.fire({
+        icon: 'question',
+        title: `Replace ${name}?`,
+        text: 'A file with this name is already live — the new one replaces it.',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, replace it',
+        confirmButtonColor: '#3e8914',
+      });
+      if (!replace.isConfirmed) return;
+    }
 
-    setUploading(true);
-    setTimeout(() => {
-      setSeoFiles((prev) => [...prev, { id: `${Date.now()}`, name: file.name }]);
-      setUploading(false);
-      void Swal.fire({ icon: 'success', title: 'Uploaded!', text: 'File uploaded successfully', confirmButtonColor: '#3e8914', timer: 1500, showConfirmButton: false });
-    }, 400);
+    try {
+      await saveFile.mutateAsync({ name, content: await file.text() });
+      void Swal.fire({
+        icon: 'success',
+        title: 'Uploaded!',
+        html: `Live at <b>${WEBSITE_ORIGIN.replace(/^https?:\/\//, '')}/${name}</b> within a minute.`,
+        confirmButtonColor: '#3e8914',
+      });
+    } catch (error) {
+      void Swal.fire({ icon: 'error', title: 'Upload failed', text: errorMessage(error), confirmButtonColor: '#3e8914' });
+    }
   };
 
   const handleDeleteFile = async (file: SeoFile) => {
     const result = await Swal.fire({
       title: 'Are you sure?',
-      text: 'This file will be permanently deleted.',
+      text: `${file.name} will be removed from the website.`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#dc2626',
@@ -53,8 +83,12 @@ export default function AdvancedSeoPage() {
       confirmButtonText: 'Yes, delete it!',
     });
     if (!result.isConfirmed) return;
-    setSeoFiles((prev) => prev.filter((f) => f.id !== file.id));
-    void Swal.fire({ icon: 'success', title: 'Deleted!', text: 'File has been deleted.', confirmButtonColor: '#3e8914', timer: 1200, showConfirmButton: false });
+    try {
+      await deleteFile.mutateAsync(file.name);
+      void Swal.fire({ icon: 'success', title: 'Deleted!', text: 'File has been deleted.', confirmButtonColor: '#3e8914', timer: 1200, showConfirmButton: false });
+    } catch (error) {
+      void Swal.fire({ icon: 'error', title: 'Could not delete', text: errorMessage(error), confirmButtonColor: '#3e8914' });
+    }
   };
 
   return (
@@ -125,13 +159,13 @@ export default function AdvancedSeoPage() {
             <div className="mb-4">
               <label className="mb-2 block text-[11px] font-bold uppercase tracking-tighter text-gray-700">Upload Static Files (.xml, .html, .txt)</label>
               <div className="group relative rounded-xl border-2 border-dashed border-gray-300 p-4 text-center transition-all hover:bg-gray-50">
-                <input type="file" onChange={handleFileUpload} accept=".xml,.html,.txt" className="absolute inset-0 z-10 cursor-pointer opacity-0" />
+                <input type="file" onChange={(e) => void handleFileUpload(e)} accept=".xml,.html,.txt" className="absolute inset-0 z-10 cursor-pointer opacity-0" />
                 <div className="space-y-1.5">
                   <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-[#3e8914]/10 transition-transform group-hover:scale-110">
                     <Upload className="h-4 w-4 text-[#3e8914]" />
                   </div>
                   <div className="text-[11px] font-bold text-gray-600">Click to upload</div>
-                  <p className="text-[9px] font-medium uppercase tracking-widest text-gray-400">Sitemap, Robots, Verification</p>
+                  <p className="text-[9px] font-medium uppercase tracking-widest text-gray-400">llms.txt, Verification files</p>
                 </div>
                 {uploading && (
                   <div className="absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-white/80">
@@ -143,7 +177,9 @@ export default function AdvancedSeoPage() {
 
             <div className="mt-5 space-y-2">
               <h3 className="border-b pb-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[#293681]">Uploaded Files</h3>
-              {seoFiles.length === 0 ? (
+              {filesLoading ? (
+                <div className="py-6 text-center"><div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-[#3e8914] border-t-transparent" /></div>
+              ) : seoFiles.length === 0 ? (
                 <div className="rounded-lg border-2 border-dashed border-gray-200 bg-gray-50 py-6 text-center">
                   <Globe className="mx-auto mb-1.5 h-6 w-6 text-gray-200" />
                   <p className="text-[9px] font-bold uppercase text-gray-400">No files uploaded yet</p>
@@ -151,19 +187,32 @@ export default function AdvancedSeoPage() {
               ) : (
                 <div className="space-y-1.5">
                   {seoFiles.map((file) => (
-                    <div key={file.id} className="group flex items-center justify-between rounded-lg border-2 border-gray-100 bg-white p-2.5 shadow-sm transition-colors hover:border-[#3e8914]/30">
+                    <div key={file._id} className="group flex items-center justify-between rounded-lg border-2 border-gray-100 bg-white p-2.5 shadow-sm transition-colors hover:border-[#3e8914]/30">
                       <div className="flex items-center gap-2 overflow-hidden">
                         <div className="rounded-lg bg-gray-50 p-1.5 group-hover:bg-[#3e8914]/10">
                           <FileText className="h-3.5 w-3.5 text-[#293681]" />
                         </div>
                         <div className="overflow-hidden">
                           <p className="truncate text-[10px] font-bold text-gray-800">{file.name}</p>
-                          <p className="text-[8px] font-bold uppercase tracking-tighter text-[#DE802B]">Serving at root</p>
+                          <p className="text-[8px] font-bold uppercase tracking-tighter text-[#DE802B]">
+                            Serving at /{file.name} · {sizeLabel(file.sizeBytes)} · {formatDate(file.updatedAt)}
+                          </p>
                         </div>
                       </div>
-                      <button onClick={() => handleDeleteFile(file)} className="rounded-md p-1 text-gray-300 transition-all hover:bg-red-50 hover:text-red-500">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <a
+                          href={`${WEBSITE_ORIGIN}/${file.name}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Open on the website"
+                          className="rounded-md p-1 text-gray-400 transition-all hover:bg-blue-50 hover:text-blue-600"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                        <button type="button" onClick={() => void handleDeleteFile(file)} className="rounded-md p-1 text-gray-300 transition-all hover:bg-red-50 hover:text-red-500" title="Delete">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -173,7 +222,8 @@ export default function AdvancedSeoPage() {
             <div className="mt-5 rounded-r-lg border-l-4 border-[#3e8914] bg-[#3e8914]/5 p-3">
               <p className="mb-1 text-[9px] font-bold uppercase text-[#23471d]">Notice</p>
               <p className="text-[9px] font-medium leading-relaxed text-[#23471d]/80">
-                Files are served directly from the root of your domain. (e.g., citycalls.in/sitemap.xml)
+                Files are served from the root of the website — e.g. llms.txt opens at citycalls.in/llms.txt (within a minute).
+                Uploading a file with the same name replaces it. robots.txt and sitemap.xml are made automatically.
               </p>
             </div>
           </div>

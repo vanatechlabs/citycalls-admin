@@ -30,7 +30,7 @@ const DEFAULT_FEATURES: LocationPageFeature[] = [
   { title: 'Expert', subtitle: 'Technicians' },
   { title: 'Same Day', subtitle: 'Service' },
   { title: 'Transparent', subtitle: 'Pricing' },
-  { title: '30-Day', subtitle: 'Warranty' },
+  { title: '90-Day', subtitle: 'Warranty' },
 ];
 
 const EMPTY: LocationPageInput = {
@@ -64,7 +64,7 @@ function suggestions(pageName: string, city: string): Record<AutoField, string> 
     heroImageAlt: cut(title, 200),
     metaTitle: cut(`${title} | CityCalls`, 70),
     metaKeywords: cut(`${lower} in ${city.toLowerCase()}, ${lower} near me, best ${lower} ${city.toLowerCase()}, citycalls ${city.toLowerCase()}`, 500),
-    metaDescription: cut(`Book ${lower} in ${city} with CityCalls. Verified experts, same-day doorstep service, transparent pricing and a 30-day warranty.`, 170),
+    metaDescription: cut(`Book ${lower} in ${city} with CityCalls. Verified experts, same-day doorstep service, transparent pricing and a 90-day warranty.`, 170),
     ogTitle: cut(`${title} | CityCalls`, 200),
   };
 }

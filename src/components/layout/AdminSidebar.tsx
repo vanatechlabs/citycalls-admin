@@ -91,6 +91,7 @@ import {
   Home,
   Shirt,
   Utensils,
+  PanelBottom,
 } from 'lucide-react';
 import { useRegistrationServices, useUnreadRegistrations } from '@/lib/hooks/useRegistrations';
 import { useEnquiryPendingCounts, type EnquiryType } from '@/lib/hooks/useEnquiries';
@@ -196,6 +197,7 @@ export const navItems: { group: string; items: NavItem[] }[] = [
           { title: 'Our Journey', url: '/dashboard/website/about-page/journey', module: 'marketing' },
         ],
       },
+      { title: 'Footer', url: '/dashboard/website/footer', icon: PanelBottom, module: 'marketing' },
       {
         title: 'Help Now',
         icon: HelpCircle,

@@ -31,7 +31,7 @@ const DEFAULT_FEATURES: BackgroundFeature[] = [
   { title: 'Expert', subtitle: 'Technicians' },
   { title: 'Same Day', subtitle: 'Service' },
   { title: 'Transparent', subtitle: 'Pricing' },
-  { title: '30-Day', subtitle: 'Warranty' },
+  { title: '90-Day', subtitle: 'Warranty' },
 ];
 // Same icon order as the website hero.
 const FEATURE_ICONS = [ShieldCheck, Clock, IndianRupee, ShieldCheck];
