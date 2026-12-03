@@ -99,7 +99,7 @@ import {
   ALL_CATEGORIES, HELP_NOW_CALL_SERVICES, helpNowCallListPath, registrationListPath, SIDEBAR_STAGE_SLUGS, STAGE_TITLE,
 } from '@/lib/registrations/constants';
 import { displayCategoryName } from '@/lib/registrations/format';
-import { useBeautyMode } from '@/lib/hooks/useBeautyMode';
+import { useBeautyMode, type AdminTheme } from '@/lib/hooks/useBeautyMode';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 // module/action values here match citycalls-api's real RBAC vocabulary
@@ -499,6 +499,80 @@ function CountBadge({ count, className = '' }: { count?: number; className?: str
   );
 }
 
+// Sidebar look for each admin theme (the White / Black / Beauty switch in the top bar).
+const SIDEBAR_THEMES: Record<AdminTheme, {
+  root: string;
+  header: string;
+  logo: string;
+  collapse: string;
+  content: string;
+  scrollbar: string;
+  group: string;
+  label: string;
+  menu: string;
+  active: string;
+  text: string;
+  activeText: string;
+  icon: string;
+  rail: string;
+  footer: string;
+}> = {
+  white: {
+    root: 'border-r-4 border-[#8cc63f] [&_[data-sidebar=sidebar]]:bg-white text-gray-800',
+    header: 'border-b border-[#3e8914]/30 bg-gradient-to-r from-white to-[#3e8914]/5',
+    logo: '/logo-dark.png',
+    collapse: 'bg-[#3e8914] hover:bg-[#347311]',
+    content: 'bg-white [&::-webkit-scrollbar-thumb]:bg-[#3e8914]',
+    scrollbar: '#3e8914',
+    group: 'border-black/15',
+    label: '!text-[#4B1426] hover:!text-[#7a1f3d]',
+    menu: 'text-gray-800 hover:bg-[#3e8914]/5 hover:text-gray-800 hover:border-[#3e8914]/40',
+    active: 'data-[active]:bg-[#3e8914]/15 data-[active]:text-gray-900 data-[active]:border-[#3e8914]',
+    text: '#1f2937',
+    activeText: '#1f2937',
+    icon: 'text-[#3e8914]',
+    rail: 'border-[#3e8914]/35',
+    footer: 'border-black/10',
+  },
+  // citycalls.in footer/navbar colours: near-black #030a0c, green #6ebe26.
+  black: {
+    root: 'border-r-4 border-[#6ebe26] [&_[data-sidebar=sidebar]]:bg-[#030a0c] text-[#e6ede7]',
+    header: 'border-b border-white/10 bg-gradient-to-r from-[#030a0c] to-[#6ebe26]/10',
+    logo: '/logo.png',
+    collapse: 'bg-[#6ebe26] hover:bg-[#82d23a] [&_svg]:!text-[#030a0c]',
+    content: 'bg-[#030a0c] [&::-webkit-scrollbar-thumb]:bg-[#6ebe26]',
+    scrollbar: '#6ebe26',
+    group: 'border-[#6ebe26]/20',
+    label: '!text-[#8fd14f] hover:!text-[#b6f07a]',
+    menu: 'text-[#e6ede7] hover:bg-white/[0.06] hover:text-white hover:border-[#6ebe26]/45',
+    active: 'data-[active]:bg-[#6ebe26]/15 data-[active]:text-white data-[active]:border-[#6ebe26] data-[active]:shadow-[inset_3px_0_0_#6ebe26]',
+    text: '#e6ede7',
+    activeText: '#ffffff',
+    icon: 'text-[#6ebe26]',
+    rail: 'border-[#6ebe26]/35',
+    footer: 'border-white/10 bg-[#030a0c]',
+  },
+  beauty: {
+    root: 'beauty-chrome border-r border-[#3a3020] [&_[data-sidebar=sidebar]]:bg-[#16120c] text-[#f3ead8]',
+    header: 'border-b border-[#3a3020] bg-white',
+    logo: '/logo.png',
+    collapse: 'bg-[#d4a94a] hover:bg-[#e6b84f] [&_svg]:!text-[#17130d]',
+    content: 'bg-white [&::-webkit-scrollbar-thumb]:bg-[#d4a94a]',
+    scrollbar: '#d4a94a',
+    group: 'border-black/15',
+    label: '!text-[#f08a8a] hover:!text-[#ffb3b3]',
+    menu: 'text-[#f3ead8] hover:bg-[#d4a94a]/10 hover:text-[#f3ead8] hover:border-[#d4a94a]/50',
+    active: 'data-[active]:bg-[#d4a94a] data-[active]:text-[#17130d] data-[active]:border-[#d4a94a]',
+    text: '#f3ead8',
+    activeText: '#17130d',
+    icon: 'text-[#d4a94a]',
+    rail: 'border-[#d4a94a]/40',
+    footer: 'border-[#3a3020]',
+  },
+};
+
+const MENU_BUTTON = 'text-[12px] font-medium border border-transparent transition-colors';
+
 export function AdminSidebar() {
   return (
     <Suspense>
@@ -516,7 +590,8 @@ function AdminSidebarContent() {
   // only by ?vertical=BEAUTY, and usePathname() alone drops the query
   // string, so both would otherwise show as active at once.
   const currentUrl = searchParams.toString() ? `${pathname}?${searchParams.toString()}` : pathname;
-  const { isBeautyMode } = useBeautyMode();
+  const { theme } = useBeautyMode();
+  const t = SIDEBAR_THEMES[theme];
   // Desktop collapse (icons only), toggled from the button next to the logo.
   const { state: sidebarState, toggleSidebar, setOpen: setSidebarOpen } = useSidebar();
   const collapsed = sidebarState === 'collapsed';
@@ -597,25 +672,17 @@ function AdminSidebarContent() {
   return (
     <Sidebar
       collapsible="icon"
-      className={
-        isBeautyMode
-          ? 'beauty-chrome border-r border-[#3a3020] [&_[data-sidebar=sidebar]]:bg-[#16120c] text-[#f3ead8]'
-          : 'border-r-4 border-[#8cc63f] [&_[data-sidebar=sidebar]]:bg-white text-gray-800'
-      }
+      className={t.root}
     >
       <SidebarHeader
-        className={
-          isBeautyMode
-            ? 'h-14 flex flex-row justify-between items-center px-3 border-b border-[#3a3020] bg-white group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'
-            : 'h-14 flex flex-row justify-between items-center px-3 border-b border-[#3e8914]/30 bg-gradient-to-r from-white to-[#3e8914]/5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'
-        }
+        className={`h-14 flex flex-row justify-between items-center px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 ${t.header}`}
       >
         <Link href="/dashboard" className="flex min-w-0 items-center pl-3.5 group-data-[collapsible=icon]:hidden" aria-label="CityCalls dashboard">
-          {/* The brand wordmark (green "City" + "Calls"), same in both modes:
-              logo.png has a white "Calls" for the black Beauty Mode sidebar,
+          {/* The brand wordmark (green "City" + "Calls"), same in every theme:
+              logo.png has a white "Calls" for the dark sidebars,
               logo-dark.png is the same logo with "Calls" darkened for the white one. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={isBeautyMode ? "/logo.png" : "/logo-dark.png"} alt="CityCalls" className="h-8 w-auto max-w-[150px] object-contain" />
+          <img src={t.logo} alt="CityCalls" className="h-8 w-auto max-w-[150px] object-contain" />
         </Link>
         {/* Collapse / expand (desktop) — on mobile the navbar button opens the drawer */}
         <button
@@ -623,30 +690,24 @@ function AdminSidebarContent() {
           onClick={toggleSidebar}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-md text-white shadow-sm transition-colors md:flex ${
-            isBeautyMode ? 'bg-[#d4a94a] hover:bg-[#e6b84f] [&_svg]:!text-[#17130d]' : 'bg-[#3e8914] hover:bg-[#347311]'
-          }`}
+          className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-md text-white shadow-sm transition-colors md:flex ${t.collapse}`}
         >
           <ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`} />
         </button>
       </SidebarHeader>
       <SidebarContent
-        className={
-          isBeautyMode
-            ? 'bg-white [&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[#d4a94a] [&::-webkit-scrollbar-thumb]:rounded-full'
-            : 'bg-white [&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[#3e8914] [&::-webkit-scrollbar-thumb]:rounded-full'
-        }
-        style={{ scrollbarWidth: 'thin', scrollbarColor: isBeautyMode ? '#d4a94a transparent' : '#3e8914 transparent' }}
+        className={`[&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full ${t.content}`}
+        style={{ scrollbarWidth: 'thin', scrollbarColor: `${t.scrollbar} transparent` }}
       >
         {groups.map((group) => {
           return (
           <Collapsible key={group.group} defaultOpen className="group/collapsible">
-            <SidebarGroup className="py-0 pb-1 mb-1 border-b border-black/15 group-data-[collapsible=icon]:py-1">
+            <SidebarGroup className={`py-0 pb-1 mb-1 border-b group-data-[collapsible=icon]:py-1 ${t.group}`}>
               <CollapsibleTrigger
                 nativeButton={false}
                 render={
                   <SidebarGroupLabel
-                    className={`h-6 w-full flex items-center justify-between cursor-pointer text-[9.5px] uppercase font-bold tracking-[0.035em] group-data-[collapsible=icon]:hidden ${isBeautyMode ? '!text-[#f08a8a] hover:!text-[#ffb3b3]' : '!text-[#4B1426] hover:!text-[#7a1f3d]'}`}
+                    className={`h-6 w-full flex items-center justify-between cursor-pointer text-[9.5px] uppercase font-bold tracking-[0.035em] group-data-[collapsible=icon]:hidden ${t.label}`}
                   />
                 }
               >
@@ -668,16 +729,12 @@ function AdminSidebarContent() {
                                 render={
                                   <SidebarMenuButton
                                     tooltip={item.label ?? item.title}
-                                    className={
-                                      isBeautyMode
-                                        ? 'text-[12px] font-medium text-[#f3ead8] border border-transparent hover:bg-[#d4a94a]/10 hover:text-[#f3ead8] hover:border-[#d4a94a]/50 transition-colors'
-                                        : 'text-[12px] font-medium text-gray-800 border border-transparent hover:bg-[#3e8914]/5 hover:text-gray-800 hover:border-[#3e8914]/40 transition-colors'
-                                    }
-                                    style={{ color: isBeautyMode ? '#f3ead8' : '#1f2937' }}
+                                    className={`${MENU_BUTTON} ${t.menu}`}
+                                    style={{ color: t.text }}
                                   />
                                 }
                               >
-                                <item.icon className={isBeautyMode ? 'text-[#d4a94a]' : 'text-[#3e8914]'} />
+                                <item.icon className={t.icon} />
                                 <span>{item.label ?? item.title}</span>
                                 <CountBadge count={item.badge} className="ml-auto" />
                                 <ChevronDown className={`${item.badge ? 'ml-1' : 'ml-auto'} h-3.5 w-3.5 shrink-0 transition-transform ${isSubmenuOpen(item) ? 'rotate-180' : ''}`} />
@@ -686,9 +743,7 @@ function AdminSidebarContent() {
                             <CollapsibleContent>
                               {/* Left rail under the parent's icon marks how far the open submenu goes */}
                               <SidebarMenu
-                                className={`my-1 ml-4 w-auto border-l pl-3 text-[12px] font-medium group-data-[collapsible=icon]:hidden ${
-                                  isBeautyMode ? 'border-[#d4a94a]/40' : 'border-[#3e8914]/35'
-                                }`}
+                                className={`my-1 ml-4 w-auto border-l pl-3 text-[12px] font-medium group-data-[collapsible=icon]:hidden ${t.rail}`}
                               >
                                 {item.children.map((child) => (
                                   <PermissionGate key={child.title} module={child.module} action={child.action} alwaysVisible={!child.module}>
@@ -696,12 +751,8 @@ function AdminSidebarContent() {
                                     <SidebarMenuButton
                                       render={<Link href={child.url} />}
                                       isActive={currentUrl === child.url}
-                                      className={
-                                        isBeautyMode
-                                          ? 'text-[12px] font-medium text-[#f3ead8] border border-transparent hover:bg-[#d4a94a]/10 hover:text-[#f3ead8] hover:border-[#d4a94a]/50 data-[active]:bg-[#d4a94a] data-[active]:text-[#17130d] data-[active]:border-[#d4a94a] transition-colors'
-                                          : 'text-[12px] font-medium text-gray-800 border border-transparent hover:bg-[#3e8914]/5 hover:text-gray-800 hover:border-[#3e8914]/40 data-[active]:bg-[#3e8914]/15 data-[active]:text-gray-900 data-[active]:border-[#3e8914] transition-colors'
-                                      }
-                                      style={{ color: isBeautyMode ? (currentUrl === child.url ? '#17130d' : '#f3ead8') : '#1f2937' }}
+                                      className={`${MENU_BUTTON} ${t.menu} ${t.active}`}
+                                      style={{ color: currentUrl === child.url ? t.activeText : t.text }}
                                     >
                                       <span>{child.title}</span>
                                       <CountBadge count={child.badge} className="ml-auto" />
@@ -720,14 +771,10 @@ function AdminSidebarContent() {
                               tooltip={item.label ?? item.title}
                               render={<Link href={item.url ?? '#'} />}
                               isActive={currentUrl === item.url}
-                              className={
-                                isBeautyMode
-                                  ? 'text-[12px] font-medium text-[#f3ead8] border border-transparent hover:bg-[#d4a94a]/10 hover:text-[#f3ead8] hover:border-[#d4a94a]/50 data-[active]:bg-[#d4a94a] data-[active]:text-[#17130d] data-[active]:border-[#d4a94a] transition-colors'
-                                  : 'text-[12px] font-medium text-gray-800 border border-transparent hover:bg-[#3e8914]/5 hover:text-gray-800 hover:border-[#3e8914]/40 data-[active]:bg-[#3e8914]/15 data-[active]:text-gray-900 data-[active]:border-[#3e8914] transition-colors'
-                              }
-                              style={{ color: isBeautyMode ? (currentUrl === item.url ? '#17130d' : '#f3ead8') : '#1f2937' }}
+                              className={`${MENU_BUTTON} ${t.menu} ${t.active}`}
+                              style={{ color: currentUrl === item.url ? t.activeText : t.text }}
                             >
-                              <item.icon className={isBeautyMode ? 'text-[#d4a94a]' : 'text-[#3e8914]'} />
+                              <item.icon className={t.icon} />
                               <span>{item.label ?? item.title}</span>
                               <CountBadge count={item.badge} className="ml-auto" />
                             </SidebarMenuButton>
@@ -742,7 +789,7 @@ function AdminSidebarContent() {
           </Collapsible>
         )})}
       </SidebarContent>
-      <SidebarFooter className={isBeautyMode ? 'p-2 border-t border-[#3a3020]' : 'p-2 border-t border-black/10'}>
+      <SidebarFooter className={`p-2 border-t ${t.footer}`}>
         <button
           type="button"
           onClick={handleLogout}

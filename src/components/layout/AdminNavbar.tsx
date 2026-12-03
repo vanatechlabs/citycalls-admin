@@ -6,10 +6,21 @@ import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { LogOut, UserCircle, Sparkles, ChevronDown, HelpCircle, BellRing, Bell, CheckCheck, Sunrise, Sun, Moon } from 'lucide-react';
 import { clearSession, useMe } from '@/lib/hooks/useAuth';
-import { useBeautyMode } from '@/lib/hooks/useBeautyMode';
+import { useBeautyMode, type AdminTheme } from '@/lib/hooks/useBeautyMode';
 import { useNotifications, useUnreadCount, useMarkNotificationRead } from '@/lib/hooks/useNotifications';
 import { ServerExpiryChip } from '@/components/server-assets/ServerExpiryChip';
 import { CustomerSearch } from '@/components/customer-profiles/CustomerSearch';
+
+const THEME_OPTIONS: { value: AdminTheme; label: string; icon: typeof Sun; activeClass: string }[] = [
+  { value: 'white', label: 'White', icon: Sun, activeClass: 'bg-white text-slate-800 shadow-sm ring-1 ring-slate-200' },
+  { value: 'black', label: 'Black', icon: Moon, activeClass: 'bg-[#030a0c] text-[#8fd14f] shadow-sm' },
+  {
+    value: 'beauty',
+    label: 'Beauty',
+    icon: Sparkles,
+    activeClass: 'bg-gradient-to-r from-[#e6b84f] to-[#c9973a] !text-[#17130d] shadow-[0_6px_18px_-8px_rgba(212,169,74,0.9)]',
+  },
+];
 
 function timeAgo(iso: string): string {
   const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
@@ -23,7 +34,7 @@ function timeAgo(iso: string): string {
 export function AdminNavbar() {
   const router = useRouter();
   const { data: me } = useMe();
-  const { isBeautyMode, toggleBeautyMode } = useBeautyMode();
+  const { theme, setTheme, isBeautyMode } = useBeautyMode();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [activeTitle, setActiveTitle] = useState<string | null>(null);
@@ -105,15 +116,30 @@ export function AdminNavbar() {
         </div>
       </div>
 
-      <button
-        onClick={toggleBeautyMode}
-        className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-          isBeautyMode ? 'bg-gradient-to-r from-[#e6b84f] to-[#c9973a] !text-[#17130d] hover:from-[#f0c865] hover:to-[#d4a94a] shadow-[0_6px_18px_-8px_rgba(212,169,74,0.9)]' : 'bg-[#EFF6FF] text-[#0F2854] hover:bg-[#DBEAFE]'
-        }`}
+      {/* Theme: White / Black sidebar, or Beauty Mode across the whole admin */}
+      <div
+        role="group"
+        aria-label="Admin theme"
+        className={`flex shrink-0 items-center gap-0.5 rounded-full p-0.5 ${isBeautyMode ? 'bg-[#d4a94a]/[0.07] ring-1 ring-[#3a3020]' : 'bg-[#EFF6FF]'}`}
       >
-        <Sparkles className="w-3.5 h-3.5" />
-        Beauty Mode {isBeautyMode ? 'ON' : 'OFF'}
-      </button>
+        {THEME_OPTIONS.map(({ value, label, icon: Icon, activeClass }) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setTheme(value)}
+            aria-pressed={theme === value}
+            title={`${label} theme`}
+            className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
+              theme === value
+                ? activeClass
+                : isBeautyMode ? '!text-[#f3ead8]/70 hover:!text-[#f3ead8] hover:bg-[#d4a94a]/10' : 'text-[#0F2854] hover:bg-[#DBEAFE]'
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{label}</span>
+          </button>
+        ))}
+      </div>
 
       {/* Customer search — mobile, name, email, CityCalls ID, Reg No */}
       <div className="flex min-w-0 flex-1 justify-end md:justify-center">
