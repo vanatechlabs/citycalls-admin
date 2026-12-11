@@ -1,15 +1,20 @@
 'use client';
 
 import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '@/lib/api/client';
+import { useVendors } from '@/lib/hooks/useVendors';
+import { VendorTechnicianAllocation } from '@/components/service-requests/VendorTechnicianAllocation';
+import { GateAccessStatus } from '@/components/service-requests/GateAccessStatus';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { User, MapPin, Wrench, Store, GitBranch } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 
-import { useServiceRequests, useAssignServiceRequest, useUpdateServiceRequestStatus, ServiceRequest } from '@/lib/hooks/useServiceRequests';
+import { useServiceRequests, type ServiceRequest } from '@/lib/hooks/useServiceRequests';
 import { useEmployees } from '@/lib/hooks/useEmployees';
-import { useBranches, useSubBranches } from '@/lib/hooks/useOrganization';
+import { useBranches, useSubBranches, useTeams } from '@/lib/hooks/useOrganization';
 
 // Statuses where the job is still active (counts toward a technician's
 // current load) — mirrors the "not yet CLOSED/CANCELLED" idea without
@@ -29,13 +34,30 @@ export default function DispatchBoardPage() {
   const [assignError, setAssignError] = useState<string | null>(null);
   const [branchOverride, setBranchOverride] = useState<string | null>(null);
   const [subBranchChoice, setSubBranchChoice] = useState<string | null>(null);
+  const [target, setTarget] = useState<'EMPLOYEE' | 'TEAM' | 'VENDOR'>('EMPLOYEE');
+  const [vendorId, setVendorId] = useState('');
+  const queryClient = useQueryClient();
 
   const { data: allRequests, isLoading: loadingReqs } = useServiceRequests();
   const { data: allEmployees, isLoading: loadingEmployees } = useEmployees();
   const { data: branches } = useBranches();
-  const assignRequest = useAssignServiceRequest();
-  const updateStatus = useUpdateServiceRequestStatus();
-  const isBusy = assignRequest.isPending || updateStatus.isPending;
+  const vendors = useVendors();
+  const teams = useTeams();
+  const dispatch = useMutation({
+    mutationFn: ({ id, ...data }: {
+      id: string;
+      assigneeType: 'EMPLOYEE' | 'TEAM' | 'VENDOR';
+      assigneeId: string;
+      branchId: string;
+      subBranchId?: string;
+    }) => apiClient.post('/service-requests/' + id + '/dispatch', data),
+    onSuccess: (_, { id }) => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['service-requests'] }),
+      queryClient.invalidateQueries({ queryKey: ['service-request', id] }),
+      queryClient.invalidateQueries({ queryKey: ['gate-access', id] }),
+    ]),
+  });
+  const isBusy = dispatch.isPending;
   const openRequests = allRequests?.filter((req) => !CLOSED_STATUSES.has(req.status)) || [];
   const selectedSr = openRequests.find((r) => r._id === selectedRequest) || null;
 
@@ -43,6 +65,7 @@ export default function DispatchBoardPage() {
   // branch once it has one, otherwise whatever the dispatcher picks below.
   const effectiveBranchId = selectedSr?.branchId || branchOverride;
   const { data: subBranches } = useSubBranches(effectiveBranchId || undefined);
+  const scopedTeams = teams.data?.filter((team) => team.active && team.branchId === effectiveBranchId) ?? [];
   const hasSubBranches = (subBranches?.length ?? 0) > 0;
 
   // Picking a different SR resets the branch/sub-branch picks right in the
@@ -50,7 +73,10 @@ export default function DispatchBoardPage() {
   // sub-branch chosen for the previous request could silently carry over
   // and filter the technician list for the wrong branch.
   const selectRequest = (id: string) => {
+    const request = openRequests.find((job) => job._id === id);
     setSelectedRequest(id);
+    setTarget(request?.assigneeType === 'VENDOR' || request?.assigneeType === 'TEAM' ? request.assigneeType : 'EMPLOYEE');
+    setVendorId('');
     setBranchOverride(null);
     setSubBranchChoice(null);
     setAssignError(null);
@@ -70,22 +96,18 @@ export default function DispatchBoardPage() {
     )
     : [];
 
-  const handleAssign = async (employeeId: string) => {
-    if (!selectedRequest || !selectedSr || !effectiveBranchId) return;
+  const handleAssign = async (assigneeType: 'EMPLOYEE' | 'TEAM' | 'VENDOR', assigneeId: string) => {
+    if (!selectedRequest || !effectiveBranchId || !assigneeId || isBusy) return;
     setAssignError(null);
     try {
-      if (NEEDS_BRANCH_FIRST_STATUSES.has(selectedSr.status)) {
-        await assignRequest.mutateAsync({ id: selectedRequest, assigneeType: 'BRANCH', assigneeId: effectiveBranchId });
-      } else if (!DIRECT_TO_EMPLOYEE_STATUSES.has(selectedSr.status)) {
-        await updateStatus.mutateAsync({ id: selectedRequest, toStatus: 'REASSIGNMENT_REQUIRED', reason: 'Reassigned via Dispatch Board' });
-      }
-      if (subBranchChoice) {
-        await assignRequest.mutateAsync({ id: selectedRequest, assigneeType: 'SUB_BRANCH', assigneeId: subBranchChoice });
-      }
-      await assignRequest.mutateAsync({ id: selectedRequest, assigneeType: 'EMPLOYEE', assigneeId: employeeId });
-      setSelectedRequest(null);
-      setBranchOverride(null);
-      setSubBranchChoice(null);
+      await dispatch.mutateAsync({
+        id: selectedRequest,
+        assigneeType,
+        assigneeId,
+        branchId: effectiveBranchId,
+        subBranchId: assigneeType === 'EMPLOYEE' ? subBranchChoice ?? undefined : undefined,
+      });
+      setVendorId('');
     } catch (e) {
       const err = e as { response?: { data?: { message?: string } } };
       setAssignError(err.response?.data?.message ?? (e instanceof Error ? e.message : 'Failed to assign this request.'));
@@ -147,9 +169,9 @@ export default function DispatchBoardPage() {
                     ) : (
                       <StatusBadge label="Unassigned" category="error" />
                     )}
-                    {dispatchReason(req.status) && (
+                    {(dispatchReason(req.status) || (req.assigneeType === 'VENDOR' && !req.vendorTechnicianUserId)) && (
                       <span className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">
-                        {dispatchReason(req.status)}
+                        {req.assigneeType === 'VENDOR' && !req.vendorTechnicianUserId ? 'Vendor technician pending' : dispatchReason(req.status)}
                       </span>
                     )}
                   </div>
@@ -210,7 +232,7 @@ export default function DispatchBoardPage() {
 
                 {/* Step 2: Sub-branch — only shown at all when this branch actually
                     has sub-branches; otherwise assignment goes straight to Step 3. */}
-                {effectiveBranchId && hasSubBranches && (
+                {target === 'EMPLOYEE' && effectiveBranchId && hasSubBranches && (
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-500 flex items-center gap-1.5"><GitBranch className="w-3.5 h-3.5" /> Sub-Branch</label>
                     <select
@@ -227,6 +249,43 @@ export default function DispatchBoardPage() {
                 )}
 
                 {/* Step 3: Employee — scoped to whatever was picked above. */}
+                <div className="flex gap-2" aria-label="Assignment type">
+                  <Button size="sm" variant={target === 'EMPLOYEE' ? 'default' : 'outline'} onClick={() => setTarget('EMPLOYEE')}>Employee</Button>
+                  <Button size="sm" variant={target === 'TEAM' ? 'default' : 'outline'} onClick={() => setTarget('TEAM')}>Team</Button>
+                  <Button size="sm" variant={target === 'VENDOR' ? 'default' : 'outline'} onClick={() => setTarget('VENDOR')}>Vendor</Button>
+                </div>
+                {target === 'VENDOR' ? (
+                  <div className="space-y-3">
+                    <label className="block text-xs font-semibold text-slate-500" htmlFor="dispatch-vendor">Vendor company</label>
+                    <select id="dispatch-vendor" className="h-9 w-full rounded-md border border-input px-3 text-sm" value={vendorId} onChange={(event) => setVendorId(event.target.value)}>
+                      <option value="">Select a vendor</option>
+                      {vendors.data?.filter((vendor) => vendor.active && !vendor.blacklisted).map((vendor) => (
+                        <option key={vendor._id} value={vendor._id}>{vendor.companyName}</option>
+                      ))}
+                    </select>
+                    {vendors.isError && <p className="text-sm text-destructive">Could not load vendors.</p>}
+                    <Button size="sm" disabled={!vendorId || !effectiveBranchId || isBusy} onClick={() => handleAssign('VENDOR', vendorId)}>Assign vendor</Button>
+                    {selectedSr?.assigneeType === 'VENDOR' && selectedSr.assigneeId && (
+                      <>
+                        <VendorTechnicianAllocation key={selectedSr._id + selectedSr.assigneeId} jobId={selectedSr._id} vendorId={selectedSr.assigneeId} assigned={selectedSr.vendorTechnicianUserId} />
+                        <GateAccessStatus jobId={selectedSr._id} />
+                      </>
+                    )}
+                  </div>
+                ) : target === 'TEAM' ? (
+                  <div className="space-y-2">
+                    {!effectiveBranchId ? <p>Pick a branch first.</p>
+                      : teams.isPending ? <p>Loading teams...</p>
+                      : teams.isError ? <p>Could not load teams.</p>
+                      : scopedTeams.length === 0 ? <p>No active teams in this branch.</p>
+                      : scopedTeams.map((team) => (
+                        <div key={team._id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                          <span className="text-sm font-medium">{team.name}</span>
+                          <Button size="sm" disabled={isBusy} onClick={() => handleAssign('TEAM', team._id)}>Assign team</Button>
+                        </div>
+                      ))}
+                  </div>
+                ) : (
                 <div className="pt-2 space-y-3">
                   <label className="text-xs font-semibold text-slate-500">Employee</label>
                   {!effectiveBranchId ? (
@@ -253,7 +312,7 @@ export default function DispatchBoardPage() {
                           <Button
                             size="sm"
                             className="bg-primary hover:bg-primary/90"
-                            onClick={() => handleAssign(tech._id)}
+                            onClick={() => handleAssign('EMPLOYEE', tech._id)}
                             disabled={isBusy}
                           >
                             Assign
@@ -279,6 +338,7 @@ export default function DispatchBoardPage() {
                     ))
                   )}
                 </div>
+                )}
               </>
             )}
           </CardContent>
