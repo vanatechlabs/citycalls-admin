@@ -28,6 +28,51 @@ export interface CustomerStats {
   lastServiceAt?: string;
 }
 
+// All Customers → Status: the customer's latest Service Call status (Pending
+// split into Pending / Part Pending); with no call yet, a New Enquiry.
+export type CustomerStatus = 'NEW' | 'ACTIVE' | 'PENDING' | 'PART_PENDING' | 'REOPENED' | 'CLOSED' | 'CANCELLED';
+export type CustomerStatusMove = Exclude<CustomerStatus, 'NEW'>;
+
+export const CUSTOMER_STATUS_META: Record<CustomerStatus, { label: string; className: string }> = {
+  NEW: { label: 'New', className: 'border-sky-300 bg-sky-100 text-sky-800' },
+  ACTIVE: { label: 'Active', className: 'border-indigo-300 bg-indigo-50 text-indigo-700' },
+  PENDING: { label: 'Pending', className: 'border-orange-300 bg-orange-50 text-orange-700' },
+  PART_PENDING: { label: 'Part Pending', className: 'border-amber-400 bg-amber-100 text-amber-800' },
+  REOPENED: { label: 'Reopened', className: 'border-purple-300 bg-purple-50 text-purple-700' },
+  CLOSED: { label: 'Closed', className: 'border-green-300 bg-green-50 text-green-700' },
+  CANCELLED: { label: 'Cancelled', className: 'border-red-300 bg-red-50 text-red-700' },
+};
+
+// Where a customer can be moved from each status — the Service Call moves,
+// plus Pending ⇄ Part Pending. New is never set by hand.
+export const CUSTOMER_STATUS_MOVES: Record<CustomerStatus, CustomerStatusMove[]> = {
+  NEW: ['ACTIVE', 'PENDING', 'PART_PENDING', 'CANCELLED'],
+  ACTIVE: ['PENDING', 'PART_PENDING', 'CLOSED'],
+  PENDING: ['PART_PENDING', 'ACTIVE', 'CLOSED'],
+  PART_PENDING: ['PENDING', 'ACTIVE', 'CLOSED'],
+  REOPENED: ['ACTIVE', 'PENDING', 'PART_PENDING', 'CLOSED'],
+  CLOSED: ['REOPENED'],
+  CANCELLED: [],
+};
+
+// Where the customer's latest call / enquiry came from, and who added it.
+export interface CustomerSource {
+  kind: 'WEBSITE' | 'ADD_NEW_CALL' | 'CALL_ENQUIRY';
+  label: string;
+  detail?: string;
+  ref?: string;
+  by?: string;
+  at: string;
+}
+
+export interface CustomerLatestCall {
+  _id: string;
+  registrationNo: string;
+  serviceName: string;
+  status: 'NEW' | 'ACTIVE' | 'PENDING' | 'REOPENED' | 'CLOSED' | 'CANCELLED';
+  partPending?: boolean;
+}
+
 export interface CustomerListItem {
   _id: string;
   customerCode: string;
@@ -44,20 +89,28 @@ export interface CustomerListItem {
   kind: CustomerKind;
 }
 
+// A row of All Customers.
+export interface CustomerRow extends CustomerListItem {
+  status: CustomerStatus;
+  latestCall: CustomerLatestCall | null;
+  source: CustomerSource | null;
+}
+
+// What a status move from All Customers can do for this row.
+export function customerStatusMoves(row: Pick<CustomerRow, 'status' | 'latestCall'>): CustomerStatusMove[] {
+  // No call yet: a New Enquiry can only be closed.
+  if (!row.latestCall) return row.status === 'NEW' ? ['CLOSED'] : [];
+  return CUSTOMER_STATUS_MOVES[row.status];
+}
+
 export interface CustomerSearchResult extends Pick<CustomerListItem, 'customerCode' | 'phone' | 'name' | 'email' | 'city' | 'lastSeenAt' | 'stats' | 'kind'> {
   // What the search matched, e.g. "Reg No CC2026100705" / "Mobile".
   matchedOn: string;
   exact: boolean;
 }
 
-export interface CustomerSummary {
-  total: number;
-  newThisMonth: number;
-  withService: number;
-  repeat: number;
-  loyal: number;
-  enquiryOnly: number;
-}
+// Customers per status, for the cards above All Customers.
+export type CustomerStatusCounts = Record<CustomerStatus, number> & { total: number };
 
 interface CountRow { name: string; count: number; completed?: number; reopens?: number; lastAt?: string; category?: string }
 
@@ -134,16 +187,22 @@ export function useCustomerSearch(q: string, enabled = true) {
 }
 
 export type CustomerDateField = 'lastSeenAt' | 'firstSeenAt';
+export type CustomerSort = 'recent' | 'oldest' | 'name';
 
+// Search + dates, shared by the list, the cards and the Excel download.
 // from / to: "2026-10-01" (India dates, both days included).
-export function useCustomerList(params: {
-  q?: string; page: number; limit: number; sort: 'recent' | 'oldest' | 'name';
-  from?: string; to?: string; dateField?: CustomerDateField;
-}) {
+export interface CustomerFilters {
+  q?: string;
+  from?: string;
+  to?: string;
+  dateField?: CustomerDateField;
+}
+
+export function useCustomerList(params: CustomerFilters & { page: number; limit: number; sort: CustomerSort; status?: CustomerStatus }) {
   return useQuery({
     queryKey: ['customer-profiles', 'list', params],
     queryFn: async ({ signal }) => {
-      const res = await apiClient.get<ApiSuccessEnvelope<CustomerListItem[]>>(BASE_PATH, {
+      const res = await apiClient.get<ApiSuccessEnvelope<CustomerRow[]>>(BASE_PATH, {
         params: { ...params, q: params.q?.trim() || undefined },
         signal,
         skipGlobalToast: true,
@@ -154,14 +213,52 @@ export function useCustomerList(params: {
   });
 }
 
-export function useCustomerSummary() {
+export function useCustomerStatusCounts(filters: CustomerFilters) {
   return useQuery({
-    queryKey: ['customer-profiles', 'summary'],
-    queryFn: async () => {
-      const res = await apiClient.get<ApiSuccessEnvelope<CustomerSummary>>(`${BASE_PATH}/summary`, { skipGlobalToast: true });
+    queryKey: ['customer-profiles', 'summary', filters],
+    queryFn: async ({ signal }) => {
+      const res = await apiClient.get<ApiSuccessEnvelope<CustomerStatusCounts>>(`${BASE_PATH}/summary`, {
+        params: { ...filters, q: filters.q?.trim() || undefined },
+        signal,
+        skipGlobalToast: true,
+      });
       return res.data.data;
     },
+    placeholderData: keepPreviousData,
   });
+}
+
+// All Customers → Status: moves the customer's latest Service Call (so the
+// Service Call Section lists change too), or closes a New Enquiry.
+export function useSetCustomerStatus() {
+  const queryClient = useQueryClient();
+  return useMutation<unknown, AxiosError<ApiErrorEnvelope>, { code: string; status: CustomerStatusMove; note: string; registrationId?: string }>({
+    mutationFn: async ({ code, ...body }) =>
+      (await apiClient.patch(`${BASE_PATH}/${encodeURIComponent(code)}/status`, body, { skipGlobalToast: true })).data,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['customer-profiles'] });
+      void queryClient.invalidateQueries({ queryKey: ['registrations'] });
+    },
+  });
+}
+
+// Every customer matching the filters as an Excel file (sent with the login
+// token, so fetched as a blob rather than a plain link).
+export async function downloadCustomersExcel(params: CustomerFilters & { sort: CustomerSort; status?: CustomerStatus }) {
+  const res = await apiClient.get(`${BASE_PATH}/export`, {
+    params: { ...params, q: params.q?.trim() || undefined },
+    responseType: 'blob',
+    skipGlobalToast: true,
+  });
+  const name = (res.headers['content-disposition'] as string | undefined)?.match(/filename="(.+)"/)?.[1] ?? 'citycalls_customers.xlsx';
+  const url = URL.createObjectURL(new Blob([res.data]));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 // key = CityCalls ID (CC-000123) or mobile number.

@@ -1,15 +1,17 @@
 import type { RegistrationStatus } from '@/lib/hooks/useRegistrations';
 import { STATUS_META } from '@/lib/registrations/constants';
 
-export function StatusBadge({ status, size = 'sm' }: { status: RegistrationStatus; size?: 'sm' | 'md' }) {
+// partPending: a Pending call waiting for a spare part reads "Part Pending".
+export function StatusBadge({ status, partPending, size = 'sm' }: { status: RegistrationStatus; partPending?: boolean; size?: 'sm' | 'md' }) {
   const meta = STATUS_META[status];
+  const part = status === 'PENDING' && partPending;
   return (
     <span
       className={`inline-flex items-center rounded-[5px] border font-bold ${meta.badge} ${
         size === 'md' ? 'px-2.5 py-1 text-[12px]' : 'px-1.5 py-0.5 text-[9.5px]'
       }`}
     >
-      {meta.label}
+      {part ? 'Part Pending' : meta.label}
     </span>
   );
 }

@@ -510,7 +510,8 @@ const SIDEBAR_THEMES: Record<AdminTheme, {
   group: string;
   label: string;
   menu: string;
-  active: string;
+  // --sg-* colours of the liquid glass (hover pill + open page's item), see globals.css.
+  glass: Record<`--sg-${string}`, string>;
   text: string;
   activeText: string;
   icon: string;
@@ -526,8 +527,18 @@ const SIDEBAR_THEMES: Record<AdminTheme, {
     scrollbar: '#3e8914',
     group: 'border-black/15',
     label: '!text-[#4B1426] hover:!text-[#7a1f3d]',
-    menu: 'text-gray-800 hover:bg-[#3e8914]/5 hover:text-gray-800 hover:border-[#3e8914]/40',
-    active: 'data-[active]:bg-[#3e8914]/15 data-[active]:text-gray-900 data-[active]:border-[#3e8914]',
+    menu: 'text-gray-800 hover:bg-transparent hover:text-gray-900',
+    glass: {
+      '--sg-fill': 'linear-gradient(180deg, rgba(62,137,20,0.10) 0%, rgba(62,137,20,0.04) 60%, rgba(62,137,20,0.08) 100%)',
+      '--sg-light': 'rgba(62,137,20,0.16)',
+      '--sg-line': 'rgba(62,137,20,0.28)',
+      '--sg-shine': 'rgba(255,255,255,0.9)',
+      '--sg-drop': 'rgba(62,137,20,0.16)',
+      '--sg-sheen': 'rgba(255,255,255,0.75)',
+      '--sg-active': 'linear-gradient(90deg, rgba(62,137,20,0.22) 0%, rgba(62,137,20,0.12) 60%, rgba(62,137,20,0.06) 100%)',
+      '--sg-active-line': 'rgba(62,137,20,0.45)',
+      '--sg-marker': '#3e8914',
+    },
     text: '#1f2937',
     activeText: '#1f2937',
     icon: 'text-[#3e8914]',
@@ -544,8 +555,18 @@ const SIDEBAR_THEMES: Record<AdminTheme, {
     scrollbar: '#6ebe26',
     group: 'border-[#6ebe26]/20',
     label: '!text-[#8fd14f] hover:!text-[#b6f07a]',
-    menu: 'text-[#e6ede7] hover:bg-white/[0.06] hover:text-white hover:border-[#6ebe26]/45',
-    active: 'data-[active]:bg-[#6ebe26]/15 data-[active]:text-white data-[active]:border-[#6ebe26] data-[active]:shadow-[inset_3px_0_0_#6ebe26]',
+    menu: 'text-[#e6ede7] hover:bg-transparent hover:text-white',
+    glass: {
+      '--sg-fill': 'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.04) 55%, rgba(110,190,38,0.10) 100%)',
+      '--sg-light': 'rgba(255,255,255,0.22)',
+      '--sg-line': 'rgba(255,255,255,0.18)',
+      '--sg-shine': 'rgba(255,255,255,0.40)',
+      '--sg-drop': 'rgba(0,0,0,0.45)',
+      '--sg-sheen': 'rgba(255,255,255,0.18)',
+      '--sg-active': 'linear-gradient(90deg, rgba(110,190,38,0.42) 0%, rgba(110,190,38,0.24) 60%, rgba(110,190,38,0.12) 100%)',
+      '--sg-active-line': 'rgba(150,220,90,0.45)',
+      '--sg-marker': '#6ebe26',
+    },
     text: '#e6ede7',
     activeText: '#ffffff',
     icon: 'text-[#6ebe26]',
@@ -561,10 +582,20 @@ const SIDEBAR_THEMES: Record<AdminTheme, {
     scrollbar: '#d4a94a',
     group: 'border-black/15',
     label: '!text-[#f08a8a] hover:!text-[#ffb3b3]',
-    menu: 'text-[#f3ead8] hover:bg-[#d4a94a]/10 hover:text-[#f3ead8] hover:border-[#d4a94a]/50',
-    active: 'data-[active]:bg-[#d4a94a] data-[active]:text-[#17130d] data-[active]:border-[#d4a94a]',
+    menu: 'text-[#f3ead8] hover:bg-transparent hover:text-[#fff7e6]',
+    glass: {
+      '--sg-fill': 'linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.04) 55%, rgba(212,169,74,0.12) 100%)',
+      '--sg-light': 'rgba(255,235,190,0.22)',
+      '--sg-line': 'rgba(255,230,180,0.20)',
+      '--sg-shine': 'rgba(255,240,210,0.40)',
+      '--sg-drop': 'rgba(0,0,0,0.45)',
+      '--sg-sheen': 'rgba(255,240,210,0.20)',
+      '--sg-active': 'linear-gradient(90deg, rgba(212,169,74,0.50) 0%, rgba(212,169,74,0.28) 60%, rgba(212,169,74,0.14) 100%)',
+      '--sg-active-line': 'rgba(240,200,101,0.55)',
+      '--sg-marker': '#e6b84f',
+    },
     text: '#f3ead8',
-    activeText: '#17130d',
+    activeText: '#fff7e6',
     icon: 'text-[#d4a94a]',
     rail: 'border-[#d4a94a]/40',
     footer: 'border-[#3a3020]',
@@ -638,8 +669,9 @@ function AdminSidebarContent() {
             ? { ...item, children: item.children?.filter((child) => allowedMenus.has(menuKey(group.group, child.title))) }
             : item
         )
+        // Dashboard and Notifications too: a menu list shows exactly the menus on it.
         .filter((item) =>
-          item.alwaysVisible || !allowedMenus || (item.childAccess ? !!item.children?.length : allowedMenus.has(menuKey(group.group, item.title)))
+          !allowedMenus || (item.childAccess ? !!item.children?.length : allowedMenus.has(menuKey(group.group, item.title)))
         ),
     }))
     .filter((group) => group.items.length > 0);
@@ -650,6 +682,45 @@ function AdminSidebarContent() {
   const [submenuOverrides, setSubmenuOverrides] = React.useState<Record<string, boolean>>({});
   const isSubmenuOpen = (item: NavItem) =>
     submenuOverrides[item.title] ?? !!item.children?.some((c) => currentUrl === c.url);
+
+  // Liquid glass under the mouse (as in the Moksha Voyage admin): one frosted
+  // pill glides to the menu item being pointed at, its light following the
+  // pointer. Moved by hand — no re-render per mouse move.
+  const navRef = React.useRef<HTMLDivElement>(null);
+  const glassRef = React.useRef<HTMLDivElement>(null);
+  const glassOn = React.useRef<HTMLElement | null>(null);
+  const glassTo = (e: React.PointerEvent) => {
+    const nav = navRef.current;
+    const glass = glassRef.current;
+    if (!nav || !glass || e.pointerType === 'touch') return;
+    const item = (e.target as HTMLElement).closest<HTMLElement>('[data-glass]');
+    if (!item || !nav.contains(item) || item === glassOn.current) return;
+    const n = nav.getBoundingClientRect();
+    const r = item.getBoundingClientRect();
+    const appearing = !glassOn.current;
+    glassOn.current = item;
+    // From nothing it appears where the mouse is; from one item to the next it flows.
+    if (appearing) glass.style.transition = 'none';
+    glass.style.transform = `translate3d(${r.left - n.left + nav.scrollLeft}px, ${r.top - n.top + nav.scrollTop}px, 0)`;
+    glass.style.width = `${r.width}px`;
+    glass.style.height = `${r.height}px`;
+    if (appearing) {
+      void glass.offsetWidth;
+      glass.style.transition = '';
+    }
+    glass.style.opacity = '1';
+  };
+  const glassLight = (e: React.PointerEvent) => {
+    const glass = glassRef.current;
+    if (!glass || !glassOn.current) return;
+    const g = glass.getBoundingClientRect();
+    glass.style.setProperty('--mx', `${e.clientX - g.left}px`);
+    glass.style.setProperty('--my', `${e.clientY - g.top}px`);
+  };
+  const glassAway = () => {
+    glassOn.current = null;
+    if (glassRef.current) glassRef.current.style.opacity = '0';
+  };
 
   const handleLogout = async () => {
     const result = await Swal.fire({
@@ -696,13 +767,18 @@ function AdminSidebarContent() {
         </button>
       </SidebarHeader>
       <SidebarContent
-        className={`[&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full ${t.content}`}
-        style={{ scrollbarWidth: 'thin', scrollbarColor: `${t.scrollbar} transparent` }}
+        ref={navRef}
+        onPointerOver={glassTo}
+        onPointerMove={glassLight}
+        onPointerLeave={glassAway}
+        className={`relative [&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full ${t.content}`}
+        style={{ scrollbarWidth: 'thin', scrollbarColor: `${t.scrollbar} transparent`, ...t.glass }}
       >
+        <div ref={glassRef} className="sidebar-liquid-glass" aria-hidden />
         {groups.map((group) => {
           return (
           <Collapsible key={group.group} defaultOpen className="group/collapsible">
-            <SidebarGroup className={`py-0 pb-1 mb-1 border-b group-data-[collapsible=icon]:py-1 ${t.group}`}>
+            <SidebarGroup className={`z-[1] py-0 pb-1 mb-1 border-b group-data-[collapsible=icon]:py-1 ${t.group}`}>
               <CollapsibleTrigger
                 nativeButton={false}
                 render={
@@ -729,6 +805,7 @@ function AdminSidebarContent() {
                                 render={
                                   <SidebarMenuButton
                                     tooltip={item.label ?? item.title}
+                                    data-glass
                                     className={`${MENU_BUTTON} ${t.menu}`}
                                     style={{ color: t.text }}
                                   />
@@ -751,7 +828,8 @@ function AdminSidebarContent() {
                                     <SidebarMenuButton
                                       render={<Link href={child.url} />}
                                       isActive={currentUrl === child.url}
-                                      className={`${MENU_BUTTON} ${t.menu} ${t.active}`}
+                                      data-glass
+                                      className={`${MENU_BUTTON} ${t.menu}`}
                                       style={{ color: currentUrl === child.url ? t.activeText : t.text }}
                                     >
                                       <span>{child.title}</span>
@@ -771,7 +849,8 @@ function AdminSidebarContent() {
                               tooltip={item.label ?? item.title}
                               render={<Link href={item.url ?? '#'} />}
                               isActive={currentUrl === item.url}
-                              className={`${MENU_BUTTON} ${t.menu} ${t.active}`}
+                              data-glass
+                              className={`${MENU_BUTTON} ${t.menu}`}
                               style={{ color: currentUrl === item.url ? t.activeText : t.text }}
                             >
                               <item.icon className={t.icon} />

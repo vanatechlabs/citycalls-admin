@@ -168,7 +168,7 @@ export function RegistrationOverview({ registration: r }: { registration: Regist
               <div className="mb-1 flex flex-wrap items-center gap-2">
                 <ClipboardCheck className="h-4 w-4 text-emerald-700" />
                 <h3 className="text-sm font-bold uppercase tracking-wide text-emerald-950">{r.serviceName}</h3>
-                <StatusBadge status={r.status} />
+                <StatusBadge status={r.status} partPending={r.partPending} />
               </div>
               <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-emerald-800">
                 <CalendarClock className="h-3.5 w-3.5" />
@@ -235,7 +235,7 @@ export function RegistrationOverview({ registration: r }: { registration: Regist
             <Th>Discount Applied</Th>
             <Td className="font-mono font-semibold">{r.couponCode && `${r.couponCode} Applied`}</Td>
             <Th>Status</Th>
-            <Td><StatusBadge status={r.status} size="md" /></Td>
+            <Td><StatusBadge status={r.status} partPending={r.partPending} size="md" /></Td>
           </tr>
           <tr>
             <Th>Mobile Number</Th>

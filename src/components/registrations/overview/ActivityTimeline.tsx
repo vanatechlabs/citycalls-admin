@@ -33,7 +33,7 @@ export function ActivityTimeline({ registration }: { registration: Registration 
             </span>
             <div className={`border p-3 ${style.card}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[12.5px] font-bold text-slate-800">{style.title}</p>
+                <p className="text-[12.5px] font-bold text-slate-800">{entry.partPending ? 'Part Pending (waiting for a spare part)' : style.title}</p>
                 <p className="text-[11px] font-semibold text-slate-500">
                   <span className="font-bold text-[#4B1426]">{entry.by.name}</span> · {formatDate(entry.at)} {formatTime(entry.at)}
                 </p>

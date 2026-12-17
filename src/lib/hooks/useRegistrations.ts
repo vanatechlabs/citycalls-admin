@@ -60,6 +60,8 @@ export interface StageNote {
 export interface StatusHistoryEntry {
   from?: RegistrationStatus;
   to: RegistrationStatus;
+  // Moved to Pending as "Part Pending".
+  partPending?: boolean;
   note?: string;
   by: RegistrationActor;
   at: string;
@@ -90,6 +92,8 @@ export interface Registration extends RegistrationInput {
   source: 'ADMIN' | 'WEBSITE';
   photos: string[];
   status: RegistrationStatus;
+  // A Pending call waiting for a spare part (set from All Customers).
+  partPending?: boolean;
   // Note of the latest status move.
   lastNote?: StageNote;
   statusHistory: StatusHistoryEntry[];

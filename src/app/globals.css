@@ -574,3 +574,48 @@
     @apply font-sans;
   }
 }
+/* Sidebar liquid glass (as in the Moksha Voyage admin): .sidebar-liquid-glass
+   is one frosted pill that glides to the menu item under the mouse
+   (AdminSidebar moves it), and the open page's item is a glass tile with a
+   marker on the left. Colours come from the --sg-* set per sidebar theme. */
+.sidebar-liquid-glass {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: 8px;
+  background:
+    radial-gradient(90px 46px at var(--mx, 50%) var(--my, 50%), var(--sg-light), transparent 70%),
+    var(--sg-fill);
+  border: 1px solid var(--sg-line);
+  box-shadow:
+    inset 0 1px 0 var(--sg-shine),
+    0 6px 16px var(--sg-drop);
+  -webkit-backdrop-filter: blur(8px) saturate(170%);
+  backdrop-filter: blur(8px) saturate(170%);
+  transition:
+    transform 0.5s cubic-bezier(0.34, 1.45, 0.5, 1),
+    width 0.5s cubic-bezier(0.34, 1.45, 0.5, 1),
+    height 0.5s cubic-bezier(0.34, 1.45, 0.5, 1),
+    opacity 0.25s ease;
+  will-change: transform, width, height;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-liquid-glass { transition: opacity 0.2s ease; }
+}
+[data-glass][data-active] {
+  background:
+    linear-gradient(180deg, var(--sg-sheen) 0%, transparent 52%),
+    var(--sg-active);
+  border-color: var(--sg-active-line);
+  box-shadow:
+    inset 3px 0 0 var(--sg-marker),
+    inset 0 1px 0 var(--sg-shine),
+    0 4px 14px var(--sg-drop);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  backdrop-filter: blur(10px) saturate(180%);
+}

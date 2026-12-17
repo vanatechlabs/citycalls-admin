@@ -36,6 +36,8 @@ export interface LocationPageInput {
   canonicalTag: string;
   ogTitle: string;
   ogImage: string;
+  // Pasted og:* / twitter:* tags — <meta> tags or "og:title: ..." lines.
+  openGraphTags: string;
   schemaMarkup: string;
   status: LocationPageStatus;
 }

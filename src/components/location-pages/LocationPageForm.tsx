@@ -36,8 +36,14 @@ const DEFAULT_FEATURES: LocationPageFeature[] = [
 const EMPTY: LocationPageInput = {
   pageType: 'SERVICE', navServiceId: null, location: '', slug: '', heroEyebrow: 'Professional & Reliable', title: '', highlight: '',
   shortDescription: '', features: DEFAULT_FEATURES, heroImage: '', heroImageAlt: '', highlightedHeading: '', content: '',
-  metaTitle: '', metaKeywords: '', metaDescription: '', canonicalTag: '', ogTitle: '', ogImage: '', schemaMarkup: '', status: 'DRAFT',
+  metaTitle: '', metaKeywords: '', metaDescription: '', canonicalTag: '', ogTitle: '', ogImage: '', openGraphTags: '', schemaMarkup: '', status: 'DRAFT',
 };
+
+const OG_TAGS_EXAMPLE = [
+  '<meta property="og:title" content="Refrigerator Repair in Noida | CityCalls" />',
+  '<meta property="og:description" content="..." />',
+  '<meta name="twitter:card" content="summary_large_image" />',
+].join('\n');
 
 const STATUS_STYLE: Record<LocationPageStatus, string> = {
   PUBLISHED: 'border-green-300 bg-green-50 text-green-700',
@@ -71,10 +77,11 @@ function suggestions(pageName: string, city: string): Record<AutoField, string> 
 
 function fromPage(page: LocationPage): LocationPageInput {
   const { pageType, navServiceId, location, slug, heroEyebrow, title, highlight, shortDescription, features, heroImage, heroImageAlt,
-    highlightedHeading, content, metaTitle, metaKeywords, metaDescription, canonicalTag, ogTitle, ogImage, schemaMarkup, status } = page;
+    highlightedHeading, content, metaTitle, metaKeywords, metaDescription, canonicalTag, ogTitle, ogImage, openGraphTags, schemaMarkup, status } = page;
   return { pageType, navServiceId: navServiceId ?? null, location, slug, heroEyebrow, title, highlight, shortDescription,
     features: features.length ? features : DEFAULT_FEATURES, heroImage, heroImageAlt, highlightedHeading, content, metaTitle,
-    metaKeywords, metaDescription, canonicalTag, ogTitle, ogImage, schemaMarkup, status };
+    // Pages saved before the field existed have none.
+    metaKeywords, metaDescription, canonicalTag, ogTitle, ogImage, openGraphTags: openGraphTags ?? '', schemaMarkup, status };
 }
 
 function errorMessage(error: unknown) {
@@ -303,6 +310,12 @@ export function LocationPageForm({ existing }: { existing?: LocationPage }) {
               {imageBox(ogPreview, 'location-og-image', () => { if (ogImage) URL.revokeObjectURL(ogImage.preview); setOgImage(null); set({ ogImage: '' }); }, 'Drop Image Here')}
               <p className="mt-1 text-[10px] font-medium text-gray-400">Shown when the link is shared. Leave empty to use the hero image.</p>
             </div>
+            <Field
+              label="Open Graph & Twitter Tags (HTML/Text)"
+              hint='Paste og:* and twitter:* tags — as <meta> tags or one per line ("og:title: ..."). Twitter cards use the OG tags when no twitter:* tag is given.'
+            >
+              <RichTextEditor code value={form.openGraphTags} onChange={(v) => set({ openGraphTags: v })} placeholder={OG_TAGS_EXAMPLE} minHeight="110px" />
+            </Field>
           </div>
         </FormCard>
 

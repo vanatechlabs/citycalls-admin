@@ -73,7 +73,7 @@ function NotesDialog({ row, onClose }: { row: Registration; onClose: () => void 
           {notesOf(row).map((entry, i) => (
             <div key={`${entry.at}-${i}`} className={`whitespace-pre-wrap break-words rounded-lg border px-3 py-2 ${STATUS_META[entry.to].badge}`}>
               <p className="text-[10px] font-bold uppercase tracking-wide opacity-80">
-                {entry.from ? `${STATUS_META[entry.from].label} → ` : ''}{STATUS_META[entry.to].label}
+                {entry.from ? `${STATUS_META[entry.from].label} → ` : ''}{entry.partPending ? 'Part Pending' : STATUS_META[entry.to].label}
               </p>
               <p className="mt-0.5 text-sm font-medium leading-snug text-gray-900">{entry.note}</p>
               <p className="mt-1 text-[10px] font-semibold opacity-80">— {entry.by.name}, {formatDate(entry.at)}, {formatTime(entry.at)}</p>
@@ -254,7 +254,7 @@ export function RegistrationTable({
 
                   <td className={TD}><SourceBadge source={row.source} /></td>
 
-                  {showStatus && <td className={TD}><StatusBadge status={row.status} /></td>}
+                  {showStatus && <td className={TD}><StatusBadge status={row.status} partPending={row.partPending} /></td>}
 
                   {showNotes && (
                     <td className={TD}>

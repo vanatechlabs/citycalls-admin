@@ -4,38 +4,44 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
-  ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Crown, Eye, Loader2, MessageSquareText, Repeat2, Search, Trash2,
-  UserRoundPlus, UsersRound, Wrench, X, type LucideIcon,
+  ArrowRight, CalendarDays, ChevronLeft, ChevronRight, CircleCheckBig, Clock3, Eye, FileSpreadsheet, Loader2, PackageSearch, Search,
+  Sparkles, Trash2, UserRoundPlus, UsersRound, X, type LucideIcon,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 import { PageShell } from '@/components/registrations/shared/PageShell';
+import { PermissionGate } from '@/components/ui/PermissionGate';
 import { usePermission } from '@/lib/hooks/useAuth';
 import {
-  CUSTOMER_KIND_META, CustomerDateField, CustomerListItem, CustomerSummary, customerProfilePath, useCustomerList, useCustomerSummary,
-  useDebouncedValue, useDeleteCustomer,
+  CUSTOMER_KIND_META, CUSTOMER_STATUS_META, CustomerDateField, CustomerRow, CustomerSort, CustomerStatus, CustomerStatusMove,
+  customerProfilePath, customerStatusMoves, downloadCustomersExcel, useCustomerList, useCustomerStatusCounts, useDebouncedValue,
+  useDeleteCustomer, useSetCustomerStatus,
 } from '@/lib/hooks/useCustomerProfiles';
-import { formatDate } from '@/lib/registrations/format';
+import { formatDate, formatTime } from '@/lib/registrations/format';
 
-type Sort = 'recent' | 'oldest' | 'name';
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 const ICON_BUTTON = 'flex h-[24px] w-[24px] items-center justify-center rounded-[6px] border transition-all hover:scale-105 active:scale-95';
 
-// Same card style as Pages Section → Testimonials (white → tint, round icon),
-// kept short: the link sits beside the number instead of under it.
-const SUMMARY_CARDS: { key: keyof CustomerSummary; title: string; icon: LucideIcon; tint: string; border: string; num: string; ring: string; footer: string }[] = [
-  { key: 'total', title: 'TOTAL CUSTOMERS', icon: UsersRound, tint: '#e2e8f0', border: '#e2e8f0', num: '#334155', ring: 'text-slate-600 ring-slate-200', footer: 'View all' },
-  { key: 'newThisMonth', title: 'NEW THIS MONTH', icon: UserRoundPlus, tint: '#bfdbfe', border: '#bfdbfe', num: '#1d4ed8', ring: 'text-blue-600 ring-blue-200', footer: 'View' },
-  { key: 'withService', title: 'TOOK A SERVICE', icon: Wrench, tint: '#bbf7d0', border: '#bbf7d0', num: '#15803d', ring: 'text-green-700 ring-green-200', footer: '1+ calls' },
-  { key: 'repeat', title: 'REPEAT CUSTOMERS', icon: Repeat2, tint: '#fed7aa', border: '#fed7aa', num: '#c2410c', ring: 'text-orange-600 ring-orange-200', footer: '2+ calls' },
-  { key: 'loyal', title: 'LOYAL CUSTOMERS', icon: Crown, tint: '#fde68a', border: '#fde68a', num: '#b45309', ring: 'text-amber-600 ring-amber-200', footer: '5+ calls' },
-  { key: 'enquiryOnly', title: 'ENQUIRY ONLY', icon: MessageSquareText, tint: '#fecdd3', border: '#fecdd3', num: '#be123c', ring: 'text-rose-600 ring-rose-200', footer: 'No service yet' },
+// Same card style as Pages Section → Testimonials (white → tint, round icon).
+// Clicking a card shows only those customers; Total shows everyone.
+const SUMMARY_CARDS: { key: 'total' | CustomerStatus; title: string; icon: LucideIcon; tint: string; num: string; ring: string }[] = [
+  { key: 'total', title: 'TOTAL CUSTOMERS', icon: UsersRound, tint: '#e2e8f0', num: '#334155', ring: 'text-slate-600 ring-slate-200' },
+  { key: 'NEW', title: 'NEW ENQUIRY', icon: Sparkles, tint: '#bae6fd', num: '#0369a1', ring: 'text-sky-600 ring-sky-200' },
+  { key: 'PENDING', title: 'PENDING', icon: Clock3, tint: '#fed7aa', num: '#c2410c', ring: 'text-orange-600 ring-orange-200' },
+  { key: 'PART_PENDING', title: 'PART PENDING', icon: PackageSearch, tint: '#fde68a', num: '#b45309', ring: 'text-amber-600 ring-amber-200' },
+  { key: 'CLOSED', title: 'CLOSED', icon: CircleCheckBig, tint: '#bbf7d0', num: '#15803d', ring: 'text-green-700 ring-green-200' },
 ];
 
-// Today / first of this month as "YYYY-MM-DD" in India time.
-function indiaDay(date = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
-}
+const SOURCE_STYLE: Record<NonNullable<CustomerRow['source']>['kind'], string> = {
+  WEBSITE: 'border-blue-200 bg-blue-50 text-blue-700',
+  ADD_NEW_CALL: 'border-purple-200 bg-purple-50 text-purple-700',
+  CALL_ENQUIRY: 'border-teal-200 bg-teal-50 text-teal-700',
+};
+
+const statusLabel = (row: Pick<CustomerRow, 'status' | 'latestCall'>) =>
+  row.status === 'NEW' && !row.latestCall ? 'New Enquiry' : CUSTOMER_STATUS_META[row.status].label;
+
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
 // Customer Section → All Customers: everyone who booked a service or
 // enquired, one row per mobile number, newest activity first.
@@ -43,13 +49,15 @@ function AllCustomersInner() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const canCreate = usePermission('customers', 'create');
-  const canDelete = usePermission('customers', 'edit');
+  const canEdit = usePermission('customers', 'edit');
   const deleteCustomer = useDeleteCustomer();
+  const setStatus = useSetCustomerStatus();
+  const [downloading, setDownloading] = useState(false);
 
   const [text, setText] = useState(params.get('q') ?? '');
-  const [sort, setSort] = useState<Sort>((params.get('sort') as Sort) || 'recent');
+  const [sort, setSort] = useState<CustomerSort>((params.get('sort') as CustomerSort) || 'recent');
   const [page, setPage] = useState(Math.max(1, Number(params.get('page')) || 1));
+  const [status, setStatusFilter] = useState<CustomerStatus | ''>((params.get('status') as CustomerStatus) || '');
   // Custom date range, on last activity or "customer since".
   const [from, setFrom] = useState(params.get('from') ?? '');
   const [to, setTo] = useState(params.get('to') ?? '');
@@ -58,10 +66,11 @@ function AllCustomersInner() {
   const rangeValid = !from || !to || from <= to;
   const hasRange = !!(from || to) && rangeValid;
 
-  // Keep the search in the URL so a refresh / back button keeps it.
+  // Keep the filters in the URL so a refresh / back button keeps them.
   useEffect(() => {
     const next = new URLSearchParams();
     if (q) next.set('q', q);
+    if (status) next.set('status', status);
     if (sort !== 'recent') next.set('sort', sort);
     if (page > 1) next.set('page', String(page));
     if (from) next.set('from', from);
@@ -69,29 +78,23 @@ function AllCustomersInner() {
     if ((from || to) && dateField === 'firstSeenAt') next.set('by', 'since');
     const query = next.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  }, [q, sort, page, from, to, dateField, pathname, router]);
+  }, [q, status, sort, page, from, to, dateField, pathname, router]);
 
-  const { data: summary } = useCustomerSummary();
-  const { data, isLoading, isFetching, isError } = useCustomerList({
-    q: q || undefined, page, limit: PAGE_SIZE, sort,
-    ...(hasRange ? { from: from || undefined, to: to || undefined, dateField } : {}),
-  });
+  const filters = { q: q || undefined, ...(hasRange ? { from: from || undefined, to: to || undefined, dateField } : {}) };
+  const { data: counts } = useCustomerStatusCounts(filters);
+  const { data, isLoading, isFetching, isError } = useCustomerList({ ...filters, page, limit: PAGE_SIZE, sort, status: status || undefined });
 
   const clearDates = () => { setFrom(''); setTo(''); setPage(1); };
-  // Card links: "View all" clears the filters, "New This Month" shows them.
-  const cardAction: Partial<Record<keyof CustomerSummary, () => void>> = {
-    total: () => { setText(''); clearDates(); setDateField('lastSeenAt'); },
-    newThisMonth: () => { setDateField('firstSeenAt'); setFrom(`${indiaDay().slice(0, 8)}01`); setTo(indiaDay()); setPage(1); },
-  };
+  const showStatus = (next: CustomerStatus | '') => { setStatusFilter(next); setPage(1); };
   const items = data?.items ?? [];
   const meta = data?.meta;
   const totalPages = meta?.totalPages ?? 1;
   const start = (page - 1) * PAGE_SIZE;
 
-  const remove = async (c: CustomerListItem) => {
+  const remove = async (c: CustomerRow) => {
     const result = await Swal.fire({
       title: 'Delete this customer?',
-      html: `<b>${c.name.replace(/</g, '&lt;')}</b> (${c.customerCode}) will be removed from All Customers and the search.<br><span class="text-[13px] text-gray-500">Their service calls and enquiries are kept. If they call or book again, they come back.</span>`,
+      html: `<b>${escapeHtml(c.name)}</b> (${c.customerCode}) will be removed from All Customers and the search.<br><span class="text-[13px] text-gray-500">Their service calls and enquiries are kept. If they call or book again, they come back.</span>`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#dc2626',
@@ -107,6 +110,45 @@ function AllCustomersInner() {
     }
   };
 
+  // Status dropdown → note → moves the customer's latest call (or closes a New Enquiry).
+  const changeStatus = async (c: CustomerRow, target: CustomerStatusMove) => {
+    const label = CUSTOMER_STATUS_META[target].label;
+    const what = c.latestCall
+      ? `Call <b>${escapeHtml(c.latestCall.registrationNo)}</b> · ${escapeHtml(c.latestCall.serviceName)} moves to <b>${label}</b> — the Service Call Section lists change with it.`
+      : 'No service call yet — their open Call Enquiries and website enquiries are closed too.';
+    const result = await Swal.fire({
+      title: `${escapeHtml(c.name)} → ${label}`,
+      html: `<p class="text-[13px] text-gray-600">${what}</p>`,
+      input: 'textarea',
+      inputLabel: 'Note',
+      inputPlaceholder: target === 'PART_PENDING' ? 'e.g. Compressor ordered, arriving Friday' : 'Write a note for this change',
+      inputValidator: (value) => (value.trim() ? null : 'Please write a note'),
+      showCancelButton: true,
+      confirmButtonText: `Move to ${label}`,
+      confirmButtonColor: '#3e8914',
+      cancelButtonColor: '#6B7280',
+    });
+    if (!result.isConfirmed) return;
+    try {
+      await setStatus.mutateAsync({ code: c.customerCode, status: target, note: String(result.value).trim(), registrationId: c.latestCall?._id });
+      void Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `${c.name} moved to ${label}`, timer: 2000, showConfirmButton: false });
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+      void Swal.fire({ icon: 'error', title: 'Could not change the status', text: message, confirmButtonColor: '#3e8914' });
+    }
+  };
+
+  const download = async () => {
+    setDownloading(true);
+    try {
+      await downloadCustomersExcel({ ...filters, sort, status: status || undefined });
+    } catch {
+      void Swal.fire({ icon: 'error', title: 'Download failed', confirmButtonColor: '#3e8914' });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   // Pages around the current one: 1 … 4 5 [6] 7 8 … 20
   const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1).filter(
     (p) => p === 1 || p === totalPages || Math.abs(p - page) <= 2
@@ -117,28 +159,35 @@ function AllCustomersInner() {
       title="All Customers"
       description="Every customer who booked a service or enquired — open a profile to see their full history."
       actions={
-        canCreate && (
+        // PermissionGate waits for hydration, so the server HTML always matches.
+        <PermissionGate module="customers" action="create">
           <Link
             href="/dashboard/call-enquiries/add"
             className="flex items-center gap-1.5 rounded-[6px] bg-[#4B1426] px-4 py-2 text-xs font-bold text-white shadow-[0_5px_12px_rgba(75,20,38,0.25)] hover:bg-[#3a0f1d]"
           >
             <UserRoundPlus className="h-3.5 w-3.5" /> New Customer Enquiry
           </Link>
-        )
+        </PermissionGate>
       }
     >
-      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
         {SUMMARY_CARDS.map((card) => {
           const Icon = card.icon;
-          const action = cardAction[card.key];
+          const value = counts?.[card.key];
+          const selected = card.key === 'total' ? !status : status === card.key;
           return (
-            <div
+            <button
               key={card.key}
-              className="flex items-center gap-2 overflow-hidden rounded-[10px] border px-2.5 py-2 transition-all hover:-translate-y-px"
+              type="button"
+              onClick={() => showStatus(card.key === 'total' ? '' : card.key)}
+              aria-pressed={selected}
+              className="flex items-center gap-2 overflow-hidden rounded-[10px] border px-2.5 py-2 text-left transition-all hover:-translate-y-px"
               style={{
                 background: `linear-gradient(135deg, #ffffff 0%, #ffffff 42%, ${card.tint} 100%)`,
-                borderColor: card.border,
-                boxShadow: 'rgba(0, 0, 0, 0.02) 0px 1px 3px 0px, rgba(27, 31, 35, 0.15) 0px 0px 0px 1px',
+                borderColor: selected ? card.num : card.tint,
+                boxShadow: selected
+                  ? `0 0 0 1px ${card.num}, 0 6px 14px -8px ${card.num}`
+                  : 'rgba(0, 0, 0, 0.02) 0px 1px 3px 0px, rgba(27, 31, 35, 0.15) 0px 0px 0px 1px',
               }}
             >
               <div className={`grid h-[28px] w-[28px] shrink-0 place-items-center rounded-full bg-white/80 shadow-xs ring-1 ${card.ring}`}>
@@ -148,18 +197,14 @@ function AllCustomersInner() {
                 <p className="truncate text-[10px] font-semibold tracking-[0.01em] text-slate-900">{card.title}</p>
                 <div className="mt-0.5 flex items-end justify-between gap-1">
                   <span className="text-[18px] font-semibold leading-none tracking-[-0.04em]" style={{ color: card.num }}>
-                    {summary ? summary[card.key].toLocaleString('en-IN') : '—'}
+                    {value !== undefined ? value.toLocaleString('en-IN') : '—'}
                   </span>
-                  {action ? (
-                    <button type="button" onClick={action} className="flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-[#293957] transition hover:text-blue-600">
-                      {card.footer} <ArrowRight className="h-2.5 w-2.5" />
-                    </button>
-                  ) : (
-                    <span className="shrink-0 truncate text-[10px] font-semibold text-slate-500">{card.footer}</span>
-                  )}
+                  <span className="flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-[#293957]">
+                    {selected ? 'Showing' : card.key === 'total' ? 'View all' : 'View'} <ArrowRight className="h-2.5 w-2.5" />
+                  </span>
                 </div>
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -169,6 +214,14 @@ function AllCustomersInner() {
           <div>
             <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-white">
               <UsersRound className="h-4 w-4 text-[#88be1e]" /> Customers
+              {status && (
+                <span className="flex items-center gap-1 rounded bg-white/15 px-1.5 py-px text-[10px] font-bold">
+                  {status === 'NEW' ? 'New Enquiry' : CUSTOMER_STATUS_META[status].label}
+                  <button type="button" onClick={() => showStatus('')} aria-label="Show all statuses" className="rounded-full hover:bg-white/20">
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
               {isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-300" />}
             </h2>
             <p className="text-[10px] leading-tight text-slate-200">
@@ -199,7 +252,7 @@ function AllCustomersInner() {
             </div>
             <select
               value={sort}
-              onChange={(e) => { setSort(e.target.value as Sort); setPage(1); }}
+              onChange={(e) => { setSort(e.target.value as CustomerSort); setPage(1); }}
               className="h-7 border-2 border-gray-300 bg-white px-1.5 text-[11px] font-bold text-gray-800 outline-none"
               aria-label="Sort customers"
             >
@@ -216,14 +269,24 @@ function AllCustomersInner() {
                 className="h-7 w-full border-2 border-gray-300 bg-white pl-8 pr-2 text-[12px] text-gray-800 outline-none focus:border-[#88be1e]"
               />
             </div>
+            {/* Every customer matching the filters, not just this page */}
+            <button
+              type="button"
+              onClick={() => void download()}
+              disabled={downloading || !meta?.total}
+              className="flex h-7 items-center gap-1.5 bg-[#3e8914] px-3 text-[11px] font-bold text-white transition-colors hover:bg-[#347311] disabled:opacity-60"
+            >
+              {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}
+              Download Excel
+            </button>
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] border-collapse text-left">
+          <table className="w-full min-w-[1180px] border-collapse text-left">
             <thead>
               <tr className="bg-[#233D4D] text-[10px] font-bold uppercase tracking-wider text-white">
-                {['S.No', 'Customer', 'Mobile', 'Email', 'City', 'Type', 'Services', 'Reopens', 'Call Enq.', 'Web Enq.', 'Last Activity', 'Since'].map((h) => (
+                {['S.No', 'Customer', 'Mobile', 'Email', 'City', 'Source', 'Status', 'Type', 'Services', 'Reopens', 'Call Enq.', 'Web Enq.', 'Last Activity', 'Since'].map((h) => (
                   <th key={h} className="whitespace-nowrap px-[8px] py-[6px]">{h}</th>
                 ))}
                 <th className="px-[8px] py-[6px] text-right">Action</th>
@@ -232,8 +295,8 @@ function AllCustomersInner() {
             <tbody className={`divide-y divide-gray-100 transition-opacity ${isFetching && !isLoading ? 'opacity-60' : ''}`}>
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="py-10 text-center text-[11.5px] text-[#6c7587]">
-                    {isLoading ? 'Loading customers...' : isError ? 'Could not load customers — please refresh.' : q || hasRange ? 'No customer matches these filters.' : 'No customers yet.'}
+                  <td colSpan={15} className="py-10 text-center text-[11.5px] text-[#6c7587]">
+                    {isLoading ? 'Loading customers...' : isError ? 'Could not load customers — please refresh.' : q || hasRange || status ? 'No customer matches these filters.' : 'No customers yet.'}
                   </td>
                 </tr>
               ) : (
@@ -243,6 +306,8 @@ function AllCustomersInner() {
                   const count = (n: number, warn = false) => (
                     <span className={`font-bold ${n ? (warn ? 'text-red-600' : 'text-slate-900') : 'text-slate-300'}`}>{n}</span>
                   );
+                  const moves = canEdit ? customerStatusMoves(c) : [];
+                  const statusMeta = CUSTOMER_STATUS_META[c.status];
                   return (
                     <tr key={c._id} onClick={() => router.push(href)} className="cursor-pointer text-[11px] transition hover:bg-slate-50/80">
                       <td className="px-[8px] py-[5px] font-bold text-[#3e8914]">{start + i + 1}</td>
@@ -253,6 +318,39 @@ function AllCustomersInner() {
                       <td className="whitespace-nowrap px-[8px] py-[5px] font-semibold text-slate-800">{c.phone}</td>
                       <td className="max-w-[150px] truncate px-[8px] py-[5px] text-blue-600" title={c.email}>{c.email || '—'}</td>
                       <td className="whitespace-nowrap px-[8px] py-[5px] text-slate-700">{c.city || '—'}</td>
+                      {/* Where their latest call / enquiry came from, who added it and when */}
+                      <td className="max-w-[200px] px-[8px] py-[5px]">
+                        {c.source ? (
+                          <div className="leading-tight" title={[c.source.label, c.source.detail, c.source.ref].filter(Boolean).join(' · ')}>
+                            <span className={`inline-block whitespace-nowrap rounded border px-1 py-px text-[9.5px] font-bold ${SOURCE_STYLE[c.source.kind]}`}>
+                              {c.source.label}{c.source.detail ? ` · ${c.source.detail}` : ''}
+                            </span>
+                            <span className="mt-0.5 block truncate text-[9.5px] text-slate-500">
+                              <span className="font-semibold text-slate-700">{c.source.by ?? (c.source.kind === 'WEBSITE' ? 'Online' : '—')}</span>
+                              {' · '}{formatDate(c.source.at)} {formatTime(c.source.at)}
+                            </span>
+                          </div>
+                        ) : '—'}
+                      </td>
+                      <td className="px-[8px] py-[5px]" onClick={(e) => e.stopPropagation()}>
+                        {moves.length ? (
+                          <select
+                            value=""
+                            onChange={(e) => void changeStatus(c, e.target.value as CustomerStatusMove)}
+                            disabled={setStatus.isPending}
+                            aria-label={`Status of ${c.name}`}
+                            title={c.latestCall ? `Latest call ${c.latestCall.registrationNo}` : 'No service call yet'}
+                            className={`h-[22px] cursor-pointer rounded border px-1 text-[10px] font-bold outline-none ${statusMeta.className}`}
+                          >
+                            <option value="" disabled>{statusLabel(c)}</option>
+                            {moves.map((m) => (
+                              <option key={m} value={m} className="bg-white text-slate-800">→ {CUSTOMER_STATUS_META[m].label}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className={`whitespace-nowrap rounded border px-1.5 py-px text-[10px] font-bold ${statusMeta.className}`}>{statusLabel(c)}</span>
+                        )}
+                      </td>
                       <td className="px-[8px] py-[5px]"><span className={`whitespace-nowrap rounded border px-1 py-px text-[9.5px] font-bold ${kind.className}`}>{kind.label}</span></td>
                       <td className="px-[8px] py-[5px]">{count(c.stats.services)}</td>
                       <td className="px-[8px] py-[5px]">{count(c.stats.reopens, true)}</td>
@@ -265,7 +363,7 @@ function AllCustomersInner() {
                           <Link href={href} title="View profile" className={`${ICON_BUTTON} border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20`}>
                             <Eye className="h-[12px] w-[12px]" />
                           </Link>
-                          {canDelete && (
+                          {canEdit && (
                             <button type="button" title="Delete customer" onClick={() => void remove(c)} className={`${ICON_BUTTON} border-red-400/30 bg-red-500/10 text-red-600 hover:bg-red-500/20`}>
                               <Trash2 className="h-[12px] w-[12px]" />
                             </button>

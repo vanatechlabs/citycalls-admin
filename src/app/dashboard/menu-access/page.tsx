@@ -23,12 +23,12 @@ type Mode = 'ALL' | 'SELECTED';
 
 // Menu picker for one user; keyed by user id + their saved list, so picking
 // another user (or saving) starts from that user's saved state.
-function MenuPicker({ user, sections }: { user: User; sections: { group: string; items: { key: string; title: string; label?: string; locked: boolean }[] }[] }) {
+function MenuPicker({ user, sections }: { user: User; sections: { group: string; items: { key: string; title: string; label?: string }[] }[] }) {
   const saved = user.menuAccess;
   const [mode, setMode] = useState<Mode>(Array.isArray(saved) ? 'SELECTED' : 'ALL');
   const [selected, setSelected] = useState<Set<string>>(new Set(saved ?? sections.flatMap((s) => s.items.map((i) => i.key))));
   const updateAccess = useUpdateMenuAccess();
-  const allKeys = sections.flatMap((s) => s.items.filter((i) => !i.locked).map((i) => i.key));
+  const allKeys = sections.flatMap((s) => s.items.map((i) => i.key));
   const chosenCount = allKeys.filter((k) => selected.has(k)).length;
 
   function toggle(key: string) {
@@ -104,7 +104,7 @@ function MenuPicker({ user, sections }: { user: User; sections: { group: string;
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {sections.map((section) => {
-                const keys = section.items.filter((i) => !i.locked).map((i) => i.key);
+                const keys = section.items.map((i) => i.key);
                 const onCount = keys.filter((k) => selected.has(k)).length;
                 const allOn = keys.length > 0 && onCount === keys.length;
                 return (
@@ -124,16 +124,14 @@ function MenuPicker({ user, sections }: { user: User; sections: { group: string;
                     <ul className="space-y-1 p-3">
                       {section.items.map((item) => (
                         <li key={item.key}>
-                          <label className={`flex items-center gap-2 text-[13px] font-semibold ${item.locked ? 'cursor-not-allowed text-gray-400' : 'cursor-pointer text-gray-800'}`}>
+                          <label className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-gray-800">
                             <input
                               type="checkbox"
-                              checked={item.locked || selected.has(item.key)}
-                              disabled={item.locked}
+                              checked={selected.has(item.key)}
                               onChange={() => toggle(item.key)}
                               className="h-4 w-4 accent-[#3e8914]"
                             />
                             {item.label ?? item.title}
-                            {item.locked && <span className="text-[10px] font-bold uppercase text-gray-400">(always shown)</span>}
                           </label>
                         </li>
                       ))}
@@ -166,7 +164,7 @@ export default function MenuAccessPage() {
   const [search, setSearch] = useState('');
 
   // Every sidebar section and its menus (incl. the Registration categories
-  // from Navbar List). "Always shown" menus can't be turned off.
+  // from Navbar List) — Dashboard and Notifications can be turned off too.
   const sections = useMemo(
     () =>
       navItems.map((group) => ({
@@ -174,8 +172,8 @@ export default function MenuAccessPage() {
         // A dropdown like "Manage Admin User" lists each of its sub-menus separately.
         items: [...group.items, ...(group.group === 'Service Call Section' ? registrationCategoryItems : [])].flatMap((item) =>
           item.childAccess
-            ? (item.children ?? []).map((child) => ({ key: menuKey(group.group, child.title), title: child.title, locked: false }))
-            : [{ key: menuKey(group.group, item.title), title: item.title, label: item.label, locked: !!item.alwaysVisible }]
+            ? (item.children ?? []).map((child) => ({ key: menuKey(group.group, child.title), title: child.title }))
+            : [{ key: menuKey(group.group, item.title), title: item.title, label: item.label }]
         ),
       })),
     [registrationCategoryItems]
@@ -253,7 +251,7 @@ export default function MenuAccessPage() {
                 <div className="mt-4 flex gap-3 border border-blue-100 bg-blue-50 p-4">
                   <ShieldCheck className="h-5 w-5 shrink-0 text-blue-600" />
                   <p className="text-[10px] font-bold uppercase leading-relaxed text-blue-700">
-                    Super Admin always sees every menu. Dashboard is always shown.
+                    Super Admin always sees every menu. Without Dashboard, a user opens on their first menu.
                   </p>
                 </div>
               </div>
