@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Lock } from 'lucide-react';
 import { useMe } from '@/lib/hooks/useAuth';
 import type { MeResponse } from '@/lib/types/auth';
+import { can, itemPermitted } from '@/lib/menuPermissions';
 import { menuKey, navItems, useRegistrationCategoryItems, type NavItem } from './AdminSidebar';
 
 const REDIRECT_DELAY_MS = 2500;
@@ -32,10 +33,6 @@ function allows(allowed: Set<string>, keys: string[]) {
 }
 
 type Permissions = MeResponse['permissions'] | undefined;
-const can = (permissions: Permissions, module?: string, action = 'view') => !module || Boolean(permissions?.[module]?.[action]);
-// Same check as the sidebar's PermissionGate around each item.
-const itemPermitted = (permissions: Permissions, item: NavItem) =>
-  item.alwaysVisible || (item.anyOf ? item.anyOf.some((c) => can(permissions, c.module, c.action)) : can(permissions, item.module, item.action));
 
 // The first menu in sidebar order this user may open — where they land when
 // the Dashboard isn't one of their menus.

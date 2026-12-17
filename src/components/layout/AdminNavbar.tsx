@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { LogOut, UserCircle, Sparkles, ChevronDown, HelpCircle, BellRing, Bell, CheckCheck, Sunrise, Sun, Moon } from 'lucide-react';
@@ -32,7 +31,6 @@ function timeAgo(iso: string): string {
 }
 
 export function AdminNavbar() {
-  const router = useRouter();
   const { data: me } = useMe();
   const { theme, setTheme, isBeautyMode } = useBeautyMode();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -65,7 +63,7 @@ export function AdminNavbar() {
 
   const handleLogout = () => {
     clearSession();
-    router.push('/login');
+    window.location.assign('/login');
   };
 
   const displayName = me?.name || me?.email?.split('@')[0] || 'Admin';

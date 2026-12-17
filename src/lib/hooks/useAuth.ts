@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiSuccessEnvelope, ApiErrorEnvelope, setAccessToken } from '../api/client';
 import { clearStoredTokens, getStoredAccessToken, getStoredRefreshToken, saveTokens } from '../api/tokenStorage';
 import { LoginResponse, MeResponse } from '../types/auth';
@@ -12,6 +12,7 @@ import { AxiosError } from 'axios';
 // is cleared the moment the tab/browser closes. Defaults to true (localStorage)
 // to match the previous always-persistent behavior when the box isn't touched.
 export function useLogin() {
+  const queryClient = useQueryClient();
   return useMutation<LoginResponse, AxiosError<ApiErrorEnvelope>, LoginFormValues & { rememberMe?: boolean }>({
     mutationFn: async (input) => {
       const res = await apiClient.post<ApiSuccessEnvelope<LoginResponse>>('/auth/login', {
@@ -21,6 +22,9 @@ export function useLogin() {
       return res.data.data;
     },
     onSuccess: (data, variables) => {
+      // Nothing of the previous account (its /auth/me — name, permissions,
+      // menus — or any list) may show for this one.
+      queryClient.clear();
       setAccessToken(data.accessToken);
       if (typeof window !== 'undefined') {
         // A fresh login replaces whatever session this browser had.
@@ -40,7 +44,8 @@ export function restoreSession(): void {
 }
 
 // Logout: end the session on the server too (so the refresh token can't be
-// reused), then forget the tokens locally.
+// reused), then forget the tokens locally. Callers go to /login with a full
+// page load so nothing of this account stays in memory.
 export function clearSession(): void {
   const refreshToken = getStoredRefreshToken();
   if (refreshToken) {

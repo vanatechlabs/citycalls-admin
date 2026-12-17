@@ -2,7 +2,7 @@
 
 import React, { Suspense } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams, useRouter } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import Swal from 'sweetalert2';
 import {
   Sidebar,
@@ -18,6 +18,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { PermissionGate } from '@/components/ui/PermissionGate';
+import { itemPermitted } from '@/lib/menuPermissions';
 import { clearSession, useMe, usePermission } from '@/lib/hooks/useAuth';
 import {
   LayoutDashboard,
@@ -613,7 +614,6 @@ export function AdminSidebar() {
 }
 
 function AdminSidebarContent() {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   // Full current URL (path + query) — items like "Beauty Services" and the
@@ -672,7 +672,10 @@ function AdminSidebarContent() {
         // Dashboard and Notifications too: a menu list shows exactly the menus on it.
         .filter((item) =>
           !allowedMenus || (item.childAccess ? !!item.children?.length : allowedMenus.has(menuKey(group.group, item.title)))
-        ),
+        )
+        // The role's permissions — which include what their ticked menus
+        // bring — so a section never shows as an empty heading.
+        .filter((item) => !me || itemPermitted(me.permissions, item)),
     }))
     .filter((group) => group.items.length > 0);
 
@@ -737,7 +740,7 @@ function AdminSidebarContent() {
     });
     if (!result.isConfirmed) return;
     clearSession();
-    router.push('/login');
+    window.location.assign('/login');
   };
 
   return (
