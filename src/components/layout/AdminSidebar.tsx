@@ -500,7 +500,7 @@ const ENQUIRY_BADGE: Record<string, EnquiryType> = {
 function CountBadge({ count, className = '' }: { count?: number; className?: string }) {
   if (!count) return null;
   return (
-    <span className={`flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-bold leading-none text-white shadow-sm ${className}`}>
+    <span className={`flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-bold leading-none text-white shadow-sm ${className}`}>
       {count > 99 ? '99+' : count}
     </span>
   );
@@ -762,7 +762,7 @@ function AdminSidebarContent() {
               logo.png has a white "Calls" for the dark sidebars,
               logo-dark.png is the same logo with "Calls" darkened for the white one. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={t.logo} alt="CityCalls" className="h-8 w-auto max-w-[150px] object-contain" />
+          <img src={t.logo} alt="CityCalls" className="h-8 w-auto max-w-37.5 object-contain" />
         </Link>
         {/* Collapse / expand (desktop) — on mobile the navbar button opens the drawer */}
         <button
@@ -780,14 +780,14 @@ function AdminSidebarContent() {
         onPointerOver={glassTo}
         onPointerMove={glassLight}
         onPointerLeave={glassAway}
-        className={`relative [&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full ${t.content}`}
+        className={`relative [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full ${t.content}`}
         style={{ scrollbarWidth: 'thin', scrollbarColor: `${t.scrollbar} transparent`, ...t.glass }}
       >
         <div ref={glassRef} className="sidebar-liquid-glass" aria-hidden />
         {groups.map((group) => {
           return (
           <Collapsible key={group.group} defaultOpen className="group/collapsible">
-            <SidebarGroup className={`z-[1] py-0 pb-1 mb-1 border-b group-data-[collapsible=icon]:py-1 ${t.group}`}>
+            <SidebarGroup className={`z-1 py-0 pb-1 mb-1 border-b group-data-[collapsible=icon]:py-1 ${t.group}`}>
               <CollapsibleTrigger
                 nativeButton={false}
                 render={
