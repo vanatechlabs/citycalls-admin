@@ -25,6 +25,7 @@ export const FILE_CATEGORIES = [
   'APP_HOME_BANNER_IMAGE',
   'APP_SALON_BANNER_IMAGE',
   'APP_HELPNOW_BANNER_IMAGE',
+  'APP_STOREFRONT_IMAGE',
 ] as const;
 export type FileCategory = (typeof FILE_CATEGORIES)[number];
 

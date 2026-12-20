@@ -1,0 +1,425 @@
+'use client';
+
+import { useMemo, useRef, useState } from 'react';
+import { CalendarClock, Check, Edit, Palette, Plus, Sparkles, Star, Trash2, X } from 'lucide-react';
+import Swal from 'sweetalert2';
+
+import {
+  apiErrorMessage, STORE_EFFECTS, StoreEffect, StoreThemeDoc, StoreThemeInput, THEME_COLOR_KEYS, ThemeColors,
+  useDeleteStoreTheme, useSaveStoreTheme, useStoreThemes,
+} from '@/lib/hooks/useStorefront';
+import { COLOR_LABELS, EFFECT_LABELS, nextWindow, presetFor, THEME_PRESETS, ThemePreset } from '@/lib/storefrontPresets';
+import ThemePhonePreview from './ThemePhonePreview';
+
+const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3500, timerProgressBar: true, background: '#1e2433', color: '#e2e8f0' });
+function showToast(icon: 'success' | 'error' | 'warning', title: string) {
+  void Toast.fire({ icon, title, iconColor: icon === 'success' ? '#4ade80' : icon === 'error' ? '#f87171' : '#facc15' });
+}
+
+const FIELD = 'w-full px-3 py-2 border-2 border-gray-300 focus:outline-none focus:border-[#3e8914] transition-colors text-sm shadow-sm';
+const LABEL = 'block text-xs font-medium text-gray-700 mb-1';
+
+interface FormState {
+  key: string;
+  name: string;
+  base: string;
+  header: string[];
+  colors: ThemeColors;
+  eyebrow: string;
+  effects: StoreEffect[];
+  festive: boolean;
+  isDefault: boolean;
+  active: boolean;
+  scheduled: boolean;
+  startsAt: string;
+  endsAt: string;
+  priority: number;
+}
+
+// <input type="datetime-local"> works in the admin's local time.
+function toLocalInput(date?: Date | string) {
+  if (!date) return '';
+  const d = new Date(date);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function formatWhen(value?: string) {
+  return value ? new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+}
+function slugify(text: string) {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+}
+
+function formFromPreset(preset: ThemePreset): FormState {
+  const window = nextWindow(preset);
+  const year = (window?.start ?? new Date()).getFullYear();
+  return {
+    key: slugify(`${preset.base}-${preset.festive ? year : 'look'}`),
+    name: preset.festive ? `${preset.name} ${year}` : preset.name,
+    base: preset.base,
+    header: [...preset.header],
+    colors: { ...preset.colors },
+    eyebrow: preset.eyebrow ?? '',
+    effects: [...preset.effects],
+    festive: preset.festive,
+    isDefault: false,
+    active: true,
+    scheduled: preset.festive,
+    startsAt: toLocalInput(window?.start),
+    endsAt: toLocalInput(window?.end),
+    priority: 0,
+  };
+}
+
+function formFromTheme(theme: StoreThemeDoc): FormState {
+  const preset = presetFor(theme.base);
+  return {
+    key: theme.key,
+    name: theme.name,
+    base: theme.base,
+    header: theme.header?.length ? [...theme.header] : [...preset.header],
+    colors: { ...preset.colors, ...theme.colors },
+    eyebrow: theme.eyebrow ?? '',
+    effects: [...(theme.effects ?? [])],
+    festive: theme.festive,
+    isDefault: theme.isDefault,
+    active: theme.active,
+    scheduled: Boolean(theme.startsAt),
+    startsAt: toLocalInput(theme.startsAt),
+    endsAt: toLocalInput(theme.endsAt),
+    priority: theme.priority ?? 0,
+  };
+}
+
+const STATUS_STYLE: Record<string, string> = {
+  everyday: 'border-[#a5d6a7] bg-[#e8f5e9] text-[#23714a]',
+  live: 'border-[#f9a8d4] bg-[#fdf2f8] text-[#be185d]',
+  scheduled: 'border-[#93c5fd] bg-[#eff6ff] text-[#1d4ed8]',
+  ended: 'border-gray-300 bg-gray-100 text-gray-500',
+  inactive: 'border-[#ef9a9a] bg-[#ffebee] text-[#c62828]',
+};
+
+export default function CustomerAppThemesPage() {
+  const { data: themes, isLoading, isError } = useStoreThemes();
+  const saveTheme = useSaveStoreTheme();
+  const deleteTheme = useDeleteStoreTheme();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<FormState | null>(null);
+  const [keyTouched, setKeyTouched] = useState(false);
+  const savingRef = useRef(false);
+
+  const everyday = themes?.find((theme) => theme.isDefault);
+  const liveFestival = useMemo(() => (themes ?? [])
+    .filter((theme) => !theme.isDefault && theme.status === 'live' && theme.startsAt)
+    .sort((a, b) => b.priority - a.priority)[0], [themes]);
+  const showing = liveFestival ?? everyday;
+  const upcoming = (themes ?? []).filter((theme) => theme.status === 'scheduled');
+
+  function openPreset(preset: ThemePreset) {
+    setEditingId(null);
+    setKeyTouched(false);
+    setForm({ ...formFromPreset(preset), isDefault: !everyday && !preset.festive });
+  }
+  function openEdit(theme: StoreThemeDoc) {
+    setEditingId(theme._id);
+    setKeyTouched(true);
+    setForm(formFromTheme(theme));
+  }
+  function set<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((current) => (current ? { ...current, [key]: value } : current));
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form || savingRef.current) return;
+    if (form.scheduled && (!form.startsAt || !form.endsAt || new Date(form.endsAt) <= new Date(form.startsAt))) {
+      showToast('warning', 'Pick a start and an end, with the end after the start');
+      return;
+    }
+    const input: StoreThemeInput = {
+      key: form.key,
+      name: form.name.trim(),
+      base: form.base,
+      header: form.header,
+      colors: form.colors,
+      eyebrow: form.eyebrow.trim() || undefined,
+      effects: form.effects,
+      festive: form.festive,
+      isDefault: form.isDefault,
+      active: form.isDefault ? true : form.active,
+      startsAt: form.scheduled && !form.isDefault ? new Date(form.startsAt).toISOString() : null,
+      endsAt: form.scheduled && !form.isDefault ? new Date(form.endsAt).toISOString() : null,
+      priority: form.priority,
+    };
+    savingRef.current = true;
+    try {
+      await saveTheme.mutateAsync(editingId ? { id: editingId, ...input } : input);
+      showToast('success', editingId ? 'Theme saved' : 'Theme created');
+      setForm(null);
+    } catch (error) {
+      showToast('error', apiErrorMessage(error, 'Could not save the theme'));
+    } finally {
+      savingRef.current = false;
+    }
+  }
+
+  async function makeEveryday(theme: StoreThemeDoc) {
+    try {
+      await saveTheme.mutateAsync({ id: theme._id, isDefault: true, active: true, startsAt: null, endsAt: null });
+      showToast('success', `${theme.name} is now the everyday theme`);
+    } catch (error) {
+      showToast('error', apiErrorMessage(error, 'Could not change the everyday theme'));
+    }
+  }
+
+  async function handleDelete(theme: StoreThemeDoc) {
+    const result = await Swal.fire({
+      title: `Delete “${theme.name}”?`, text: 'The app stops showing it right away.', icon: 'warning',
+      showCancelButton: true, confirmButtonText: 'Yes, delete it', confirmButtonColor: '#dc2626', cancelButtonColor: '#6b7280',
+    });
+    if (!result.isConfirmed) return;
+    deleteTheme.mutate(theme._id, {
+      onSuccess: () => showToast('success', 'Theme deleted'),
+      onError: (error) => showToast('error', apiErrorMessage(error, 'Could not delete the theme')),
+    });
+  }
+
+  return (
+    <div className="min-h-[calc(100vh-100px)] w-[calc(100%+12px)] -mt-3 -ml-3 bg-white">
+      <div className="flex min-h-full flex-col p-6" style={{ zoom: 0.75 }}>
+        <div className="mb-5 pb-3 border-b-2 border-black flex items-end justify-between gap-4 flex-wrap">
+          <div>
+            <h1 className="text-2xl font-bold text-[#3e8914] uppercase tracking-wide">App Themes</h1>
+            <p className="text-base text-gray-600 mt-1">The look of the customer app. One everyday theme runs all year; festival themes take over on their dates.</p>
+          </div>
+        </div>
+
+        {/* NOW SHOWING + UPCOMING */}
+        <div className="grid grid-cols-1 xl:grid-cols-[320px_1fr] gap-6 mb-6">
+          <div className="border-2 border-gray-200 bg-[#f8fafc] p-4 shadow-lg">
+            <div className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#233D4D]"><Sparkles className="h-4 w-4" /> Showing in the app now</div>
+            {showing ? (
+              <>
+                <ThemePhonePreview header={showing.header?.length ? showing.header : presetFor(showing.base).header} colors={{ ...presetFor(showing.base).colors, ...showing.colors }} eyebrow={showing.eyebrow} effects={showing.effects} />
+                <p className="mt-3 text-center text-sm font-semibold text-gray-800">{showing.name}</p>
+                <p className="text-center text-xs text-gray-500">{showing.isDefault ? 'Everyday theme' : `Until ${formatWhen(showing.endsAt)}`}</p>
+              </>
+            ) : (
+              <p className="py-10 text-center text-sm text-gray-500">{isLoading ? 'Loading…' : 'No everyday theme yet — the app uses its built-in CityCalls look. Create one below.'}</p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-6">
+            <div className="border-2 border-gray-200 bg-white p-4 shadow-lg">
+              <div className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#233D4D]"><Plus className="h-4 w-4" /> Start a new theme from</div>
+              <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-5 gap-3">
+                {THEME_PRESETS.map((preset) => {
+                  const window = nextWindow(preset);
+                  return (
+                    <button key={preset.base} type="button" onClick={() => openPreset(preset)}
+                      className="group overflow-hidden border-2 border-gray-200 text-left transition hover:-translate-y-0.5 hover:border-[#3e8914] hover:shadow-lg">
+                      <div className="h-16 px-3 py-2" style={{ background: `linear-gradient(135deg, ${preset.header.join(', ')})`, color: preset.colors.onHeader }}>
+                        <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: preset.colors.accent }}>{preset.eyebrow?.replace('{year}', '') ?? 'Everyday'}</div>
+                        <div className="mt-1 flex gap-1">{[preset.colors.accent, preset.colors.tag, preset.colors.panel].map((c) => <span key={c} className="h-3 w-3 rounded-full border border-white/40" style={{ background: c }} />)}</div>
+                      </div>
+                      <div className="px-3 py-2">
+                        <div className="text-sm font-semibold text-gray-900">{preset.name}</div>
+                        <div className="text-[11px] text-gray-500">{window ? `${window.start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} – ${window.end.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : preset.festive ? 'Pick dates (lunar calendar)' : 'All year'}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="border-2 border-gray-200 bg-white p-4 shadow-lg">
+              <div className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#233D4D]"><CalendarClock className="h-4 w-4" /> Coming up</div>
+              {upcoming.length === 0 ? (
+                <p className="text-sm text-gray-500">Nothing scheduled. Festivals only appear in the app when they are scheduled here.</p>
+              ) : (
+                <div className="flex flex-wrap gap-3">
+                  {upcoming.map((theme) => (
+                    <div key={theme._id} className="flex items-center gap-3 border-2 border-gray-100 px-3 py-2">
+                      <span className="h-8 w-8 rounded-full" style={{ background: `linear-gradient(135deg, ${(theme.header?.length ? theme.header : presetFor(theme.base).header).join(', ')})` }} />
+                      <div>
+                        <div className="text-sm font-semibold text-gray-900">{theme.name}</div>
+                        <div className="text-xs text-gray-500">{formatWhen(theme.startsAt)} → {formatWhen(theme.endsAt)}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ALL THEMES */}
+        <div className="border-2 border-gray-200 bg-white shadow-lg">
+          <div className="px-6 py-4 bg-[#233D4D]">
+            <h2 className="text-xl font-semibold text-white">All Themes</h2>
+            <p className="text-base text-slate-200 mt-0.5">{isLoading ? 'Loading…' : isError ? 'Could not load themes' : `${themes?.length ?? 0} themes`}</p>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {(themes ?? []).map((theme) => {
+              const header = theme.header?.length ? theme.header : presetFor(theme.base).header;
+              const status = theme.isDefault ? 'everyday' : theme.status;
+              return (
+                <div key={theme._id} className="flex flex-wrap items-center gap-4 px-6 py-4 hover:bg-slate-50/80">
+                  <div className="h-14 w-24 shrink-0 rounded-md" style={{ background: `linear-gradient(135deg, ${header.join(', ')})` }} />
+                  <div className="min-w-[200px] flex-1">
+                    <div className="flex items-center gap-2 text-[16px] font-semibold text-gray-900">{theme.name} <span className="text-xs font-normal text-gray-400">{theme.key}</span></div>
+                    <div className="text-sm text-gray-500">
+                      {theme.isDefault ? 'Runs all year' : theme.startsAt ? `${formatWhen(theme.startsAt)} → ${formatWhen(theme.endsAt)}` : 'Not scheduled (used as a tab look)'}
+                      {theme.effects?.length ? ` · ${theme.effects.map((effect) => EFFECT_LABELS[effect]).join(', ')}` : ''}
+                    </div>
+                  </div>
+                  <span className={`inline-flex h-[30px] items-center rounded-[5px] border px-3 text-[13px] font-bold capitalize ${STATUS_STYLE[status]}`}>{status}</span>
+                  <div className="flex items-center gap-2">
+                    {!theme.isDefault && !theme.startsAt && (
+                      <button type="button" onClick={() => makeEveryday(theme)} title="Make everyday theme" aria-label="Make everyday theme"
+                        className="flex h-[38px] items-center gap-1 rounded-[8px] border border-emerald-400/40 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-500/20">
+                        <Star className="h-4 w-4" /> Everyday
+                      </button>
+                    )}
+                    <button type="button" onClick={() => openEdit(theme)} title="Edit theme" aria-label="Edit theme"
+                      className="flex h-[38px] w-[38px] items-center justify-center rounded-[8px] border border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20">
+                      <Edit className="h-[18px] w-[18px]" />
+                    </button>
+                    {!theme.isDefault && (
+                      <button type="button" onClick={() => handleDelete(theme)} title="Delete theme" aria-label="Delete theme"
+                        className="flex h-[38px] w-[38px] items-center justify-center rounded-[8px] border border-red-400/30 bg-red-500/10 text-red-600 hover:bg-red-500/20">
+                        <Trash2 className="h-[18px] w-[18px]" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {!isLoading && !themes?.length && <p className="px-6 py-10 text-center text-base text-gray-400">No themes yet. Pick a starting look above.</p>}
+          </div>
+        </div>
+      </div>
+
+      {/* EDITOR */}
+      {form && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="theme-editor-title" className="flex max-h-[92vh] w-full max-w-6xl flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between gap-3 border-b-2 border-gray-100 px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-[#3e8914]/10"><Palette className="w-4 h-4 text-[#3e8914]" /></div>
+                <h2 id="theme-editor-title" className="text-lg font-semibold text-gray-900">{editingId ? `Edit ${form.name}` : 'New theme'}</h2>
+              </div>
+              <button type="button" onClick={() => setForm(null)} disabled={saveTheme.isPending} aria-label="Close" className="p-1 text-gray-500 hover:text-gray-900 disabled:opacity-40"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleSave} className="grid flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[1fr_300px]">
+              <div className="space-y-5 p-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className={LABEL}>Name <span className="text-red-500">*</span></label>
+                    <input required minLength={2} maxLength={60} value={form.name} className={FIELD}
+                      onChange={(e) => { set('name', e.target.value); if (!keyTouched && !editingId) set('key', slugify(e.target.value)); }} />
+                  </div>
+                  <div>
+                    <label className={LABEL}>Key <span className="text-gray-400">(used by the app)</span></label>
+                    <input required minLength={2} maxLength={40} value={form.key} disabled={Boolean(editingId)} className={`${FIELD} disabled:bg-gray-100`}
+                      onChange={(e) => { setKeyTouched(true); set('key', slugify(e.target.value)); }} />
+                  </div>
+                  <div>
+                    <label className={LABEL}>Greeting <span className="text-gray-400">({'{year}'} = year)</span></label>
+                    <input maxLength={60} value={form.eyebrow} placeholder="e.g., Merry Christmas" className={FIELD} onChange={(e) => set('eyebrow', e.target.value)} />
+                  </div>
+                </div>
+
+                <div className="border-2 border-gray-100 p-4">
+                  <div className="mb-3 text-sm font-bold text-gray-800">When it shows</div>
+                  <div className="flex flex-wrap gap-4 text-sm">
+                    <label className="flex items-center gap-2"><input type="radio" checked={form.isDefault} onChange={() => setForm({ ...form, isDefault: true, scheduled: false })} /> Everyday theme (all year)</label>
+                    <label className="flex items-center gap-2"><input type="radio" checked={!form.isDefault && form.scheduled} onChange={() => setForm({ ...form, isDefault: false, scheduled: true })} /> On a schedule (festival)</label>
+                    <label className="flex items-center gap-2"><input type="radio" checked={!form.isDefault && !form.scheduled} onChange={() => setForm({ ...form, isDefault: false, scheduled: false })} /> Not scheduled (save for later / tab look)</label>
+                  </div>
+                  {form.scheduled && !form.isDefault && (
+                    <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div><label className={LABEL}>Starts</label><input type="datetime-local" required value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} className={FIELD} /></div>
+                      <div><label className={LABEL}>Ends</label><input type="datetime-local" required value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} className={FIELD} /></div>
+                      <div><label className={LABEL}>Priority <span className="text-gray-400">(wins on overlap)</span></label><input type="number" min={0} max={100} value={form.priority} onChange={(e) => set('priority', Math.max(0, Math.min(100, Number(e.target.value) || 0)))} className={FIELD} /></div>
+                    </div>
+                  )}
+                  {!form.isDefault && (
+                    <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} /> Switched on</label>
+                  )}
+                </div>
+
+                <div className="border-2 border-gray-100 p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-sm font-bold text-gray-800">Header gradient</span>
+                    <div className="flex gap-2">
+                      {form.header.length < 3 && <button type="button" onClick={() => set('header', [...form.header, form.header[form.header.length - 1] ?? '#000000'])} className="text-xs font-semibold text-[#3e8914]">+ Add colour</button>}
+                      {form.header.length > 1 && <button type="button" onClick={() => set('header', form.header.slice(0, -1))} className="text-xs font-semibold text-red-600">− Remove</button>}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    {form.header.map((color, i) => (
+                      <label key={i} className="flex items-center gap-2 border-2 border-gray-200 px-2 py-1 text-xs">
+                        <input type="color" value={color.slice(0, 7)} onChange={(e) => set('header', form.header.map((c, j) => (j === i ? e.target.value.toUpperCase() : c)))} className="h-7 w-9 cursor-pointer border-0 bg-transparent p-0" />
+                        {color.toUpperCase()}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-2 border-gray-100 p-4">
+                  <div className="mb-3 text-sm font-bold text-gray-800">Colours</div>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {THEME_COLOR_KEYS.map((key) => (
+                      <label key={key} className="flex items-center gap-2 border-2 border-gray-200 px-2 py-1.5 text-xs">
+                        <input type="color" value={form.colors[key].slice(0, 7)} onChange={(e) => set('colors', { ...form.colors, [key]: e.target.value.toUpperCase() })} className="h-7 w-9 cursor-pointer border-0 bg-transparent p-0" />
+                        <span className="flex-1 font-medium text-gray-700">{COLOR_LABELS[key]}</span>
+                        <span className="text-gray-400">{form.colors[key].toUpperCase()}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-2 border-gray-100 p-4">
+                  <div className="mb-3 text-sm font-bold text-gray-800">Effects</div>
+                  <div className="flex flex-wrap gap-2">
+                    {STORE_EFFECTS.map((effect) => {
+                      const on = form.effects.includes(effect);
+                      return (
+                        <button key={effect} type="button" onClick={() => set('effects', on ? form.effects.filter((e) => e !== effect) : [...form.effects, effect])}
+                          className={`flex items-center gap-1 border-2 px-3 py-1.5 text-sm font-semibold transition ${on ? 'border-[#3e8914] bg-[#3e8914]/10 text-[#2b6410]' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}>
+                          {on && <Check className="h-3.5 w-3.5" />} {EFFECT_LABELS[effect]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={form.festive} onChange={(e) => set('festive', e.target.checked)} /> Festive panel frame (scalloped border, themed section titles)</label>
+                  <div className="mt-3 flex items-center gap-2 text-sm">
+                    <span className="text-gray-600">Start from preset:</span>
+                    <select value={form.base} onChange={(e) => { const preset = presetFor(e.target.value); setForm({ ...form, base: preset.base, header: [...preset.header], colors: { ...preset.colors }, effects: [...preset.effects], eyebrow: form.eyebrow || preset.eyebrow || '', festive: preset.festive }); }} className="border-2 border-gray-300 px-2 py-1 text-sm">
+                      {THEME_PRESETS.map((preset) => <option key={preset.base} value={preset.base}>{preset.name}</option>)}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-l-2 border-gray-100 bg-[#f8fafc] p-5">
+                <div className="sticky top-0">
+                  <div className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-gray-500">Live preview</div>
+                  <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} />
+                  <div className="mt-5 flex gap-2">
+                    <button type="button" onClick={() => setForm(null)} disabled={saveTheme.isPending} className="flex-1 bg-gray-500 px-4 py-3 text-sm font-bold uppercase tracking-wider text-white disabled:opacity-50">Cancel</button>
+                    <button type="submit" disabled={saveTheme.isPending} className="flex flex-1 items-center justify-center gap-2 bg-[#3e8914] px-4 py-3 text-sm font-bold uppercase tracking-wider text-white hover:bg-[#347311] disabled:opacity-50">
+                      {saveTheme.isPending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Check className="h-4 w-4" />} Save
+                    </button>
+                  </div>
+                  <p className="mt-3 text-center text-[11px] text-gray-500">Phones pick up changes within a minute of opening the app.</p>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -11,12 +11,15 @@ export interface CatalogService {
   symptomIds?: string[];
   defectIds?: string[];
   solutionTypeIds?: string[];
-  pricing?: { mode?: 'FIXED' | 'HOURLY' | 'ESTIMATE'; hourlyRate?: number; basePrice: number; visitingCharge: number; inspectionCharge: number; emergencyCharge: number };
+  pricing?: { mode?: 'FIXED' | 'HOURLY' | 'ESTIMATE'; hourlyRate?: number; basePrice: number; visitingCharge: number; inspectionCharge: number; emergencyCharge: number; mrp?: number; options?: PriceOption[] };
   expectedDurationMinutes?: number;
   warrantyPeriodDays?: number;
   slaMinutes?: number;
   active: boolean;
 }
+
+/** An admin-set variant with its own fixed price (e.g. 2 BHK). */
+export interface PriceOption { key: string; label: string; price: number; mrp?: number }
 
 export interface CatalogServicesQueryParams {
   page?: number;
@@ -74,7 +77,7 @@ export interface CreateCatalogServiceInput {
   symptomIds?: string[];
   defectIds?: string[];
   solutionTypeIds?: string[];
-  pricing?: { mode?: 'FIXED' | 'HOURLY' | 'ESTIMATE'; hourlyRate?: number; basePrice?: number; visitingCharge?: number; inspectionCharge?: number; emergencyCharge?: number };
+  pricing?: { mode?: 'FIXED' | 'HOURLY' | 'ESTIMATE'; hourlyRate?: number; basePrice?: number; visitingCharge?: number; inspectionCharge?: number; emergencyCharge?: number; mrp?: number; options?: PriceOption[] };
   expectedDurationMinutes?: number;
   warrantyPeriodDays?: number;
   active?: boolean;

@@ -25,7 +25,7 @@ const serviceSchema = z.object({
   pricingMode: z.enum(['FIXED', 'HOURLY', 'ESTIMATE']),
   hourlyRate: z.number().min(0),
   basePrice: z.number().min(0),
-  visitingCharge: z.number().min(0),
+  mrp: z.number().min(0),
   inspectionCharge: z.number().min(0),
   expectedDurationMinutes: z.number().min(1),
   warrantyPeriodDays: z.number().min(0),
@@ -34,6 +34,9 @@ const serviceSchema = z.object({
 type ServiceFormValues = z.infer<typeof serviceSchema>;
 
 const FIELD_LABEL = 'text-sm font-medium leading-none text-foreground';
+
+interface PriceOptionRow { key: string; label: string; price: string; mrp: string }
+const slugKey = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 40) || 'option';
 const SELECT =
   'flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -60,6 +63,12 @@ export function ServiceForm({
     { active: true },
   );
 
+  // Admin-set variants with their own fixed price, e.g. 1 BHK / 2 BHK / 3 BHK.
+  const [options, setOptions] = useState<PriceOptionRow[]>(
+    (service?.pricing?.options ?? []).map((o) => ({ key: o.key, label: o.label, price: String(o.price), mrp: o.mrp ? String(o.mrp) : '' })),
+  );
+  const [optionError, setOptionError] = useState('');
+
   const [linkedIds, setLinkedIds] = useState<Record<DiagnosisField, string[]>>({
     complaintTypeIds: service?.complaintTypeIds ?? [],
     symptomIds: service?.symptomIds ?? [],
@@ -81,8 +90,9 @@ export function ServiceForm({
       pricingMode: service?.pricing?.mode ?? 'FIXED',
       hourlyRate: service?.pricing?.hourlyRate ?? service?.pricing?.basePrice ?? 0,
       basePrice: service?.pricing?.basePrice ?? 0,
-      visitingCharge: service?.pricing?.visitingCharge ?? 0,
-      inspectionCharge: service?.pricing?.inspectionCharge ?? 0,
+      mrp: service?.pricing?.mrp ?? 0,
+      // Appliance repairs: the service charge (older records kept it in basePrice).
+      inspectionCharge: service?.pricing?.inspectionCharge || service?.pricing?.basePrice || 0,
       expectedDurationMinutes: service?.expectedDurationMinutes ?? 60,
       warrantyPeriodDays: service?.warrantyPeriodDays ?? 0,
       // A new service is published straight away unless switched off here.
@@ -93,6 +103,9 @@ export function ServiceForm({
   const categoryId = useWatch({ control, name: 'categoryId' });
   const selectedCategory = categories?.find((c) => c._id === categoryId);
   const config = getCategoryConfig(selectedCategory);
+  const isAppliance = selectedCategory?.key === 'HOME_APPLIANCES' || /appliance/i.test(selectedCategory?.label ?? '');
+  const pricingMode = useWatch({ control, name: 'pricingMode' });
+  const hourly = selectedCategory?.key === 'HELP_NOW' && pricingMode === 'HOURLY';
 
   // Edit keeps an inactive-but-currently-assigned category selectable.
   const selectableCategories = useMemo(
@@ -101,6 +114,15 @@ export function ServiceForm({
   );
 
   const submit = (values: ServiceFormValues) => {
+    const usedOptions = isAppliance || hourly ? [] : options.filter((o) => o.label.trim() || o.price);
+    const keys = new Set<string>();
+    for (const option of usedOptions) {
+      const key = option.key || slugKey(option.label);
+      if (!option.label.trim() || !(Number(option.price) > 0)) { setOptionError('Every option needs a name and a price above ₹0'); return; }
+      if (keys.has(key)) { setOptionError(`Two options are both called “${option.label}”`); return; }
+      keys.add(key);
+    }
+    setOptionError('');
     // Groups the chosen category doesn't use are sent empty, so switching a
     // service to e.g. Beauty & Salon also clears links that no longer apply.
     const diagnosis = Object.fromEntries(
@@ -116,11 +138,13 @@ export function ServiceForm({
         mode: selectedCategory?.key === 'HOME_APPLIANCES' ? 'ESTIMATE' : selectedCategory?.key === 'HELP_NOW' ? values.pricingMode === 'HOURLY' ? 'HOURLY' : 'FIXED' : 'FIXED',
         hourlyRate: values.hourlyRate,
         basePrice: values.basePrice,
-        visitingCharge: values.visitingCharge,
-        inspectionCharge: config.inspectionCharge
-          ? values.inspectionCharge
-          : service?.pricing?.inspectionCharge ?? 0,
+        // Visiting charges are no longer billed anywhere.
+        visitingCharge: 0,
+        // Appliances: the service charge per appliance; parts are estimated later.
+        inspectionCharge: isAppliance ? values.inspectionCharge : 0,
         emergencyCharge: service?.pricing?.emergencyCharge ?? 0,
+        ...(values.mrp > 0 ? { mrp: values.mrp } : {}),
+        options: usedOptions.map((o) => ({ key: o.key || slugKey(o.label), label: o.label.trim(), price: Number(o.price), ...(Number(o.mrp) > 0 ? { mrp: Number(o.mrp) } : {}) })),
       },
       expectedDurationMinutes: values.expectedDurationMinutes,
       warrantyPeriodDays: config.warranty
@@ -179,28 +203,34 @@ export function ServiceForm({
         <AppFormField label="Hourly rate per helper (₹)" type="number" error={errors.hourlyRate?.message} {...register('hourlyRate', { valueAsNumber: true })} />
         <p className="text-xs text-muted-foreground">Confirmed bookings retain their agreed price. Other categories use fixed pricing; Home Appliances uses estimates.</p>
       </div>}
-      <Section title="Pricing & Timing" description="Charges are shown to customers in ₹.">
+      <Section
+        title="Pricing & Timing"
+        description={isAppliance
+          ? 'Customers pay a service charge per appliance after the visit; parts are added by the technician as an estimate they approve.'
+          : 'A fixed price the customer can pay online while booking. No visiting charge is added.'}
+      >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <AppFormField
-            label="Base Price (₹)"
-            type="number"
-            error={errors.basePrice?.message}
-            {...register('basePrice', { valueAsNumber: true })}
-          />
-          <AppFormField
-            label="Visiting Charge (₹)"
-            type="number"
-            error={errors.visitingCharge?.message}
-            {...register('visitingCharge', { valueAsNumber: true })}
-          />
-          {config.inspectionCharge && (
+          {isAppliance ? (
             <AppFormField
-              label="Inspection Charge (₹)"
+              label="Service charge per appliance (₹)"
               type="number"
               error={errors.inspectionCharge?.message}
               {...register('inspectionCharge', { valueAsNumber: true })}
             />
+          ) : !hourly && (
+            <AppFormField
+              label={options.length ? 'Price shown before an option is picked (₹)' : 'Fixed price (₹)'}
+              type="number"
+              error={errors.basePrice?.message}
+              {...register('basePrice', { valueAsNumber: true })}
+            />
           )}
+          <AppFormField
+            label="MRP / was price (₹, optional)"
+            type="number"
+            error={errors.mrp?.message}
+            {...register('mrp', { valueAsNumber: true })}
+          />
           <AppFormField
             label="Expected Duration (minutes)"
             type="number"
@@ -217,6 +247,34 @@ export function ServiceForm({
           )}
         </div>
       </Section>
+
+      {!isAppliance && !hourly && (
+        <Section
+          title="Price options"
+          description="Optional. Give each size or variant its own fixed price — e.g. pest control by flat size. The customer picks one while booking."
+        >
+          <div className="space-y-2">
+            {options.map((option, i) => (
+              <div key={i} className="grid grid-cols-[1fr_120px_120px_auto] items-end gap-2">
+                <AppFormField label="Option" placeholder="e.g. 2 BHK" value={option.label}
+                  onChange={(e) => setOptions((rows) => rows.map((row, j) => (j === i ? { ...row, label: e.target.value } : row)))} />
+                <AppFormField label="Price (₹)" type="number" placeholder="1199" value={option.price}
+                  onChange={(e) => setOptions((rows) => rows.map((row, j) => (j === i ? { ...row, price: e.target.value } : row)))} />
+                <AppFormField label="MRP (₹)" type="number" placeholder="optional" value={option.mrp}
+                  onChange={(e) => setOptions((rows) => rows.map((row, j) => (j === i ? { ...row, mrp: e.target.value } : row)))} />
+                <Button type="button" variant="ghost" onClick={() => setOptions((rows) => rows.filter((_, j) => j !== i))}>Remove</Button>
+              </div>
+            ))}
+            {optionError && <p className="text-[0.8rem] font-medium text-destructive">{optionError}</p>}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button type="button" variant="outline" disabled={options.length >= 12} onClick={() => setOptions((rows) => [...rows, { key: '', label: '', price: '', mrp: '' }])}>+ Add option</Button>
+              {options.length === 0 && (
+                <Button type="button" variant="outline" onClick={() => setOptions(['1 BHK', '2 BHK', '3 BHK', '4 BHK'].map((label) => ({ key: slugKey(label), label, price: '', mrp: '' })))}>Use BHK sizes</Button>
+              )}
+            </div>
+          </div>
+        </Section>
+      )}
 
       {config.diagnosis.length > 0 && (
         <Section
