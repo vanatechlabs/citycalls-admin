@@ -24,9 +24,9 @@ const imageSrc = (url?: string) => (!url ? '' : /^https?:\/\//.test(url) ? url :
 // The app's built-in tabs (customer-mobile store_defaults.dart). Saved tabs
 // override these field by field; empty sections keep the app's own sections.
 const BUILT_IN_TABS: StoreTab[] = [
-  { id: 'all', label: 'All', icon: 'all', kind: 'all', themeId: 'classic', headline: 'Experts at your door', chip: 'Verified pros', sections: [] },
-  { id: 'clappro', label: 'ClapPro', icon: 'clappro', kind: 'brand', themeId: 'clappro', headline: 'Helpers by the hour', chip: 'Same-day slots', badge: 'NEW', sections: [] },
-  { id: 'higlow', label: 'HiGlow', icon: 'higlow', kind: 'brand', themeId: 'higlow', headline: 'Salon at home', chip: 'Expert stylists', sections: [] },
+  { id: 'all', label: 'All', icon: 'all', kind: 'all', themeId: 'classic', headline: 'Experts at your door', sections: [] },
+  { id: 'clappro', label: 'ClapPro', icon: 'clappro', kind: 'brand', themeId: 'clappro', headline: 'Helpers by the hour', badge: 'NEW', sections: [] },
+  { id: 'higlow', label: 'HiGlow', icon: 'higlow', kind: 'brand', themeId: 'higlow', headline: 'Salon at home', sections: [] },
 ];
 
 const SECTION_TYPES: { type: string; label: string; items: boolean }[] = [
@@ -227,7 +227,6 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
             <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-4">
               <div><label className={LABEL}>Tab label</label><input value={tab.label} maxLength={24} onChange={(e) => patchTab({ label: e.target.value })} className={FIELD} /></div>
               <div className="xl:col-span-2"><label className={LABEL}>Headline</label><input value={tab.headline ?? ''} maxLength={60} onChange={(e) => patchTab({ headline: e.target.value })} className={FIELD} /></div>
-              <div><label className={LABEL}>Chip</label><input value={tab.chip ?? ''} maxLength={30} onChange={(e) => patchTab({ chip: e.target.value })} className={FIELD} /></div>
               <div><label className={LABEL}>Badge</label><input value={tab.badge ?? ''} maxLength={12} placeholder="NEW" onChange={(e) => patchTab({ badge: e.target.value })} className={FIELD} /></div>
               <div>
                 <label className={LABEL}>Look</label>

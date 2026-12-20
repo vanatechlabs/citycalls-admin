@@ -139,6 +139,6 @@ export function builtInSections(tabId: string, keywords?: string): StoreSection[
 export const BANNER_SOURCES = [
   { value: '', label: 'Only the cards below' },
   { value: HOME_BANNERS, label: 'Home banners (Customer App → Home Banner)' },
-  { value: CLAPPRO_BANNERS, label: 'ClapPro banners (HelpNow Banner page)' },
-  { value: HIGLOW_BANNERS, label: 'HiGlow banners (Salon Banner page)' },
+  { value: CLAPPRO_BANNERS, label: 'ClapPro banners (ClapPro Banner page)' },
+  { value: HIGLOW_BANNERS, label: 'HiGlow banners (HiGlow Banner page)' },
 ];

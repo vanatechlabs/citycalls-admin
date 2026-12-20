@@ -4,11 +4,12 @@ import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { AppFormField } from '@/components/ui/AppFormField';
-import { useMasters, Master } from '@/lib/hooks/useMasters';
+import { useCreateMaster, useMasters, Master } from '@/lib/hooks/useMasters';
+import { automaticGroup } from '@/lib/catalog/serviceGroups';
 import type { CatalogService, CreateCatalogServiceInput } from '@/lib/hooks/useCatalogServices';
 import {
   DIAGNOSIS_GROUPS,
@@ -22,6 +23,7 @@ const serviceSchema = z.object({
   name: z.string().min(2, 'Name is required'),
   description: z.string().optional(),
   categoryId: z.string().min(1, 'Select a category'),
+  subCategoryId: z.string(),
   pricingMode: z.enum(['FIXED', 'HOURLY', 'ESTIMATE']),
   hourlyRate: z.number().min(0),
   basePrice: z.number().min(0),
@@ -80,6 +82,7 @@ export function ServiceForm({
     register,
     handleSubmit,
     control,
+    setValue,
     formState: { errors },
   } = useForm<ServiceFormValues>({
     resolver: zodResolver(serviceSchema),
@@ -87,6 +90,7 @@ export function ServiceForm({
       name: service?.name ?? '',
       description: service?.description ?? '',
       categoryId: service?.categoryId ?? '',
+      subCategoryId: service?.subCategoryId ?? '',
       pricingMode: service?.pricing?.mode ?? 'FIXED',
       hourlyRate: service?.pricing?.hourlyRate ?? service?.pricing?.basePrice ?? 0,
       basePrice: service?.pricing?.basePrice ?? 0,
@@ -108,10 +112,45 @@ export function ServiceForm({
   const hourly = selectedCategory?.key === 'HELP_NOW' && pricingMode === 'HOURLY';
 
   // Edit keeps an inactive-but-currently-assigned category selectable.
+  // Sub-categories (a parent set) are picked in their own list below.
   const selectableCategories = useMemo(
-    () => (categories ?? []).filter((c) => c.active || c._id === service?.categoryId),
+    () => (categories ?? []).filter((c) => !c.parentId && (c.active || c._id === service?.categoryId)),
     [categories, service?.categoryId],
   );
+  const subCategoryId = useWatch({ control, name: 'subCategoryId' });
+  const serviceName = useWatch({ control, name: 'name' });
+  const subCategories = useMemo(
+    () => (categories ?? [])
+      .filter((c) => c.parentId === categoryId && (c.active || c._id === service?.subCategoryId))
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.label.localeCompare(b.label)),
+    [categories, categoryId, service?.subCategoryId],
+  );
+  const autoGroup = automaticGroup(serviceName ?? '', selectedCategory);
+  const createMaster = useCreateMaster();
+  const [newSub, setNewSub] = useState<string | null>(null);
+  const [subError, setSubError] = useState('');
+
+  const addSubCategory = async () => {
+    const label = (newSub ?? '').trim();
+    if (!selectedCategory || label.length < 2) { setSubError('Type a name for the sub-category'); return; }
+    if (subCategories.some((c) => c.label.toLowerCase() === label.toLowerCase())) { setSubError(`“${label}” already exists — pick it from the list`); return; }
+    const slug = label.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
+    try {
+      const created = await createMaster.mutateAsync({
+        masterType: 'SERVICE_CATEGORY',
+        key: `${selectedCategory.key ?? selectedCategory._id}__${slug}`,
+        label,
+        parentId: selectedCategory._id,
+        sortOrder: subCategories.length + 1,
+      });
+      setValue('subCategoryId', created._id, { shouldDirty: true });
+      setNewSub(null);
+      setSubError('');
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } } };
+      setSubError(e.response?.data?.message ?? 'Could not add the sub-category');
+    }
+  };
 
   const submit = (values: ServiceFormValues) => {
     const usedOptions = isAppliance || hourly ? [] : options.filter((o) => o.label.trim() || o.price);
@@ -133,6 +172,7 @@ export function ServiceForm({
       name: values.name.trim(),
       description: values.description?.trim() ?? '',
       categoryId: values.categoryId,
+      subCategoryId: subCategories.some((c) => c._id === values.subCategoryId) ? values.subCategoryId : null,
       ...diagnosis,
       pricing: {
         mode: selectedCategory?.key === 'HOME_APPLIANCES' ? 'ESTIMATE' : selectedCategory?.key === 'HELP_NOW' ? values.pricingMode === 'HOURLY' ? 'HOURLY' : 'FIXED' : 'FIXED',
@@ -175,7 +215,7 @@ export function ServiceForm({
 
         <div className="space-y-1.5">
           <label className={FIELD_LABEL}>Category</label>
-          <select className={SELECT} {...register('categoryId')}>
+          <select className={SELECT} {...register('categoryId', { onChange: () => { setValue('subCategoryId', ''); setNewSub(null); } })}>
             <option value="">
               {categoriesLoading ? 'Loading categories...' : 'Select a category...'}
             </option>
@@ -195,6 +235,52 @@ export function ServiceForm({
             </p>
           )}
         </div>
+
+        {selectedCategory && (
+          <div className="space-y-1.5">
+            <label className={FIELD_LABEL}>Sub-category</label>
+            <div className="flex gap-2">
+              <select className={SELECT} {...register('subCategoryId')}>
+                <option value="">Automatic — {autoGroup}</option>
+                {subCategories.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.label}
+                    {c.active ? '' : ' (Inactive)'}
+                  </option>
+                ))}
+              </select>
+              {newSub === null && (
+                <Button type="button" variant="outline" size="sm" className="h-9 shrink-0" onClick={() => { setNewSub(''); setSubError(''); }}>
+                  <Plus className="mr-1 h-4 w-4" /> New
+                </Button>
+              )}
+            </div>
+            {newSub !== null && (
+              <div className="flex gap-2">
+                <input
+                  autoFocus
+                  value={newSub}
+                  maxLength={40}
+                  placeholder={`New sub-category in ${selectedCategory.label}, e.g. Facials`}
+                  onChange={(e) => setNewSub(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addSubCategory(); } }}
+                  className={SELECT}
+                />
+                <Button type="button" size="sm" className="h-9 shrink-0" disabled={createMaster.isPending} onClick={() => void addSubCategory()}>
+                  {createMaster.isPending ? 'Adding…' : 'Add'}
+                </Button>
+                <Button type="button" variant="ghost" size="sm" className="h-9 shrink-0" onClick={() => { setNewSub(null); setSubError(''); }}>
+                  Cancel
+                </Button>
+              </div>
+            )}
+            {subError && <p className="text-[0.8rem] font-medium text-destructive">{subError}</p>}
+            <p className="text-xs text-muted-foreground">
+              The app lists this category&apos;s services under sub-category headings.
+              {subCategoryId ? ' This service shows under the one picked here.' : ` Left on Automatic, it shows under “${autoGroup}”, worked out from the service name.`}
+            </p>
+          </div>
+        )}
       </Section>
 
       {selectedCategory?.key === 'HELP_NOW' && <div className="space-y-2">

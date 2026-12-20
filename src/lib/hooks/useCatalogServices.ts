@@ -7,6 +7,8 @@ export interface CatalogService {
   name: string;
   description?: string;
   categoryId?: string;
+  /** A SERVICE_CATEGORY whose parent is categoryId; empty = grouped by name in the app. */
+  subCategoryId?: string | null;
   complaintTypeIds?: string[];
   symptomIds?: string[];
   defectIds?: string[];
@@ -73,6 +75,7 @@ export interface CreateCatalogServiceInput {
   name: string;
   description?: string;
   categoryId: string;
+  subCategoryId?: string | null;
   complaintTypeIds?: string[];
   symptomIds?: string[];
   defectIds?: string[];

@@ -39,7 +39,7 @@ const FIELD = 'w-full px-3 py-2 border-2 border-gray-300 focus:outline-none focu
 const LABEL = 'block text-xs font-medium text-gray-700 mb-1';
 const PAGE_SIZE = 10;
 
-const TH = 'h-auto px-[18px] py-[14px] text-[13.5px] font-bold text-white uppercase tracking-wider';
+const TH = 'h-auto px-4.5 py-3.5 text-[13.5px] font-bold text-white uppercase tracking-wider';
 
 // Banner.image is whatever the upload endpoint returned — an absolute
 // Cloudinary URL, or a relative "/uploads/..." path from the local adapter.
@@ -77,7 +77,7 @@ export default function CustomerAppHelpNowBannerPage() {
   const savingRef = useRef(false);
 
   useEffect(() => {
-    if (hasLoadError) showToast('error', 'Failed to load HelpNow banners');
+    if (hasLoadError) showToast('error', 'Failed to load ClapPro banners');
   }, [hasLoadError]);
 
   const filteredBanners = useMemo(() => {
@@ -209,8 +209,8 @@ export default function CustomerAppHelpNowBannerPage() {
       <div className="flex min-h-full flex-col p-6" style={{ zoom: 0.75 }}>
         <div className="mb-4 pb-3 border-b-2 border-black flex items-end justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-2xl font-bold text-[#3e8914] uppercase tracking-wide">HelpNow Banner</h1>
-            <p className="text-base text-gray-600 mt-1">Manage the banners at the top of the customer app&apos;s HelpNow tab.</p>
+            <h1 className="text-2xl font-bold text-[#3e8914] uppercase tracking-wide">ClapPro Banner</h1>
+            <p className="text-base text-gray-600 mt-1">Manage the banners at the top of the customer app&apos;s ClapPro tab.</p>
           </div>
           <button
             type="button"
@@ -245,17 +245,17 @@ export default function CustomerAppHelpNowBannerPage() {
           </div>
 
           <div className="overflow-x-auto bg-white">
-            <Table className="min-w-[1000px] whitespace-nowrap border-collapse text-left">
+            <Table className="min-w-250 whitespace-nowrap border-collapse text-left">
               <TableHeader>
-                <TableRow className="h-[52px] border-b border-[#e8e5df] bg-[#233D4D] hover:bg-[#233D4D]">
-                  <TableHead className={`${TH} w-[80px]`}>S.No</TableHead>
+                <TableRow className="h-13 border-b border-[#e8e5df] bg-[#233D4D] hover:bg-[#233D4D]">
+                  <TableHead className={`${TH} w-20`}>S.No</TableHead>
                   <TableHead className={TH}>Image</TableHead>
                   <TableHead className={TH}>Tag Line</TableHead>
                   <TableHead className={TH}>Title</TableHead>
                   <TableHead className={TH}>Button</TableHead>
-                  <TableHead className={`${TH} w-[80px]`}>Order</TableHead>
-                  <TableHead className={`${TH} w-[110px]`}>Status</TableHead>
-                  <TableHead className={`${TH} w-[110px] text-right`}>Actions</TableHead>
+                  <TableHead className={`${TH} w-20`}>Order</TableHead>
+                  <TableHead className={`${TH} w-27.5`}>Status</TableHead>
+                  <TableHead className={`${TH} w-27.5 text-right`}>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="divide-y divide-[#f0f0ec]">
@@ -266,25 +266,25 @@ export default function CustomerAppHelpNowBannerPage() {
                 ) : (
                   pageBanners.map((banner, i) => (
                     <TableRow key={banner._id} className="transition hover:bg-slate-50/80">
-                      <TableCell className="px-[18px] py-[14px] text-[15px] font-semibold text-[#293681]">{String(pageStart + i + 1).padStart(2, '0')}</TableCell>
-                      <TableCell className="px-[18px] py-[14px]">
-                        <div className="relative flex h-[64px] w-[116px] shrink-0 items-center justify-center overflow-hidden rounded-[5px] border border-[#e4e7eb] bg-[#f8fafc] p-[3px] shadow-xs">
+                      <TableCell className="px-4.5 py-3.5 text-[15px] font-semibold text-[#293681]">{String(pageStart + i + 1).padStart(2, '0')}</TableCell>
+                      <TableCell className="px-4.5 py-3.5">
+                        <div className="relative flex h-16 w-29 shrink-0 items-center justify-center overflow-hidden rounded-[5px] border border-[#e4e7eb] bg-[#f8fafc] p-0.75 shadow-xs">
                           {banner.image ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={resolveImageUrl(banner.image)} alt={banner.altText || ''} className="h-full w-full rounded-[3px] object-cover" />
                           ) : (
-                            <ImageIcon className="h-[17px] w-[17px] text-slate-300" />
+                            <ImageIcon className="h-4.25 w-4.25 text-slate-300" />
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="px-[18px] py-[14px] text-[15px] font-medium text-[#35445f]">{banner.tagLine}</TableCell>
-                      <TableCell className="px-[18px] py-[14px] text-[16px] font-semibold text-[#111827]">
+                      <TableCell className="px-4.5 py-3.5 text-[15px] font-medium text-[#35445f]">{banner.tagLine}</TableCell>
+                      <TableCell className="px-4.5 py-3.5 text-[16px] font-semibold text-[#111827]">
                         {banner.titleLine1} <span className="text-[#3e8914]">{banner.titleLine2}</span>
                       </TableCell>
-                      <TableCell className="px-[18px] py-[14px] text-[15px] font-medium text-[#35445f]">{banner.buttonText}</TableCell>
-                      <TableCell className="px-[18px] py-[14px] text-[15px] font-semibold text-[#293681]">{String(banner.sortOrder).padStart(2, '0')}</TableCell>
-                      <TableCell className="px-[18px] py-[14px]">
-                        <span className={`inline-flex h-[34px] items-center rounded-[5px] px-[14px] text-[13.5px] font-bold shadow-xs ${
+                      <TableCell className="px-4.5 py-3.5 text-[15px] font-medium text-[#35445f]">{banner.buttonText}</TableCell>
+                      <TableCell className="px-4.5 py-3.5 text-[15px] font-semibold text-[#293681]">{String(banner.sortOrder).padStart(2, '0')}</TableCell>
+                      <TableCell className="px-4.5 py-3.5">
+                        <span className={`inline-flex h-8.5 items-center rounded-[5px] px-3.5 text-[13.5px] font-bold shadow-xs ${
                           banner.status === 'ACTIVE'
                             ? 'border border-[#a5d6a7] bg-[#e8f5e9] text-[#23714a]'
                             : 'border border-[#ef9a9a] bg-[#ffebee] text-[#c62828]'
@@ -292,25 +292,25 @@ export default function CustomerAppHelpNowBannerPage() {
                           {banner.status === 'ACTIVE' ? 'Active' : 'Inactive'}
                         </span>
                       </TableCell>
-                      <TableCell className="px-[18px] py-[14px] text-right">
+                      <TableCell className="px-4.5 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => openEdit(banner)}
-                            className="flex h-[38px] w-[38px] items-center justify-center rounded-[8px] border border-blue-400/30 bg-blue-500/10 text-blue-600 shadow-[0_3px_8px_rgba(37,99,235,0.12)] backdrop-blur-md transition-all hover:scale-105 hover:border-blue-400/50 hover:bg-blue-500/20 hover:shadow-[0_4px_13px_rgba(37,99,235,0.25)] active:scale-95"
+                            className="flex h-9.5 w-9.5 items-center justify-center rounded-[8px] border border-blue-400/30 bg-blue-500/10 text-blue-600 shadow-[0_3px_8px_rgba(37,99,235,0.12)] backdrop-blur-md transition-all hover:scale-105 hover:border-blue-400/50 hover:bg-blue-500/20 hover:shadow-[0_4px_13px_rgba(37,99,235,0.25)] active:scale-95"
                             title="Edit banner"
                             aria-label="Edit banner"
                           >
-                            <Edit className="h-[18px] w-[18px] text-blue-600" />
+                            <Edit className="h-4.5 w-4.5 text-blue-600" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDelete(banner._id)}
-                            className="flex h-[38px] w-[38px] items-center justify-center rounded-[8px] border border-red-400/30 bg-red-500/10 text-red-600 shadow-[0_3px_8px_rgba(220,38,38,0.12)] backdrop-blur-md transition-all hover:scale-105 hover:border-red-400/50 hover:bg-red-500/20 hover:shadow-[0_4px_13px_rgba(220,38,38,0.25)] active:scale-95"
+                            className="flex h-9.5 w-9.5 items-center justify-center rounded-[8px] border border-red-400/30 bg-red-500/10 text-red-600 shadow-[0_3px_8px_rgba(220,38,38,0.12)] backdrop-blur-md transition-all hover:scale-105 hover:border-red-400/50 hover:bg-red-500/20 hover:shadow-[0_4px_13px_rgba(220,38,38,0.25)] active:scale-95"
                             title="Delete banner"
                             aria-label="Delete banner"
                           >
-                            <Trash2 className="h-[18px] w-[18px] text-red-600" />
+                            <Trash2 className="h-4.5 w-4.5 text-red-600" />
                           </button>
                         </div>
                       </TableCell>
@@ -440,10 +440,10 @@ export default function CustomerAppHelpNowBannerPage() {
                   {imagePreview && (
                     // Rough preview of how the slide reads in the app: photo
                     // full-bleed, dark fade on the left behind the text.
-                    <div className="relative mt-3 h-[150px] w-full max-w-[340px] overflow-hidden rounded-[16px] bg-[#151515]">
+                    <div className="relative mt-3 h-37.5 w-full max-w-85 overflow-hidden rounded-[16px] bg-[#151515]">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={imagePreview} alt="" className="absolute inset-0 h-full w-full object-cover object-right" />
-                      <div className="absolute inset-0 bg-gradient-to-r from-[#151515] via-[#151515]/80 to-transparent" />
+                      <div className="absolute inset-0 bg-linear-to-r from-[#151515] via-[#151515]/80 to-transparent" />
                       <div className="relative flex h-full flex-col p-3 text-white">
                         <span className="self-start rounded-full border border-[#8BD450] px-2 py-0.5 text-[9px] font-semibold text-[#8BD450]">{form.tagLine || 'Tag line'}</span>
                         <span className="mt-2 text-base font-bold leading-tight">{form.titleLine1 || 'Title line 1'}</span>

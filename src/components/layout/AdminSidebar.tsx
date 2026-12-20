@@ -228,8 +228,8 @@ export const navItems: { group: string; items: NavItem[] }[] = [
       { title: 'App Storefront', url: '/dashboard/customer-app/storefront', icon: LayoutTemplate, module: 'marketing' },
       { title: 'App Payments', url: '/dashboard/customer-app/payments', icon: CreditCard, module: 'finance' },
       { title: 'Home Banner', url: '/dashboard/customer-app/home-banner', icon: Smartphone, module: 'marketing' },
-      { title: 'Salon Banner', url: '/dashboard/customer-app/salon-banner', icon: Sparkles, module: 'marketing' },
-      { title: 'HelpNow Banner', url: '/dashboard/customer-app/helpnow-banner', icon: HelpCircle, module: 'marketing' },
+      { title: 'HiGlow Banner', url: '/dashboard/customer-app/salon-banner', icon: Sparkles, module: 'marketing' },
+      { title: 'ClapPro Banner', url: '/dashboard/customer-app/helpnow-banner', icon: HelpCircle, module: 'marketing' },
     ],
   },
   {
