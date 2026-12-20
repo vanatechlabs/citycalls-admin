@@ -27,8 +27,8 @@ export default function ThemePhonePreview({ header, colors, eyebrow, effects, he
   const gradient = header.length > 1 ? `linear-gradient(180deg, ${header.join(', ')})` : header[0] ?? '#0B0B0B';
   const has = (effect: StoreEffect) => effects.includes(effect);
   return (
-    <div className="mx-auto w-[260px] rounded-[34px] border-[6px] border-[#111] bg-[#111] shadow-2xl">
-      <div className="relative h-[520px] overflow-hidden rounded-[28px]" style={{ background: colors.page }}>
+    <div className="mx-auto w-65 rounded-[34px] border-[6px] border-[#111] bg-[#111] shadow-2xl">
+      <div className="relative h-130 overflow-hidden rounded-[28px]" style={{ background: colors.page }}>
         {/* Header */}
         <div className="relative overflow-hidden px-4 pb-4 pt-3" style={{ background: gradient, color: colors.onHeader }}>
           {(has('snow') || has('stars') || has('sparkles')) && DOTS.map((dot, i) => (
@@ -64,13 +64,13 @@ export default function ThemePhonePreview({ header, colors, eyebrow, effects, he
           </div>
           {has('fairyLights') && (
             <div className="absolute inset-x-0 top-0 flex justify-between px-2">
-              {Array.from({ length: 12 }, (_, i) => <span key={i} className="mt-[3px] h-[6px] w-[6px] rounded-full shadow" style={{ background: BULBS[i % BULBS.length], boxShadow: `0 0 6px ${BULBS[i % BULBS.length]}` }} />)}
+              {Array.from({ length: 12 }, (_, i) => <span key={i} className="mt-0.75 h-1.5 w-1.5 rounded-full shadow" style={{ background: BULBS[i % BULBS.length], boxShadow: `0 0 6px ${BULBS[i % BULBS.length]}` }} />)}
             </div>
           )}
         </div>
         {has('tricolor') && (
-          <div className="flex h-[10px]">
-            <div className="flex-1 bg-[#FF9933]" /><div className="flex flex-1 items-center justify-center bg-white"><span className="h-[7px] w-[7px] rounded-full border border-[#0B2F6B]" /></div><div className="flex-1 bg-[#138808]" />
+          <div className="flex h-2.5">
+            <div className="flex-1 bg-[#FF9933]" /><div className="flex flex-1 items-center justify-center bg-white"><span className="h-1.75 w-1.75 rounded-full border border-[#0B2F6B]" /></div><div className="flex-1 bg-[#138808]" />
           </div>
         )}
 
@@ -80,7 +80,7 @@ export default function ThemePhonePreview({ header, colors, eyebrow, effects, he
           <div className="mt-2 grid grid-cols-2 gap-2">
             {[['AC Service', '₹499', '₹699'], ['Deep Cleaning', '₹1,199', '₹1,499']].map(([name, price, mrp]) => (
               <div key={name} className="rounded-xl bg-white p-2 shadow-sm">
-                <div className="h-12 rounded-lg bg-gradient-to-br from-gray-100 to-gray-200" />
+                <div className="h-12 rounded-lg bg-linear-to-br from-gray-100 to-gray-200" />
                 <div className="mt-1.5 text-[10px] font-bold text-gray-900">{name}</div>
                 <div className="mt-0.5 flex items-center gap-1 text-[9px]">
                   <span className="rounded bg-[#FFE45C] px-1 font-extrabold text-gray-900">{price}</span>

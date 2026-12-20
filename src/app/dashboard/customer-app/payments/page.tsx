@@ -75,7 +75,7 @@ export default function BookingPaymentsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto border-2 border-gray-200 shadow">
-            <table className="w-full min-w-[960px] text-sm">
+            <table className="w-full min-w-240 text-sm">
               <thead className="bg-[#233D4D] text-left text-xs uppercase tracking-wider text-white">
                 <tr>
                   <th className="px-4 py-3">Customer</th>

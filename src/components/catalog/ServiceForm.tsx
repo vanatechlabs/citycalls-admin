@@ -168,7 +168,7 @@ export function ServiceForm({
           <label className={FIELD_LABEL}>Description</label>
           <textarea
             placeholder="What's included in this service, what to expect, etc."
-            className="flex min-h-[96px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex min-h-24 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             {...register('description')}
           />
         </div>
@@ -324,7 +324,7 @@ export function ServiceForm({
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={isPending} className="min-w-[120px]">
+        <Button type="submit" size="sm" disabled={isPending} className="min-w-30">
           {isPending ? 'Saving...' : submitLabel}
         </Button>
       </div>

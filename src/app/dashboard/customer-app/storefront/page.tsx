@@ -276,7 +276,7 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
                       <div><label className={LABEL}>Subtitle</label><input value={section.subtitle ?? ''} maxLength={160} onChange={(e) => patchSection(si, { subtitle: e.target.value })} className={FIELD} /></div>
                       <div>
                         <label className={LABEL}>Show only during</label>
-                        <select multiple value={section.onlyThemes ?? []} onChange={(e) => patchSection(si, { onlyThemes: Array.from(e.target.selectedOptions).map((o) => o.value) })} className={`${FIELD} h-[72px]`}>
+                        <select multiple value={section.onlyThemes ?? []} onChange={(e) => patchSection(si, { onlyThemes: Array.from(e.target.selectedOptions).map((o) => o.value) })} className={`${FIELD} h-18`}>
                           {(themes ?? []).filter((t) => t.startsAt).map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
                         </select>
                       </div>

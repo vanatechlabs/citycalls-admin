@@ -266,29 +266,29 @@ export default function CustomerAppThemesPage() {
               return (
                 <div key={theme._id} className="flex flex-wrap items-center gap-4 px-6 py-4 hover:bg-slate-50/80">
                   <div className="h-14 w-24 shrink-0 rounded-md" style={{ background: `linear-gradient(135deg, ${header.join(', ')})` }} />
-                  <div className="min-w-[200px] flex-1">
+                  <div className="min-w-50 flex-1">
                     <div className="flex items-center gap-2 text-[16px] font-semibold text-gray-900">{theme.name} <span className="text-xs font-normal text-gray-400">{theme.key}</span></div>
                     <div className="text-sm text-gray-500">
                       {theme.isDefault ? 'Runs all year' : theme.startsAt ? `${formatWhen(theme.startsAt)} → ${formatWhen(theme.endsAt)}` : 'Not scheduled (used as a tab look)'}
                       {theme.effects?.length ? ` · ${theme.effects.map((effect) => EFFECT_LABELS[effect]).join(', ')}` : ''}
                     </div>
                   </div>
-                  <span className={`inline-flex h-[30px] items-center rounded-[5px] border px-3 text-[13px] font-bold capitalize ${STATUS_STYLE[status]}`}>{status}</span>
+                  <span className={`inline-flex h-7.5 items-center rounded-[5px] border px-3 text-[13px] font-bold capitalize ${STATUS_STYLE[status]}`}>{status}</span>
                   <div className="flex items-center gap-2">
                     {!theme.isDefault && !theme.startsAt && (
                       <button type="button" onClick={() => makeEveryday(theme)} title="Make everyday theme" aria-label="Make everyday theme"
-                        className="flex h-[38px] items-center gap-1 rounded-[8px] border border-emerald-400/40 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-500/20">
+                        className="flex h-9.5 items-center gap-1 rounded-[8px] border border-emerald-400/40 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-500/20">
                         <Star className="h-4 w-4" /> Everyday
                       </button>
                     )}
                     <button type="button" onClick={() => openEdit(theme)} title="Edit theme" aria-label="Edit theme"
-                      className="flex h-[38px] w-[38px] items-center justify-center rounded-[8px] border border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20">
-                      <Edit className="h-[18px] w-[18px]" />
+                      className="flex h-9.5 w-9.5 items-center justify-center rounded-[8px] border border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20">
+                      <Edit className="h-4.5 w-4.5" />
                     </button>
                     {!theme.isDefault && (
                       <button type="button" onClick={() => handleDelete(theme)} title="Delete theme" aria-label="Delete theme"
-                        className="flex h-[38px] w-[38px] items-center justify-center rounded-[8px] border border-red-400/30 bg-red-500/10 text-red-600 hover:bg-red-500/20">
-                        <Trash2 className="h-[18px] w-[18px]" />
+                        className="flex h-9.5 w-9.5 items-center justify-center rounded-[8px] border border-red-400/30 bg-red-500/10 text-red-600 hover:bg-red-500/20">
+                        <Trash2 className="h-4.5 w-4.5" />
                       </button>
                     )}
                   </div>
