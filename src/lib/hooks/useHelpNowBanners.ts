@@ -18,6 +18,8 @@ export interface HelpNowBanner {
   buttonText: string;
   image?: string;
   altText?: string;
+  /** Service the banner opens in the app; empty = matched from the title. */
+  serviceId?: string | null;
   sortOrder: number;
   status: HelpNowBannerStatus;
   createdAt: string;
@@ -32,6 +34,8 @@ export interface HelpNowBannerInput {
   buttonText?: string;
   image?: string;
   altText?: string;
+  /** Service the banner opens in the app; empty = matched from the title. */
+  serviceId?: string | null;
   sortOrder?: number;
   status?: HelpNowBannerStatus;
 }

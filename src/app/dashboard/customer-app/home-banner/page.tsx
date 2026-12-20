@@ -6,13 +6,14 @@ import Swal from 'sweetalert2';
 
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { useUploadFile } from '@/lib/hooks/useFiles';
+import { BannerServicePicker } from '@/components/customer-app/BannerServicePicker';
 import {
   useHomeBanners, useCreateHomeBanner, useUpdateHomeBanner, useDeleteHomeBanner,
   HomeBanner, HomeBannerInput, HomeBannerStatus,
 } from '@/lib/hooks/useHomeBanners';
 
 const EMPTY_FORM: HomeBannerInput = {
-  tagLine: '', titleLine1: '', titleLine2: '', description: '', buttonText: 'Book a Service', altText: '',
+  tagLine: '', titleLine1: '', titleLine2: '', description: '', buttonText: 'Book a Service', altText: '', serviceId: '',
   sortOrder: 0, status: 'ACTIVE',
 };
 
@@ -117,6 +118,7 @@ export default function CustomerAppHomeBannerPage() {
       description: banner.description,
       buttonText: banner.buttonText,
       altText: banner.altText ?? '',
+      serviceId: banner.serviceId ?? '',
       sortOrder: banner.sortOrder,
       status: banner.status,
     });
@@ -418,6 +420,7 @@ export default function CustomerAppHomeBannerPage() {
                   <input type="text" required maxLength={40} placeholder="e.g., Book a Service"
                     value={form.buttonText} onChange={(e) => set('buttonText', e.target.value)} className={FIELD} />
                 </div>
+                <BannerServicePicker scope="all" value={form.serviceId ?? ''} onChange={(id) => set('serviceId', id)} className={FIELD} labelClassName={LABEL} />
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className={LABEL}>Status</label>

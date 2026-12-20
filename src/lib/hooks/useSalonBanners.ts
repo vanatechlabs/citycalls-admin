@@ -18,6 +18,8 @@ export interface SalonBanner {
   buttonText: string;
   image?: string;
   altText?: string;
+  /** Service the banner opens in the app; empty = matched from the title. */
+  serviceId?: string | null;
   sortOrder: number;
   status: SalonBannerStatus;
   createdAt: string;
@@ -32,6 +34,8 @@ export interface SalonBannerInput {
   buttonText?: string;
   image?: string;
   altText?: string;
+  /** Service the banner opens in the app; empty = matched from the title. */
+  serviceId?: string | null;
   sortOrder?: number;
   status?: SalonBannerStatus;
 }

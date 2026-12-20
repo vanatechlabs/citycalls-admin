@@ -158,3 +158,21 @@ export function useBookingQuote(serviceId: string, hours: number, helpers: numbe
     queryFn: async () => { const res = await apiClient.post<ApiSuccessEnvelope<{ mode: string; total: number; subtotal: number }>>(`/services/${serviceId}/quote`, { hours, helpers }); return res.data.data; }
   });
 }
+
+/** Every active service (all pages), for pickers such as "banner opens service". */
+export function useAllActiveCatalogServices() {
+  return useQuery({
+    queryKey: ['catalogServices', 'allActive'],
+    queryFn: async () => {
+      const all: CatalogService[] = [];
+      for (let page = 1; page <= 20; page++) {
+        const res = await apiClient.get<ApiSuccessEnvelope<CatalogService[]>>('/services', { params: { limit: 100, page, active: true } });
+        all.push(...res.data.data);
+        const totalPages = res.data.meta?.totalPages ?? 1;
+        if (page >= totalPages || res.data.data.length === 0) break;
+      }
+      return all;
+    },
+    staleTime: 60_000,
+  });
+}

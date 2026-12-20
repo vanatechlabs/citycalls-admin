@@ -18,6 +18,8 @@ export interface HomeBanner {
   buttonText: string;
   image?: string;
   altText?: string;
+  /** Service the banner opens in the app; empty = matched from the title. */
+  serviceId?: string | null;
   sortOrder: number;
   status: HomeBannerStatus;
   createdAt: string;
@@ -32,6 +34,8 @@ export interface HomeBannerInput {
   buttonText?: string;
   image?: string;
   altText?: string;
+  /** Service the banner opens in the app; empty = matched from the title. */
+  serviceId?: string | null;
   sortOrder?: number;
   status?: HomeBannerStatus;
 }
