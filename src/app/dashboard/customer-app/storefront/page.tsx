@@ -9,6 +9,7 @@ import {
   apiErrorMessage, StoreActionType, StoreItem, StoreSection, StoreTab, StorefrontConfig,
   useSaveStorefrontConfig, useStoreThemes, useStorefrontConfig,
 } from '@/lib/hooks/useStorefront';
+import { THEME_PRESETS } from '@/lib/storefrontPresets';
 
 const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3500, timerProgressBar: true, background: '#1e2433', color: '#e2e8f0' });
 function showToast(icon: 'success' | 'error' | 'warning', title: string) {
@@ -275,9 +276,18 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
                       <div><label className={LABEL}>Subtitle</label><input value={section.subtitle ?? ''} maxLength={160} onChange={(e) => patchSection(si, { subtitle: e.target.value })} className={FIELD} /></div>
                       <div>
                         <label className={LABEL}>Show only during</label>
-                        <select multiple value={section.onlyThemes ?? []} onChange={(e) => patchSection(si, { onlyThemes: Array.from(e.target.selectedOptions).map((o) => o.value) })} className={`${FIELD} h-18`}>
-                          {(themes ?? []).filter((t) => t.startsAt).map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
+                        <select multiple value={section.onlyThemes ?? []} onChange={(e) => patchSection(si, { onlyThemes: Array.from(e.target.selectedOptions).map((o) => o.value) })} className={`${FIELD} h-24`}>
+                          {/* A festival base matches every theme built on it, every year (diwali → diwali-2027, diwali-2028…). */}
+                          <optgroup label="Every year">
+                            {THEME_PRESETS.filter((preset) => preset.festive).map((preset) => <option key={preset.base} value={preset.base}>{preset.name} (every year)</option>)}
+                          </optgroup>
+                          {(themes ?? []).some((t) => t.startsAt) && (
+                            <optgroup label="Only this scheduled theme">
+                              {(themes ?? []).filter((t) => t.startsAt).map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
+                            </optgroup>
+                          )}
                         </select>
+                        <p className="mt-1 text-[11px] text-gray-400">Ctrl/⌘-click to pick several. Empty = always.</p>
                       </div>
                     </div>
                     {meta?.items && (

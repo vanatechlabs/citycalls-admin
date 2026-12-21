@@ -1,14 +1,14 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { CalendarClock, Check, Edit, Palette, Plus, Sparkles, Star, Trash2, X } from 'lucide-react';
+import { CalendarClock, CalendarHeart, Check, Edit, Moon, Palette, Plus, Sparkles, Star, Trash2, X } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 import {
   apiErrorMessage, STORE_EFFECTS, StoreEffect, StoreThemeDoc, StoreThemeInput, THEME_COLOR_KEYS, ThemeColors,
   useDeleteStoreTheme, useSaveStoreTheme, useStoreThemes,
 } from '@/lib/hooks/useStorefront';
-import { COLOR_LABELS, EFFECT_LABELS, nextWindow, presetFor, THEME_PRESETS, ThemePreset } from '@/lib/storefrontPresets';
+import { COLOR_LABELS, EFFECT_HINTS, EFFECT_LABELS, nextWindow, presetFor, THEME_PRESETS, ThemePreset, upcomingFestivals, UpcomingFestival } from '@/lib/storefrontPresets';
 import ThemePhonePreview from './ThemePhonePreview';
 
 const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3500, timerProgressBar: true, background: '#1e2433', color: '#e2e8f0' });
@@ -71,6 +71,54 @@ function formFromPreset(preset: ThemePreset): FormState {
   };
 }
 
+// A festival from the calendar: its preset look on its own dates. Moving
+// festivals get priority 1 so they win the odd shared day with a fixed one
+// (Raksha Bandhan right after Independence Day).
+function formFromFestival(festival: UpcomingFestival): FormState {
+  const year = festival.day.getFullYear();
+  return {
+    ...formFromPreset(festival.preset),
+    key: slugify(`${festival.name}-${year}`),
+    name: `${festival.name} ${year}`,
+    eyebrow: festival.eyebrow ?? '',
+    scheduled: true,
+    startsAt: toLocalInput(festival.start),
+    endsAt: toLocalInput(festival.end),
+    priority: festival.preset.window ? 0 : 1,
+  };
+}
+
+function inputFromForm(form: FormState): StoreThemeInput {
+  return {
+    key: form.key,
+    name: form.name.trim(),
+    base: form.base,
+    header: form.header,
+    colors: form.colors,
+    eyebrow: form.eyebrow.trim() || undefined,
+    effects: form.effects,
+    festive: form.festive,
+    isDefault: form.isDefault,
+    active: form.isDefault ? true : form.active,
+    startsAt: form.scheduled && !form.isDefault ? new Date(form.startsAt).toISOString() : null,
+    endsAt: form.scheduled && !form.isDefault ? new Date(form.endsAt).toISOString() : null,
+    priority: form.priority,
+  };
+}
+
+// The saved theme already covering this festival's dates, if any.
+function scheduledFor(festival: UpcomingFestival, themes: StoreThemeDoc[]) {
+  return themes.find((theme) => theme.base === festival.preset.base && theme.startsAt && theme.endsAt
+    && new Date(theme.startsAt) <= festival.end && new Date(theme.endsAt) >= festival.start);
+}
+
+function formatDay(date: Date) {
+  return date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+function formatShort(date: Date) {
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
 function formFromTheme(theme: StoreThemeDoc): FormState {
   const preset = presetFor(theme.base);
   return {
@@ -114,6 +162,42 @@ export default function CustomerAppThemesPage() {
     .sort((a, b) => b.priority - a.priority)[0], [themes]);
   const showing = liveFestival ?? everyday;
   const upcoming = (themes ?? []).filter((theme) => theme.status === 'scheduled');
+  const festivals = useMemo(() => upcomingFestivals(), []);
+  const unscheduled = festivals.filter((festival) => !scheduledFor(festival, themes ?? []));
+  const [bulkSaving, setBulkSaving] = useState(false);
+
+  function openFestival(festival: UpcomingFestival) {
+    setEditingId(null);
+    setKeyTouched(true);
+    setForm(formFromFestival(festival));
+  }
+
+  async function scheduleAll() {
+    if (bulkSaving || unscheduled.length === 0) return;
+    const result = await Swal.fire({
+      title: `Schedule ${unscheduled.length} festival${unscheduled.length === 1 ? '' : 's'}?`,
+      html: unscheduled.map((festival) => `${festival.name} — ${formatShort(festival.start)} to ${formatShort(festival.end)}`).join('<br/>'),
+      icon: 'question', showCancelButton: true, confirmButtonText: 'Schedule them', confirmButtonColor: '#3e8914', cancelButtonColor: '#6b7280',
+    });
+    if (!result.isConfirmed) return;
+    setBulkSaving(true);
+    let done = 0;
+    const failed: string[] = [];
+    for (const festival of unscheduled) {
+      try {
+        await saveTheme.mutateAsync(inputFromForm(formFromFestival(festival)));
+        done += 1;
+      } catch (error) {
+        failed.push(`${festival.name}: ${apiErrorMessage(error, 'could not save')}`);
+      }
+    }
+    setBulkSaving(false);
+    if (failed.length) {
+      void Swal.fire({ title: `${done} scheduled, ${failed.length} skipped`, html: failed.join('<br/>'), icon: 'warning' });
+    } else {
+      showToast('success', `${done} festival${done === 1 ? '' : 's'} scheduled`);
+    }
+  }
 
   function openPreset(preset: ThemePreset) {
     setEditingId(null);
@@ -136,21 +220,7 @@ export default function CustomerAppThemesPage() {
       showToast('warning', 'Pick a start and an end, with the end after the start');
       return;
     }
-    const input: StoreThemeInput = {
-      key: form.key,
-      name: form.name.trim(),
-      base: form.base,
-      header: form.header,
-      colors: form.colors,
-      eyebrow: form.eyebrow.trim() || undefined,
-      effects: form.effects,
-      festive: form.festive,
-      isDefault: form.isDefault,
-      active: form.isDefault ? true : form.active,
-      startsAt: form.scheduled && !form.isDefault ? new Date(form.startsAt).toISOString() : null,
-      endsAt: form.scheduled && !form.isDefault ? new Date(form.endsAt).toISOString() : null,
-      priority: form.priority,
-    };
+    const input = inputFromForm(form);
     savingRef.current = true;
     try {
       await saveTheme.mutateAsync(editingId ? { id: editingId, ...input } : input);
@@ -250,6 +320,52 @@ export default function CustomerAppThemesPage() {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+
+        {/* FESTIVAL CALENDAR */}
+        <div className="mb-6 border-2 border-gray-200 bg-white shadow-lg">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-gray-100 px-6 py-4">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#233D4D]"><CalendarHeart className="h-4 w-4" /> Festival calendar · next 12 months</div>
+              <p className="mt-1 text-sm text-gray-500">One click puts a festival on the schedule with its own colours, greeting, effects and dates. You can still change anything before saving. Dates marked <Moon className="inline h-3.5 w-3.5" /> depend on the moon and can move by a day.</p>
+            </div>
+            <button type="button" onClick={scheduleAll} disabled={bulkSaving || unscheduled.length === 0 || isLoading}
+              className="flex items-center gap-2 bg-[#3e8914] px-4 py-2.5 text-sm font-bold uppercase tracking-wider text-white hover:bg-[#347311] disabled:opacity-50">
+              {bulkSaving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <CalendarClock className="h-4 w-4" />}
+              {unscheduled.length ? `Schedule all (${unscheduled.length})` : 'All scheduled'}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {festivals.map((festival) => {
+              const saved = scheduledFor(festival, themes ?? []);
+              const live = saved?.status === 'live';
+              return (
+                <div key={`${festival.name}-${festival.start.toISOString()}`} className="flex overflow-hidden border-2 border-gray-100">
+                  <div className="w-2 shrink-0" style={{ background: `linear-gradient(180deg, ${festival.preset.header.join(', ')})` }} />
+                  <div className="flex flex-1 flex-col gap-1 px-3 py-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-sm font-semibold text-gray-900">{festival.name}</div>
+                      <span className={`shrink-0 rounded-[5px] border px-2 py-0.5 text-[11px] font-bold ${live ? STATUS_STYLE.live : saved ? STATUS_STYLE.scheduled : 'border-amber-300 bg-amber-50 text-amber-700'}`}>
+                        {live ? 'Live' : saved ? 'Scheduled' : 'Not scheduled'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 text-xs text-gray-600">
+                      {festival.moon && <Moon className="h-3.5 w-3.5 text-gray-400" aria-label="Moon sighting" />}
+                      {formatDay(festival.day)}
+                    </div>
+                    <div className="text-[11px] text-gray-400">Shows {formatShort(festival.start)} → {formatShort(festival.end)}{festival.eyebrow ? ` · “${festival.eyebrow.replace('{year}', String(festival.end.getFullYear()))}”` : ''}</div>
+                    <div className="mt-1 flex gap-2">
+                      {saved ? (
+                        <button type="button" onClick={() => openEdit(saved)} className="text-xs font-semibold text-blue-600 hover:underline">Edit “{saved.name}”</button>
+                      ) : (
+                        <button type="button" onClick={() => openFestival(festival)} className="text-xs font-semibold text-[#3e8914] hover:underline">Schedule…</button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -381,12 +497,13 @@ export default function CustomerAppThemesPage() {
                 </div>
 
                 <div className="border-2 border-gray-100 p-4">
-                  <div className="mb-3 text-sm font-bold text-gray-800">Effects</div>
+                  <div className="mb-1 text-sm font-bold text-gray-800">Effects <span className="font-normal text-gray-400">({form.effects.length} on)</span></div>
+                  <p className="mb-3 text-xs text-gray-500">Mix as many as you like. The phone on the right shows them; hover an effect to see where it appears. Two or three usually look best.</p>
                   <div className="flex flex-wrap gap-2">
                     {STORE_EFFECTS.map((effect) => {
                       const on = form.effects.includes(effect);
                       return (
-                        <button key={effect} type="button" onClick={() => set('effects', on ? form.effects.filter((e) => e !== effect) : [...form.effects, effect])}
+                        <button key={effect} type="button" title={EFFECT_HINTS[effect]} aria-pressed={on} onClick={() => set('effects', on ? form.effects.filter((e) => e !== effect) : [...form.effects, effect])}
                           className={`flex items-center gap-1 border-2 px-3 py-1.5 text-sm font-semibold transition ${on ? 'border-[#3e8914] bg-[#3e8914]/10 text-[#2b6410]' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}>
                           {on && <Check className="h-3.5 w-3.5" />} {EFFECT_LABELS[effect]}
                         </button>

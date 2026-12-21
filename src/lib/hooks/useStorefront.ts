@@ -8,7 +8,10 @@ const BASE = '/customer-app/storefront';
 // layout document (tabs, sections, search hints, checkout rules). The app
 // reads both from /public/customer-app/storefront.
 
-export const STORE_EFFECTS = ['snow', 'stars', 'fairyLights', 'confetti', 'tricolor', 'sparkles'] as const;
+export const STORE_EFFECTS = [
+  'snow', 'stars', 'fairyLights', 'confetti', 'tricolor', 'sparkles',
+  'petals', 'kites', 'crescent', 'fireworks', 'diyas', 'balloons', 'hearts', 'lanterns', 'gulal', 'garland',
+] as const;
 export type StoreEffect = (typeof STORE_EFFECTS)[number];
 
 export const THEME_COLOR_KEYS = [
