@@ -231,7 +231,7 @@ export default function MastersPage() {
   return (
     <div className="min-h-[calc(100vh-100px)] w-[calc(100%+12px)] -mt-3 -ml-3 bg-white">
       <div className="min-h-screen bg-white p-6 shadow-md">
-        <div className="mb-[20px] border-b-[2px] border-[#293681] pb-[8px]">
+        <div className="mb-5 border-b-2 border-[#293681] pb-2">
           <h1 className="text-[19px] font-bold leading-[1.15] tracking-[-0.018em] text-[#23471d]">Masters Configuration</h1>
           <p className="mt-0.5 text-[12px] font-medium text-[#6c7587]">Manage system master lists — pick a type from the dropdown to see and edit that list.</p>
         </div>
@@ -249,7 +249,7 @@ export default function MastersPage() {
                   id="master-type"
                   value={selectedType}
                   onChange={(e) => changeType(e.target.value)}
-                  className="w-full cursor-pointer appearance-none border-2 border-[#3e8914] bg-[#3e8914]/5 bg-[right_12px_center] bg-no-repeat px-4 py-2.5 pr-9 text-sm font-bold text-[#23471d] outline-none"
+                  className="w-full cursor-pointer appearance-none border-2 border-[#3e8914] bg-[#3e8914]/5 bg-position-[right_12px_center] bg-no-repeat px-4 py-2.5 pr-9 text-sm font-bold text-[#23471d] outline-none"
                   style={{ backgroundImage: SELECT_ARROW }}
                 >
                   {MASTER_TYPES.map((t) => <option key={t} value={t}>{MASTER_TYPE_LABELS[t]}</option>)}
@@ -341,7 +341,7 @@ export default function MastersPage() {
                         </p>
                       </div>
                       {selectedType === 'SERVICE_CATEGORY' && (
-                        <p className="mt-2 rounded-[4px] border border-[#3e8914]/20 bg-[#3e8914]/5 px-2 py-1 text-[11px] font-semibold text-[#2f6b0f]">
+                        <p className="mt-2 rounded-lg border border-[#3e8914]/20 bg-[#3e8914]/5 px-2 py-1 text-[11px] font-semibold text-[#2f6b0f]">
                           Customer app category image guideline: upload only 1:1 square images so the home-screen cards crop cleanly.
                         </p>
                       )}
@@ -420,7 +420,7 @@ export default function MastersPage() {
                                 value={item.active ? 'ACTIVE' : 'INACTIVE'}
                                 disabled={!canEdit}
                                 onChange={(e) => updateMaster.mutate({ masterType: item.masterType, id: item._id, active: e.target.value === 'ACTIVE' })}
-                                className={`h-[26px] cursor-pointer appearance-none rounded-[4px] bg-[right_6px_center] bg-no-repeat px-[8px] pr-[22px] text-[11px] font-bold outline-none disabled:cursor-not-allowed ${
+                                className={`h-6.5 cursor-pointer appearance-none rounded-lg bg-position-[right_6px_center] bg-no-repeat px-2 pr-5.5 text-[11px] font-bold outline-none disabled:cursor-not-allowed ${
                                   item.active ? 'border border-[#a5d6a7] bg-[#e8f5e9] text-[#23714a]' : 'border border-[#fca5a5] bg-[#fee2e2] text-[#dc2626]'
                                 }`}
                                 style={{ backgroundImage: SELECT_ARROW }}
@@ -433,11 +433,11 @@ export default function MastersPage() {
                             <td className="px-6 py-3">
                               {canEdit && (
                                 <div className="flex items-center justify-center gap-1.5">
-                                  <button type="button" onClick={() => startEdit(item)} title="Edit Master Entry" className="flex h-[25px] w-[25px] items-center justify-center rounded-[6px] bg-blue-500/10 text-blue-600 backdrop-blur-md border border-blue-400/30 shadow-[0_2px_6px_rgba(37,99,235,0.12)] transition-all hover:bg-blue-500/20 hover:border-blue-400/50 hover:shadow-[0_3px_10px_rgba(37,99,235,0.25)] hover:scale-105 active:scale-95">
-                                    <Pencil className="h-[12px] w-[12px] text-blue-600" />
+                                  <button type="button" onClick={() => startEdit(item)} title="Edit Master Entry" className="flex h-6.25 w-6.25 items-center justify-center rounded-[6px] bg-blue-500/10 text-blue-600 backdrop-blur-md border border-blue-400/30 shadow-[0_2px_6px_rgba(37,99,235,0.12)] transition-all hover:bg-blue-500/20 hover:border-blue-400/50 hover:shadow-[0_3px_10px_rgba(37,99,235,0.25)] hover:scale-105 active:scale-95">
+                                    <Pencil className="h-3 w-3 text-blue-600" />
                                   </button>
-                                  <button type="button" onClick={() => void remove(item)} title="Delete Master Entry" className="flex h-[25px] w-[25px] items-center justify-center rounded-[6px] bg-red-500/10 text-red-600 backdrop-blur-md border border-red-400/30 shadow-[0_2px_6px_rgba(220,38,38,0.12)] transition-all hover:bg-red-500/20 hover:border-red-400/50 hover:shadow-[0_3px_10px_rgba(220,38,38,0.25)] hover:scale-105 active:scale-95">
-                                    <Trash2 className="h-[12px] w-[12px] text-red-600" />
+                                  <button type="button" onClick={() => void remove(item)} title="Delete Master Entry" className="flex h-6.25 w-6.25 items-center justify-center rounded-[6px] bg-red-500/10 text-red-600 backdrop-blur-md border border-red-400/30 shadow-[0_2px_6px_rgba(220,38,38,0.12)] transition-all hover:bg-red-500/20 hover:border-red-400/50 hover:shadow-[0_3px_10px_rgba(220,38,38,0.25)] hover:scale-105 active:scale-95">
+                                    <Trash2 className="h-3 w-3 text-red-600" />
                                   </button>
                                 </div>
                               )}
@@ -455,8 +455,8 @@ export default function MastersPage() {
                       Total Entries: <strong className="font-bold text-[#1d4ed8]">{filtered.length}</strong>
                       <span className="ml-2 text-[#8a92a0]">(Showing {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)})</span>
                     </span>
-                    <div className="flex items-center gap-[4px]">
-                      <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} className="flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
+                    <div className="flex items-center gap-1">
+                      <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} className="flex h-6.5 w-6.5 items-center justify-center rounded-lg border border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
                         <ChevronLeft className="h-3.5 w-3.5" />
                       </button>
                       {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
@@ -464,12 +464,12 @@ export default function MastersPage() {
                           key={p}
                           type="button"
                           onClick={() => setPage(p)}
-                          className={`flex h-[26px] min-w-[26px] items-center justify-center rounded-[4px] border px-1.5 text-[12px] font-bold ${p === safePage ? 'border-[#233D4D] bg-[#233D4D] text-white' : 'border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50'}`}
+                          className={`flex h-6.5 min-w-6.5 items-center justify-center rounded-lg border px-1.5 text-[12px] font-bold ${p === safePage ? 'border-[#233D4D] bg-[#233D4D] text-white' : 'border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50'}`}
                         >
                           {p}
                         </button>
                       ))}
-                      <button type="button" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} className="flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
+                      <button type="button" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} className="flex h-6.5 w-6.5 items-center justify-center rounded-lg border border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
                         <ChevronRight className="h-3.5 w-3.5" />
                       </button>
                     </div>
