@@ -281,8 +281,13 @@ export interface VendorAppSettings {
   supportWhatsapp?: string;
   signupsOpen: boolean;
   banners: VendorAppBanner[];
+  /** Festival look: the customer app's festivals as they are, picked ones only, or none. */
+  themeMode?: VendorThemeMode;
+  themeKeys?: string[];
   updatedAt?: string;
 }
+
+export type VendorThemeMode = 'SAME_AS_CUSTOMER' | 'PICK' | 'OFF';
 
 export function useVendorAppSettings() {
   return useQuery({

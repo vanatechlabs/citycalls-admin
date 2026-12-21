@@ -7,7 +7,7 @@ import { Lock } from 'lucide-react';
 import { useMe } from '@/lib/hooks/useAuth';
 import type { MeResponse } from '@/lib/types/auth';
 import { can, itemPermitted } from '@/lib/menuPermissions';
-import { menuKey, navItems, useRegistrationCategoryItems, type NavItem } from './AdminSidebar';
+import { menuAccessSet, menuKey, navItems, useRegistrationCategoryItems, type NavItem } from './AdminSidebar';
 
 const REDIRECT_DELAY_MS = 2500;
 const DASHBOARD = '/dashboard';
@@ -63,7 +63,7 @@ function Guard({ children }: { children: ReactNode }) {
   const { data: me } = useMe();
   const registrationItems = useRegistrationCategoryItems();
 
-  const allowed = me && me.role !== 'SUPER_ADMIN' && Array.isArray(me.menuAccess) ? new Set(me.menuAccess) : null;
+  const allowed = me && me.role !== 'SUPER_ADMIN' && Array.isArray(me.menuAccess) ? menuAccessSet(me.menuAccess) : null;
   const groups = navItems.map((group) =>
     group.group === 'Service Call Section' ? { ...group, items: [...group.items, ...registrationItems] } : group
   );

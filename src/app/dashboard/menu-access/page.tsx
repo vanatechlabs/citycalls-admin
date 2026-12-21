@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { CheckSquare, Info, ListChecks, Save, Search, ShieldCheck, Square, UserRound } from 'lucide-react';
 import Swal from 'sweetalert2';
 
-import { menuKey, navItems, useRegistrationCategoryItems } from '@/components/layout/AdminSidebar';
+import { menuAccessSet, menuKey, navItems, useRegistrationCategoryItems } from '@/components/layout/AdminSidebar';
 import { useMe } from '@/lib/hooks/useAuth';
 import { User, useUpdateMenuAccess, useUsers } from '@/lib/hooks/useUsers';
 
@@ -26,7 +26,7 @@ type Mode = 'ALL' | 'SELECTED';
 function MenuPicker({ user, sections }: { user: User; sections: { group: string; items: { key: string; title: string; label?: string }[] }[] }) {
   const saved = user.menuAccess;
   const [mode, setMode] = useState<Mode>(Array.isArray(saved) ? 'SELECTED' : 'ALL');
-  const [selected, setSelected] = useState<Set<string>>(new Set(saved ?? sections.flatMap((s) => s.items.map((i) => i.key))));
+  const [selected, setSelected] = useState<Set<string>>(saved ? menuAccessSet(saved) : new Set(sections.flatMap((s) => s.items.map((i) => i.key))));
   const updateAccess = useUpdateMenuAccess();
   const allKeys = sections.flatMap((s) => s.items.map((i) => i.key));
   const chosenCount = allKeys.filter((k) => selected.has(k)).length;

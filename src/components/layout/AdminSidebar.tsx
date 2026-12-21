@@ -143,6 +143,23 @@ export function menuKey(group: string, title: string) {
   return `${group}::${title}`;
 }
 
+// Menus that moved section keep working for lists saved before the move
+// (Employees / Availability / Vendors left Workforce, Teams left
+// Organization — all now live under Vendor App).
+const MOVED_MENUS: Record<string, string> = {
+  'Workforce::Employees': 'Vendor App::Employees',
+  'Workforce::Availability': 'Vendor App::Availability',
+  'Workforce::Vendors': 'Vendor App::Vendors',
+  'Organization::Teams': 'Vendor App::Teams',
+};
+
+/** A saved Menu Access list as a set, with moved menus under their new key. */
+export function menuAccessSet(list: string[]): Set<string> {
+  const set = new Set(list);
+  for (const [old, now] of Object.entries(MOVED_MENUS)) if (set.has(old)) set.add(now);
+  return set;
+}
+
 // Help Now Call Section: one menu per Help Now service, then "All
 // Categories", each expanding into New / Active / Pending / Reopen / Closed /
 // Cancelled. Unread badges are added at render time.
@@ -239,17 +256,22 @@ export const navItems: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
-    // The partner (vendor) side: who joins, KYC, who is out in the field,
-    // where we are covered, what we owe them and how their app behaves.
+    // The whole field force on the CityCalls Field app: our own employees,
+    // partner vendors, and teams that mix both (any of them can be given a
+    // job), plus who joins, KYC, who is out now, coverage, payouts and how
+    // the app looks and behaves.
     group: 'Vendor App',
     items: [
+      { title: 'Employees', url: '/dashboard/employees', icon: Briefcase, module: 'employees' },
+      { title: 'Availability', url: '/dashboard/employees/availability', icon: CalendarDays, module: 'employees' },
       { title: 'Vendors', url: '/dashboard/vendors', icon: Store, module: 'vendors' },
+      { title: 'Teams', url: '/dashboard/organization/teams', icon: Users2, module: 'organization' },
+      { title: 'Live Technicians', url: '/dashboard/vendor-app/live', icon: Radar, module: 'serviceRequests', action: 'assign' },
       { title: 'Partner Requests', url: '/dashboard/vendor-app/signups', icon: UserPlus, module: 'vendors', action: 'create' },
       { title: 'KYC Review', url: '/dashboard/vendor-app/kyc', icon: ShieldCheck, module: 'vendors', action: 'edit' },
-      { title: 'Live Technicians', url: '/dashboard/vendor-app/live', icon: Radar, module: 'serviceRequests', action: 'assign' },
       { title: 'Coverage Map', url: '/dashboard/vendor-app/coverage', icon: MapIcon, module: 'vendors' },
-      { title: 'Teams', url: '/dashboard/organization/teams', icon: Users2, module: 'organization' },
       { title: 'Payouts', url: '/dashboard/vendor-app/payouts', icon: Wallet, module: 'vendors', action: 'viewFinancial' },
+      { title: 'App Themes', url: '/dashboard/vendor-app/themes', icon: Palette, module: 'vendors', action: 'edit' },
       { title: 'App Settings', url: '/dashboard/vendor-app/settings', icon: SlidersHorizontal, module: 'vendors', action: 'edit' },
     ],
   },
@@ -374,14 +396,6 @@ export const navItems: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
-    group: 'Workforce',
-    items: [
-      { title: 'Employees', url: '/dashboard/employees', icon: Briefcase, module: 'employees' },
-      { title: 'Availability', url: '/dashboard/employees/availability', icon: CalendarDays, module: 'employees' },
-      { title: 'Vendors', url: '/dashboard/vendors', icon: Store, module: 'vendors' },
-    ],
-  },
-  {
     group: 'Finance',
     items: [
       { title: 'Estimates', url: '/dashboard/finance/estimates', icon: Receipt, module: 'finance' },
@@ -442,7 +456,6 @@ export const navItems: { group: string; items: NavItem[] }[] = [
     items: [
       { title: 'Branches', url: '/dashboard/organization/branches', icon: Building2, module: 'organization' },
       { title: 'Sub-Branches', url: '/dashboard/organization/sub-branches', icon: Network, module: 'organization' },
-      { title: 'Teams', url: '/dashboard/organization/teams', icon: Users2, module: 'organization' },
     ],
   },
   {
@@ -659,7 +672,7 @@ function AdminSidebarContent() {
   // Menu Access (set by Super Admin per user): only the chosen menus show.
   // Super Admin and users without a saved list see everything.
   const { data: me } = useMe();
-  const allowedMenus = me && me.role !== 'SUPER_ADMIN' && Array.isArray(me.menuAccess) ? new Set(me.menuAccess) : null;
+  const allowedMenus = me && me.role !== 'SUPER_ADMIN' && Array.isArray(me.menuAccess) ? menuAccessSet(me.menuAccess) : null;
   const groups = navItems
     .map((group) =>
       group.group === 'Service Call Section' ? { ...group, items: [...group.items, ...registrationCategoryItems] } : group
