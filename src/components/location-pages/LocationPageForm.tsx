@@ -12,6 +12,7 @@ import { useUploadFile } from '@/lib/hooks/useFiles';
 import {
   LocationPage, LocationPageFeature, LocationPageInput, LocationPageOption, LocationPageStatus, useLocationPageOptions, useSaveLocationPage,
 } from '@/lib/hooks/useLocationPages';
+import { SubLocationPage, subLocationPath, useSaveSubLocationPage, useSubLocationParents } from '@/lib/hooks/useSubLocationPages';
 import { WEBSITE_ORIGIN } from '@/lib/hooks/useSeoMeta';
 import { resolveMediaUrl } from '@/lib/registrations/format';
 import { Field } from '@/components/registrations/shared/Field';
@@ -22,6 +23,8 @@ import { RichTextEditor } from '@/components/blogs/RichTextEditor';
 // Add / edit a city location page (citycalls.in/<slug>) — the same idea as
 // Design House's location pages: pick the page (a Navbar List service or the
 // home page) and the city, and the title, URL and SEO fill themselves in.
+// kind="sub": a sub location page — pick the location page and type the area
+// (e.g. Sector 62); it lives at citycalls.in/<location page>/<area>.
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -33,8 +36,13 @@ const DEFAULT_FEATURES: LocationPageFeature[] = [
   { title: '90-Day', subtitle: 'Warranty' },
 ];
 
-const EMPTY: LocationPageInput = {
-  pageType: 'SERVICE', navServiceId: null, location: '', slug: '', heroEyebrow: 'Professional & Reliable', title: '', highlight: '',
+type Kind = 'location' | 'sub';
+
+// Both kinds in one state; only the kind's own fields are sent.
+type FormState = LocationPageInput & { parentId: string | null };
+
+const EMPTY: FormState = {
+  pageType: 'SERVICE', navServiceId: null, parentId: null, location: '', slug: '', heroEyebrow: 'Professional & Reliable', title: '', highlight: '',
   shortDescription: '', features: DEFAULT_FEATURES, heroImage: '', heroImageAlt: '', highlightedHeading: '', content: '',
   metaTitle: '', metaKeywords: '', metaDescription: '', canonicalTag: '', ogTitle: '', ogImage: '', openGraphTags: '', schemaMarkup: '', status: 'DRAFT',
 };
@@ -44,6 +52,36 @@ const OG_TAGS_EXAMPLE = [
   '<meta property="og:description" content="..." />',
   '<meta name="twitter:card" content="summary_large_image" />',
 ].join('\n');
+
+const TEXT: Record<Kind, {
+  noun: string; listPath: string; placeLabel: string; placeHint: string; placePlaceholder: string; slugPlaceholder: string;
+  needPage: string; needPlace: string; start: string; imageHint: string;
+}> = {
+  location: {
+    noun: 'Location page',
+    listPath: '/dashboard/location-pages/list',
+    placeLabel: 'Location / City',
+    placeHint: 'e.g. Noida, Ghaziabad, Indirapuram',
+    placePlaceholder: 'Enter city',
+    slugPlaceholder: 'refrigerator-service-in-noida',
+    needPage: 'Please select the page this location page is for.',
+    needPlace: 'Please enter the location / city.',
+    start: 'Select the page and type the city — the title, URL, summary and SEO fill in automatically.',
+    imageHint: "Leave the image empty to use the selected service page's own hero photo.",
+  },
+  sub: {
+    noun: 'Sub location page',
+    listPath: '/dashboard/sub-location-pages/list',
+    placeLabel: 'Sub Location / Area',
+    placeHint: 'e.g. Sector 62, Raj Nagar Extension, Vaishali',
+    placePlaceholder: 'Enter area',
+    slugPlaceholder: 'sector-62',
+    needPage: 'Please select the location page this area belongs to.',
+    needPlace: 'Please enter the sub location / area.',
+    start: 'Select the location page and type the area — the title, URL, summary and SEO fill in automatically.',
+    imageHint: "Leave the image empty to use the location page's hero photo.",
+  },
+};
 
 const STATUS_STYLE: Record<LocationPageStatus, string> = {
   PUBLISHED: 'border-green-300 bg-green-50 text-green-700',
@@ -56,15 +94,17 @@ const AUTO_FIELDS: AutoField[] = ['title', 'highlight', 'slug', 'shortDescriptio
 
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
-function suggestions(pageName: string, city: string): Record<AutoField, string> {
+// city: "Noida", or for a sub location the area and its city ("Sector 62, Noida");
+// slugBase: what the URL is made from (the whole title, or just the area).
+function suggestions(pageName: string, city: string, highlight = city, slugBase?: string): Record<AutoField, string> {
   if (!pageName || !city) return Object.fromEntries(AUTO_FIELDS.map((f) => [f, ''])) as Record<AutoField, string>;
   const name = pageName.trim();
   const lower = name.toLowerCase();
   const title = `${name} in ${city}`;
   return {
     title,
-    highlight: city,
-    slug: slugify(title),
+    highlight,
+    slug: slugify(slugBase ?? title),
     shortDescription: cut(`Book trusted ${lower} in ${city} with CityCalls — background-verified professionals at your doorstep, same-day slots and transparent pricing.`, 700),
     highlightedHeading: cut(`Best ${name} in ${city} | Same-Day Doorstep Service`, 200),
     heroImageAlt: cut(title, 200),
@@ -75,10 +115,14 @@ function suggestions(pageName: string, city: string): Record<AutoField, string> 
   };
 }
 
-function fromPage(page: LocationPage): LocationPageInput {
-  const { pageType, navServiceId, location, slug, heroEyebrow, title, highlight, shortDescription, features, heroImage, heroImageAlt,
+function fromPage(page: LocationPage | SubLocationPage): FormState {
+  const { location, slug, heroEyebrow, title, highlight, shortDescription, features, heroImage, heroImageAlt,
     highlightedHeading, content, metaTitle, metaKeywords, metaDescription, canonicalTag, ogTitle, ogImage, openGraphTags, schemaMarkup, status } = page;
-  return { pageType, navServiceId: navServiceId ?? null, location, slug, heroEyebrow, title, highlight, shortDescription,
+  return {
+    pageType: 'pageType' in page ? page.pageType : 'SERVICE',
+    navServiceId: 'navServiceId' in page ? page.navServiceId ?? null : null,
+    parentId: 'parentId' in page ? page.parentId : null,
+    location, slug, heroEyebrow, title, highlight, shortDescription,
     features: features.length ? features : DEFAULT_FEATURES, heroImage, heroImageAlt, highlightedHeading, content, metaTitle,
     // Pages saved before the field existed have none.
     metaKeywords, metaDescription, canonicalTag, ogTitle, ogImage, openGraphTags: openGraphTags ?? '', schemaMarkup, status };
@@ -93,42 +137,61 @@ const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g
 
 type Picked = { file: File; preview: string } | null;
 
-export function LocationPageForm({ existing }: { existing?: LocationPage }) {
+export function LocationPageForm({ existing, kind = 'location' }: { existing?: LocationPage | SubLocationPage; kind?: Kind }) {
   const router = useRouter();
   const isEdit = !!existing;
-  const [form, setForm] = useState<LocationPageInput>(existing ? fromPage(existing) : EMPTY);
+  const isSub = kind === 'sub';
+  const text = TEXT[kind];
+  const [form, setForm] = useState<FormState>(existing ? fromPage(existing) : EMPTY);
   // Editing keeps what was saved; a new page fills itself in until edited.
   const [touched, setTouched] = useState<Set<AutoField>>(() => new Set(isEdit ? AUTO_FIELDS : []));
   const [heroImage, setHeroImage] = useState<Picked>(null);
   const [ogImage, setOgImage] = useState<Picked>(null);
 
-  const { data: groups = [], isLoading: optionsLoading } = useLocationPageOptions();
-  const savePage = useSaveLocationPage();
+  const { data: groups = [], isLoading: pageOptionsLoading } = useLocationPageOptions(!isSub);
+  const { data: parents = [], isLoading: parentsLoading } = useSubLocationParents(isSub);
+  const optionsLoading = isSub ? parentsLoading : pageOptionsLoading;
+  const saveLocation = useSaveLocationPage();
+  const saveSub = useSaveSubLocationPage();
+  const savePage = isSub ? saveSub : saveLocation;
   const uploader = useUploadFile('CITYCALLS_LOCATION_PAGE', existing?._id ?? 'new', { skipGlobalToast: true });
   const saving = savePage.isPending || uploader.isPending;
 
   const options = groups.flatMap((g) => g.pages);
-  const selectedValue = form.pageType === 'HOME' ? 'HOME' : form.navServiceId ?? '';
+  const selectedValue = isSub ? form.parentId ?? '' : form.pageType === 'HOME' ? 'HOME' : form.navServiceId ?? '';
   const selected: LocationPageOption | undefined = options.find((o) => o.value === selectedValue);
+  // Sub location: its location page (the saved one if the list hasn't loaded).
+  const parent = isSub ? parents.find((p) => p._id === selectedValue) ?? (existing && 'parent' in existing ? existing.parent ?? undefined : undefined) : undefined;
+  // Location pages by city, for "Select Location Page".
+  const parentGroups = [...new Set(parents.map((p) => p.location))].map((city) => ({ city, pages: parents.filter((p) => p.location === city) }));
   // Saved page whose Navbar List link was since removed.
-  const pageName = selected?.name ?? (existing && selectedValue === (existing.navServiceId ?? (existing.pageType === 'HOME' ? 'HOME' : '')) ? existing.serviceName : '');
+  const pageName = isSub
+    ? parent?.serviceName ?? ''
+    : selected?.name ?? (existing && 'navServiceId' in existing && selectedValue === (existing.navServiceId ?? (existing.pageType === 'HOME' ? 'HOME' : '')) ? existing.serviceName : '');
+  const pagePath = isSub ? subLocationPath(parent?.slug, form.slug) : `/${form.slug || '…'}`;
 
-  const set = (patch: Partial<LocationPageInput>) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
   // A hand edit stops that field following the page + city.
   const setManual = (field: AutoField, value: string) => {
     setTouched((t) => new Set(t).add(field));
-    set({ [field]: value } as Partial<LocationPageInput>);
+    set({ [field]: value } as Partial<FormState>);
   };
-  // Page or city changed → refill the fields nobody has edited.
-  const refill = (patch: Partial<LocationPageInput>, name: string, city: string) => {
-    const next = suggestions(name, city.trim());
+  // Page or city / area changed → refill the fields nobody has edited.
+  const refill = (patch: Partial<FormState>, name: string, place: string, city = parent?.location ?? '') => {
+    const where = place.trim();
+    const next = isSub ? suggestions(name, where && city ? `${where}, ${city}` : '', where, where) : suggestions(name, where);
     const auto = Object.fromEntries(AUTO_FIELDS.filter((f) => !touched.has(f)).map((f) => [f, next[f]]));
     set({ ...patch, ...auto });
   };
 
   function choosePage(value: string) {
+    if (isSub) {
+      const chosen = parents.find((p) => p._id === value);
+      refill({ parentId: value || null }, chosen?.serviceName ?? '', form.location, chosen?.location ?? '');
+      return;
+    }
     const option = options.find((o) => o.value === value);
-    const patch: Partial<LocationPageInput> = value === 'HOME' ? { pageType: 'HOME', navServiceId: null } : { pageType: 'SERVICE', navServiceId: value || null };
+    const patch: Partial<FormState> = value === 'HOME' ? { pageType: 'HOME', navServiceId: null } : { pageType: 'SERVICE', navServiceId: value || null };
     refill(patch, option?.name ?? '', form.location);
   }
 
@@ -153,8 +216,8 @@ export function LocationPageForm({ existing }: { existing?: LocationPage }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const warn = (text: string) => void Swal.fire({ icon: 'warning', title: 'Check the form', text, confirmButtonColor: '#3e8914' });
-    if (!selectedValue) return warn('Please select the page this location page is for.');
-    if (form.location.trim().length < 2) return warn('Please enter the location / city.');
+    if (!selectedValue) return warn(text.needPage);
+    if (form.location.trim().length < 2) return warn(text.needPlace);
     if (form.title.trim().length < 3) return warn('Please enter the page title (H1).');
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug)) return warn('URL can only use lowercase letters, numbers and dashes.');
     if (form.shortDescription.trim().length < 10) return warn('Please write a short summary (at least 10 characters).');
@@ -162,22 +225,40 @@ export function LocationPageForm({ existing }: { existing?: LocationPage }) {
     const features = form.features.filter((f) => f.title.trim());
 
     try {
+      // Each kind sends only its own fields.
+      const { pageType, navServiceId, parentId, ...content } = { ...form, location: form.location.trim(), features };
+      const id = existing?._id;
       // Images need the page's id, so they're uploaded after saving.
-      const payload = { ...form, location: form.location.trim(), features };
-      let saved = await savePage.mutateAsync(existing ? { id: existing._id, ...payload } : payload);
-      const media: Partial<LocationPageInput> = {};
-      if (heroImage) media.heroImage = (await uploader.upload(heroImage.file, 'WEBSITE_LOCATION_PAGE_IMAGE', saved._id)).url;
-      if (ogImage) media.ogImage = (await uploader.upload(ogImage.file, 'WEBSITE_LOCATION_PAGE_IMAGE', saved._id)).url;
-      if (Object.keys(media).length) saved = await savePage.mutateAsync({ id: saved._id, ...media });
+      const uploadMedia = async (savedId: string) => {
+        const media: Partial<LocationPageInput> = {};
+        if (heroImage) media.heroImage = (await uploader.upload(heroImage.file, 'WEBSITE_LOCATION_PAGE_IMAGE', savedId)).url;
+        if (ogImage) media.ogImage = (await uploader.upload(ogImage.file, 'WEBSITE_LOCATION_PAGE_IMAGE', savedId)).url;
+        return media;
+      };
+      let savedStatus: LocationPageStatus;
+      let livePath: string;
+      if (isSub) {
+        let saved = await saveSub.mutateAsync({ id, ...content, parentId });
+        const media = await uploadMedia(saved._id);
+        if (Object.keys(media).length) saved = await saveSub.mutateAsync({ id: saved._id, ...media });
+        savedStatus = saved.status;
+        livePath = subLocationPath(parent?.slug, saved.slug);
+      } else {
+        let saved = await saveLocation.mutateAsync({ id, ...content, pageType, navServiceId });
+        const media = await uploadMedia(saved._id);
+        if (Object.keys(media).length) saved = await saveLocation.mutateAsync({ id: saved._id, ...media });
+        savedStatus = saved.status;
+        livePath = `/${saved.slug}`;
+      }
 
       await Swal.fire({
         icon: 'success',
-        title: isEdit ? 'Location page updated!' : 'Location page created!',
-        text: saved.status === 'PUBLISHED' ? `It is live at citycalls.in/${saved.slug}` : 'Saved as draft — publish it when ready.',
+        title: `${text.noun} ${isEdit ? 'updated' : 'created'}!`,
+        text: savedStatus === 'PUBLISHED' ? `It is live at citycalls.in${livePath}` : 'Saved as draft — publish it when ready.',
         timer: 1800,
         showConfirmButton: false,
       });
-      router.push('/dashboard/location-pages/list');
+      router.push(text.listPath);
     } catch (error) {
       void Swal.fire({ icon: 'error', title: 'Could not save the page', text: errorMessage(error), confirmButtonColor: '#3e8914' });
     }
@@ -236,45 +317,61 @@ export function LocationPageForm({ existing }: { existing?: LocationPage }) {
               </select>
             </Field>
 
-            <Field label="Select Page" required hint="The home page or any service from Navbar List.">
-              <select value={selectedValue} onChange={(e) => choosePage(e.target.value)} disabled={optionsLoading} className={FIELD_INPUT}>
-                <option value="">{optionsLoading ? 'Loading pages…' : 'Select page'}</option>
-                {groups.map((group) => (
-                  <optgroup key={group.group} label={group.group}>
-                    {group.pages.map((o) => (
-                      <option key={o.value} value={o.value}>{o.name}{o.inactive ? ' (inactive)' : ''}</option>
-                    ))}
-                  </optgroup>
-                ))}
-                {existing && selectedValue && !selected && !optionsLoading && <option value={selectedValue}>{existing.serviceName} (removed)</option>}
-              </select>
-            </Field>
+            {isSub ? (
+              <Field label="Select Location Page" required hint="The city page this area belongs to — create it in Add Location Page first.">
+                <select value={selectedValue} onChange={(e) => choosePage(e.target.value)} disabled={optionsLoading} className={FIELD_INPUT}>
+                  <option value="">{optionsLoading ? 'Loading location pages…' : parents.length ? 'Select location page' : 'No location pages yet'}</option>
+                  {parentGroups.map((group) => (
+                    <optgroup key={group.city} label={group.city}>
+                      {group.pages.map((p) => (
+                        <option key={p._id} value={p._id}>{p.title}{p.status === 'DRAFT' ? ' (draft)' : ''}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                  {existing && selectedValue && !parent && !optionsLoading && <option value={selectedValue}>(deleted location page)</option>}
+                </select>
+              </Field>
+            ) : (
+              <Field label="Select Page" required hint="The home page or any service from Navbar List.">
+                <select value={selectedValue} onChange={(e) => choosePage(e.target.value)} disabled={optionsLoading} className={FIELD_INPUT}>
+                  <option value="">{optionsLoading ? 'Loading pages…' : 'Select page'}</option>
+                  {groups.map((group) => (
+                    <optgroup key={group.group} label={group.group}>
+                      {group.pages.map((o) => (
+                        <option key={o.value} value={o.value}>{o.name}{o.inactive ? ' (inactive)' : ''}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                  {existing && 'serviceName' in existing && selectedValue && !selected && !optionsLoading && <option value={selectedValue}>{existing.serviceName} (removed)</option>}
+                </select>
+              </Field>
+            )}
 
-            <Field label="Location / City" required hint="e.g. Noida, Ghaziabad, Indirapuram">
+            <Field label={text.placeLabel} required hint={isSub && parent ? `${text.placeHint} — in ${parent.location}` : text.placeHint}>
               <div className="relative">
                 <MapPin className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#3e8914]" />
                 <input
                   value={form.location}
                   maxLength={80}
                   onChange={(e) => refill({ location: e.target.value }, pageName, e.target.value)}
-                  placeholder="Enter city"
+                  placeholder={text.placePlaceholder}
                   className={`${FIELD_INPUT} pl-8`}
                 />
               </div>
             </Field>
 
-            <Field label="SEO Permalink" required hint={<>citycalls.in/<span className="font-bold text-[#3e8914]">{form.slug || '…'}</span></>}>
+            <Field label="SEO Permalink" required hint={<>citycalls.in<span className="font-bold text-[#3e8914]">{pagePath}</span></>}>
               <input
                 value={form.slug}
                 maxLength={160}
                 onChange={(e) => setManual('slug', slugify(e.target.value))}
-                placeholder="refrigerator-service-in-noida"
+                placeholder={text.slugPlaceholder}
                 className={`${FIELD_INPUT} bg-gray-50 font-mono text-blue-600`}
               />
             </Field>
 
-            {isEdit && existing.status === 'PUBLISHED' && (
-              <a href={`${WEBSITE_ORIGIN}/${existing.slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline">
+            {isEdit && existing.status === 'PUBLISHED' && (!isSub || parent?.status === 'PUBLISHED') && (
+              <a href={`${WEBSITE_ORIGIN}${isSub ? subLocationPath(parent?.slug, existing.slug) : `/${existing.slug}`}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline">
                 View on website <ExternalLink className="h-3 w-3" />
               </a>
             )}
@@ -295,7 +392,7 @@ export function LocationPageForm({ existing }: { existing?: LocationPage }) {
               <textarea rows={3} value={form.metaDescription} maxLength={170} onChange={(e) => setManual('metaDescription', e.target.value)} placeholder="Brief summary for search results..." className={`${FIELD_INPUT} resize-none`} />
             </div>
             <Field label="Canonical Tag" hint="Leave empty to use this page's own URL.">
-              <input value={form.canonicalTag} onChange={(e) => set({ canonicalTag: e.target.value })} placeholder={`https://citycalls.in/${form.slug || 'page-url'}`} className={FIELD_INPUT} />
+              <input value={form.canonicalTag} onChange={(e) => set({ canonicalTag: e.target.value })} placeholder={`https://citycalls.in${isSub ? pagePath : `/${form.slug || 'page-url'}`}`} className={FIELD_INPUT} />
             </Field>
           </div>
         </FormCard>
@@ -330,7 +427,7 @@ export function LocationPageForm({ existing }: { existing?: LocationPage }) {
           <div className="space-y-5">
             {!selectedValue || !form.location.trim() ? (
               <p className="flex items-center gap-2 border-2 border-dashed border-[#3e8914]/30 bg-[#3e8914]/[0.04] px-3 py-2 text-[11px] font-semibold text-[#2f6b0f]">
-                <Sparkles className="h-3.5 w-3.5 shrink-0" /> Select the page and type the city — the title, URL, summary and SEO fill in automatically.
+                <Sparkles className="h-3.5 w-3.5 shrink-0" /> {text.start}
               </p>
             ) : null}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -371,7 +468,7 @@ export function LocationPageForm({ existing }: { existing?: LocationPage }) {
                 <Field label="Image Alt Text (SEO)">
                   <input value={form.heroImageAlt} maxLength={200} onChange={(e) => setManual('heroImageAlt', e.target.value)} placeholder="Describe the image..." className={FIELD_INPUT} />
                 </Field>
-                <p className="mt-2 text-[10px] font-medium italic text-gray-400">● Leave the image empty to use the selected service page&apos;s own hero photo.</p>
+                <p className="mt-2 text-[10px] font-medium italic text-gray-400">● {text.imageHint}</p>
               </div>
             </div>
           </div>
@@ -391,7 +488,7 @@ export function LocationPageForm({ existing }: { existing?: LocationPage }) {
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => router.push('/dashboard/location-pages/list')} className="rounded-[6px] bg-gray-500 px-5 py-2.5 text-xs font-bold text-white hover:bg-gray-600">
+              <button type="button" onClick={() => router.push(text.listPath)} className="rounded-[6px] bg-gray-500 px-5 py-2.5 text-xs font-bold text-white hover:bg-gray-600">
                 Cancel
               </button>
               <button
@@ -400,7 +497,7 @@ export function LocationPageForm({ existing }: { existing?: LocationPage }) {
                 className="flex items-center gap-2 rounded-[6px] bg-[#3e8914] px-8 py-2.5 text-xs font-bold uppercase tracking-widest text-white shadow-[0_5px_12px_rgba(62,137,20,0.3)] transition-all hover:bg-[#347311] active:scale-95 disabled:opacity-60"
               >
                 {saving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : isEdit ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-                {saving ? 'Saving…' : isEdit ? 'Update Location Page' : 'Save Location Page'}
+                {saving ? 'Saving…' : `${isEdit ? 'Update' : 'Save'} ${isSub ? 'Sub Location Page' : 'Location Page'}`}
               </button>
             </div>
           </div>

@@ -95,13 +95,14 @@ export function useLocationPage(id: string | null) {
   });
 }
 
-export function useLocationPageOptions() {
+export function useLocationPageOptions(enabled = true) {
   return useQuery({
     queryKey: ['location-pages', 'options'],
     queryFn: async () => {
       const res = await apiClient.get<ApiSuccessEnvelope<LocationPageOptionGroup[]>>(`${BASE_PATH}/page-options`, { skipGlobalToast: true });
       return res.data.data;
     },
+    enabled,
   });
 }
 

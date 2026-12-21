@@ -74,8 +74,10 @@ export default function LocationPageListPage() {
     try {
       await deletePage.mutateAsync(item._id);
       void Swal.fire({ icon: 'success', title: 'Deleted!', timer: 1300, showConfirmButton: false });
-    } catch {
-      void Swal.fire({ icon: 'error', title: 'Could not delete page', confirmButtonColor: '#3e8914' });
+    } catch (error) {
+      // e.g. it still has sub location pages.
+      const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+      void Swal.fire({ icon: 'error', title: 'Could not delete page', text: message, confirmButtonColor: '#3e8914' });
     }
   };
 

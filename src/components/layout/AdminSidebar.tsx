@@ -40,6 +40,8 @@ import {
   MapPin,
   MapPinPlus,
   MapPinned,
+  Signpost,
+  ListTree,
   UsersRound,
   Clock,
   Briefcase,
@@ -282,6 +284,9 @@ export const navItems: { group: string; items: NavItem[] }[] = [
       { title: 'Blog List', url: '/dashboard/blogs/list', icon: Newspaper, module: 'marketing' },
       { title: 'Add Location Page', url: '/dashboard/location-pages/add', icon: MapPinPlus, module: 'marketing' },
       { title: 'Location Page List', url: '/dashboard/location-pages/list', icon: MapPinned, module: 'marketing' },
+      // Areas inside a location page's city (citycalls.in/<location page>/<area>).
+      { title: 'Add Sub Location Page', url: '/dashboard/sub-location-pages/add', icon: Signpost, module: 'marketing' },
+      { title: 'Sub Location Page List', url: '/dashboard/sub-location-pages/list', icon: ListTree, module: 'marketing' },
     ],
   },
   {
