@@ -211,6 +211,9 @@ export interface CreateServiceRequestInput {
   notes?: string;
   priority?: string;
   source: 'CUSTOMER_APP' | 'CALL' | 'LEAD_CONVERSION' | 'WALK_IN';
+  /** Visit day (YYYY-MM-DD) and a slot label from GET /appointment-slots. */
+  scheduledDate?: string;
+  scheduledSlot?: string;
 }
 
 export function useCreateServiceRequest() {

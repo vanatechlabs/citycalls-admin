@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { Plus, Trash2, FileText } from 'lucide-react';
 
-import { useEstimates, useCreateEstimate, useShareEstimate, useConvertEstimate, useApproveEstimate, useRejectEstimate, Estimate, LineItem } from '@/lib/hooks/useEstimates';
+import { useEstimates, useCreateEstimate, useShareEstimate, useConvertEstimate, useRejectEstimate, Estimate, LineItem } from '@/lib/hooks/useEstimates';
 import { useCustomers } from '@/lib/hooks/useCustomers';
 import { useBranches } from '@/lib/hooks/useOrganization';
 import { useServiceRequests } from '@/lib/hooks/useServiceRequests';
@@ -155,9 +155,8 @@ export default function EstimatesPage() {
   const customerName = (id: string) => customers?.find((c) => c._id === id)?.name ?? 'Unknown';
   const shareEstimate = useShareEstimate();
   const convertEstimate = useConvertEstimate();
-  const approveEstimate = useApproveEstimate();
   const rejectEstimate = useRejectEstimate();
-  const anyActionPending = shareEstimate.isPending || convertEstimate.isPending || approveEstimate.isPending || rejectEstimate.isPending;
+  const anyActionPending = shareEstimate.isPending || convertEstimate.isPending || rejectEstimate.isPending;
 
   return (
     <div className="space-y-6">
@@ -199,7 +198,14 @@ export default function EstimatesPage() {
                       key: 'status',
                       header: 'Status',
                       render: (item) => (
-                        <StatusBadge label={item.status} category={item.status === 'APPROVED' ? 'success' : item.status === 'REJECTED' ? 'error' : 'warning'} />
+                        <div className="flex flex-col items-start gap-0.5">
+                          <StatusBadge label={item.status} category={item.status === 'APPROVED' ? 'success' : item.status === 'REJECTED' ? 'error' : 'warning'} />
+                          {item.approvedVia && (
+                            <span className="text-[11px] text-muted-foreground">
+                              {item.approvedVia === 'CUSTOMER_APP' ? 'by customer in app' : item.approvedVia === 'ON_SITE_SIGNATURE' ? 'customer signed on site' : item.approvedVia === 'PARTNER' ? 'by partner (old)' : 'by office (old)'}
+                            </span>
+                          )}
+                        </div>
                       ),
                     },
                     { key: 'createdAt', header: 'Date', render: (item) => new Date(item.createdAt).toLocaleDateString() },
@@ -216,11 +222,10 @@ export default function EstimatesPage() {
                           )}
                           {item.status === 'SHARED' && (
                             <>
-                              <Button size="sm" disabled={anyActionPending} title="Admin override — customer hasn't responded yet" onClick={() => approveEstimate.mutate(item._id)}>
-                                Approve
-                              </Button>
-                              <Button size="sm" variant="outline" disabled={anyActionPending} title="Admin override — customer hasn't responded yet" onClick={() => rejectEstimate.mutate(item._id)}>
-                                Reject
+                              {/* Only the customer approves (their app, or signing on the technician's phone). */}
+                              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">Waiting for customer</span>
+                              <Button size="sm" variant="outline" disabled={anyActionPending} title="Withdraw this estimate (the customer can no longer approve it)" onClick={() => rejectEstimate.mutate(item._id)}>
+                                Withdraw
                               </Button>
                             </>
                           )}

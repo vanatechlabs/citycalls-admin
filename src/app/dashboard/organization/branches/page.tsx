@@ -47,6 +47,69 @@ function splitList(value?: string): string[] {
   return (value ?? '').split(',').map((v) => v.trim()).filter(Boolean);
 }
 
+const SLOT_LENGTHS: { value: string; label: string }[] = [
+  { value: '', label: 'Use Masters → Appointment Slots list' },
+  { value: '30', label: '30 minutes' },
+  { value: '60', label: '1 hour' },
+  { value: '90', label: '1½ hours' },
+  { value: '120', label: '2 hours' },
+  { value: '180', label: '3 hours' },
+  { value: '240', label: '4 hours' },
+];
+function to12h(m: number) {
+  const h = Math.floor(m / 60) % 24;
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** Same windows the server cuts from the hours (appointmentSlots.service.ts). */
+function previewSlots(openTime: string, closeTime: string, minutes: number): string[] {
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const open = toMin(openTime);
+  const close = toMin(closeTime);
+  const out: string[] = [];
+  for (let start = open; start < close; start += minutes) {
+    const end = Math.min(start + minutes, close);
+    if (end - start < Math.min(60, minutes)) break;
+    out.push(`${to12h(start)} – ${to12h(end)}`);
+  }
+  return out;
+}
+
+/** Slot length for bookings, with the slots each open day will offer. */
+function BookingSlotsEditor({ value, onChange, rows }: { value: string; onChange: (v: string) => void; rows: WorkingHoursRow[] }) {
+  const minutes = Number(value) || 0;
+  const open = rows.filter((r) => !r.closed && r.openTime && r.closeTime);
+  return (
+    <div className="space-y-1.5 rounded-md border border-emerald-200 bg-emerald-50/40 p-3">
+      <label className="text-sm font-medium">Booking time slots</label>
+      <select className="w-full h-9 rounded-md border border-input bg-white px-3 text-sm" value={value} onChange={(e) => onChange(e.target.value)}>
+        {SLOT_LENGTHS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {minutes > 0 ? (
+        open.length === 0 ? (
+          <p className="text-xs text-amber-700">Set working hours above; slots are cut from them.</p>
+        ) : (
+          <div className="space-y-1 pt-1">
+            {open.map((r) => {
+              const slots = previewSlots(r.openTime!, r.closeTime!, minutes);
+              return (
+                <div key={r.day} className="flex gap-2 text-xs">
+                  <span className="w-9 shrink-0 font-semibold text-slate-700">{DAY_NAMES[r.day].slice(0, 3)}</span>
+                  <span className="flex flex-wrap gap-1">
+                    {slots.length ? slots.map((s) => <span key={s} className="rounded bg-white px-1.5 py-0.5 text-slate-700 ring-1 ring-emerald-200">{s}</span>) : <span className="text-amber-700">Hours too short for one slot</span>}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : (
+        <p className="text-xs text-muted-foreground">Customers, the field app and call entry see the slots from Masters → Appointment Slots (e.g. Morning, Evening). Slots outside these working hours are hidden; if none fit, 2-hour slots are made from the hours automatically.</p>
+      )}
+    </div>
+  );
+}
+
 function WorkingHoursEditor({ rows, onChange }: { rows: WorkingHoursRow[]; onChange: (rows: WorkingHoursRow[]) => void }) {
   const updateRow = (day: number, patch: Partial<WorkingHoursRow>) => {
     onChange(rows.map((r) => (r.day === day ? { ...r, ...patch } : r)));
@@ -120,6 +183,7 @@ function BranchForm({ branch, onClose }: { branch?: Branch; onClose: () => void 
   const [categoryIds, setCategoryIds] = useState<string[]>(branch?.serviceCategoryIds ?? []);
   const selectableCategories = (categories || []).filter((category) => category.active || categoryIds.includes(category._id));
   const [workingHours, setWorkingHours] = useState<WorkingHoursRow[]>(branch?.workingHours?.length ? branch.workingHours : defaultWorkingHours());
+  const [slotMinutes, setSlotMinutes] = useState(branch?.slotMinutes ? String(branch.slotMinutes) : '');
 
   const toggleCategory = (id: string) => {
     setCategoryIds((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
@@ -135,6 +199,7 @@ function BranchForm({ branch, onClose }: { branch?: Branch; onClose: () => void 
       workingHours,
       holidays: splitList(values.holidays),
       dailyCapacityPerSlot: values.dailyCapacityPerSlot,
+      slotMinutes: slotMinutes ? Number(slotMinutes) : null,
       managerId: values.managerId || undefined,
       gstin: values.gstin || undefined,
       upiId: values.upiId ?? '',
@@ -178,6 +243,7 @@ function BranchForm({ branch, onClose }: { branch?: Branch; onClose: () => void 
       </div>
 
       <WorkingHoursEditor rows={workingHours} onChange={setWorkingHours} />
+      <BookingSlotsEditor value={slotMinutes} onChange={setSlotMinutes} rows={workingHours} />
 
       <div className="space-y-1.5">
         <label className="text-sm font-medium">Manager (Optional)</label>

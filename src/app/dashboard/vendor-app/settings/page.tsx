@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowDown, ArrowUp, Eye, EyeOff, Images, Plus, Save, Settings2, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, ImagePlus, Images, Plus, Save, Settings2, Trash2 } from 'lucide-react';
 import { useSaveVendorAppSettings, useVendorAppSettings, type VendorAppBanner, type VendorAppSettings } from '@/lib/hooks/useVendorApp';
 import { apiErrorMessage } from '@/lib/hooks/useStorefront';
 import { ActionButton, AdminPage, EmptyNote, INPUT, LABEL, Panel, Pill } from '@/components/admin-kit/AdminKit';
+import { resolveFileUrl, useUploadFile } from '@/lib/hooks/useFiles';
+import { newDraftId } from '@/lib/draftId';
 
 // What the partner app reads at start: how long a technician has to accept
 // a job, the support numbers on the help screen, whether the "Become a
@@ -13,6 +15,61 @@ import { ActionButton, AdminPage, EmptyNote, INPUT, LABEL, Panel, Pill } from '@
 
 const MAX_BANNERS = 8;
 const blankBanner = (): VendorAppBanner => ({ tag: 'Tip', title: '', body: '', imageUrl: '', active: true });
+
+/** Upload a picture (or paste a link) for one home banner. */
+function BannerImageField({ value, onChange }: { value: string; onChange: (url: string) => void }) {
+  const [draftId] = useState(newDraftId);
+  const upload = useUploadFile('VENDOR_APP_BANNER', draftId, { skipGlobalToast: true });
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { toast.error('Pick an image file (JPG, PNG or WebP).'); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error('Keep the banner image under 2 MB so it loads fast on phones.'); return; }
+    try {
+      const saved = await upload.upload(file, 'MARKETING_MEDIA');
+      onChange(resolveFileUrl(saved));
+      toast.success('Image uploaded. Save settings to publish it.');
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not upload the image.'));
+    } finally {
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  return (
+    <div>
+      <label className={LABEL}>Image (optional)</label>
+      <div className="flex flex-wrap items-center gap-2">
+        <ActionButton size="sm" tone="navy" icon={<ImagePlus className="h-3.5 w-3.5" />} loading={upload.isPending} onClick={() => fileRef.current?.click()}>
+          {value ? 'Replace image' : 'Upload image'}
+        </ActionButton>
+        {value && <ActionButton size="sm" tone="ghostRed" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => onChange('')}>Remove</ActionButton>}
+        <span className="text-[11px] text-gray-500">Wide photo, subject on the right (about 1000×450), under 2 MB.</span>
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
+      </div>
+      <input className={`${INPUT} mt-2`} maxLength={500} placeholder="…or paste an https:// image link" value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+/** Roughly how the banner looks on the field app's home screen. */
+function BannerPreview({ b }: { b: VendorAppBanner }) {
+  return (
+    <div className="relative h-32 overflow-hidden rounded-[18px] bg-[#060D08] shadow-md">
+      {b.imageUrl?.startsWith('http') && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={b.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-right" />
+      )}
+      <div className="absolute inset-0 bg-linear-to-r from-[#060D08]/95 via-[#060D08]/70 to-[#060D08]/5" />
+      <div className="relative flex h-full max-w-[68%] flex-col justify-center px-4">
+        <span className="mb-2 w-fit rounded-md bg-[#A3E635]/15 px-2 py-0.5 text-[9px] font-extrabold tracking-wider text-[#A3E635] uppercase">{b.tag.trim() || 'Tip'}</span>
+        <p className="line-clamp-2 text-[15px] leading-tight font-extrabold text-white">{b.title.trim() || 'Banner title'}</p>
+        <p className="mt-1 line-clamp-2 text-[11px] text-white/75">{b.body.trim() || 'One short line of text'}</p>
+      </div>
+    </div>
+  );
+}
 
 function SettingsForm({ initial }: { initial: VendorAppSettings }) {
   const save = useSaveVendorAppSettings();
@@ -124,8 +181,11 @@ function SettingsForm({ initial }: { initial: VendorAppSettings }) {
                     <input className={INPUT} maxLength={140} placeholder="One short line" value={b.body} onChange={(e) => edit(i, { body: e.target.value })} />
                   </div>
                   <div className="md:col-span-4">
-                    <label className={LABEL}>Image URL (optional)</label>
-                    <input className={INPUT} maxLength={500} placeholder="https://…" value={b.imageUrl ?? ''} onChange={(e) => edit(i, { imageUrl: e.target.value })} />
+                    <BannerImageField value={b.imageUrl ?? ''} onChange={(url) => edit(i, { imageUrl: url })} />
+                  </div>
+                  <div className="md:col-span-4">
+                    <label className={LABEL}>Preview</label>
+                    <div className="max-w-md"><BannerPreview b={b} /></div>
                   </div>
                 </div>
               </div>

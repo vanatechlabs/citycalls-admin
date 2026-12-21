@@ -7,7 +7,8 @@ export type NotificationStatus = 'PENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FA
 
 export interface Notification {
   _id: string;
-  templateId: string;
+  templateId?: string;
+  imageUrl?: string;
   triggerKey: string;
   channel: NotificationChannel;
   recipientMobile?: string;
@@ -26,7 +27,9 @@ export function useNotifications() {
   return useQuery({
     queryKey: ['notifications'],
     queryFn: async () => {
-      const res = await apiClient.get<ApiSuccessEnvelope<Notification[]>>('/notifications', { params: { limit: 100 } });
+      // Staff alerts only: the person's own customer-app messages (OTP,
+      // estimates, booking updates) and per-channel copies stay out.
+      const res = await apiClient.get<ApiSuccessEnvelope<Notification[]>>('/notifications', { params: { limit: 100, channel: 'IN_APP', audience: 'STAFF' } });
       return res.data.data;
     },
   });
@@ -36,7 +39,7 @@ export function useUnreadCount() {
   return useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: async () => {
-      const res = await apiClient.get<ApiSuccessEnvelope<{ count: number }>>('/notifications/unread-count');
+      const res = await apiClient.get<ApiSuccessEnvelope<{ count: number }>>('/notifications/unread-count', { params: { channel: 'IN_APP', audience: 'STAFF' } });
       return res.data.data.count;
     },
   });
@@ -46,7 +49,7 @@ export function useMarkNotificationRead() {
   const queryClient = useQueryClient();
   return useMutation<Notification, AxiosError<ApiErrorEnvelope>, string>({
     mutationFn: async (id) => {
-      const res = await apiClient.patch<ApiSuccessEnvelope<Notification>>(`/notifications/${id}/read`);
+      const res = await apiClient.patch<ApiSuccessEnvelope<Notification>>(`/notifications/${id}/read`, undefined, { skipGlobalToast: true });
       return res.data.data;
     },
     onSuccess: () => {

@@ -3,9 +3,9 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { CalendarHeart, Check, ExternalLink, Palette, Save, Sparkles } from 'lucide-react';
+import { CalendarHeart, Check, Eye, ExternalLink, Palette, RotateCcw, Save, Sparkles } from 'lucide-react';
 import { useSaveVendorAppSettings, useVendorAppSettings, type VendorAppSettings, type VendorThemeMode } from '@/lib/hooks/useVendorApp';
-import { apiErrorMessage, useStoreThemes, type StoreThemeDoc } from '@/lib/hooks/useStorefront';
+import { apiErrorMessage, useStoreThemes, type StoreEffect, type StoreThemeDoc } from '@/lib/hooks/useStorefront';
 import { ActionButton, AdminPage, EmptyNote, Panel, Pill } from '@/components/admin-kit/AdminKit';
 
 // The festival look of the CityCalls Field (partner) app. Themes are
@@ -27,24 +27,56 @@ function windowState(t: StoreThemeDoc, now: number): 'LIVE' | 'UPCOMING' | 'ENDE
   return start <= now ? 'LIVE' : 'UPCOMING';
 }
 
-// A small sketch of the partner app's home header in a theme's colours.
+const EFFECT_EMOJI: Record<StoreEffect, string> = {
+  snow: '❄️', stars: '⭐', fairyLights: '💡', confetti: '🎊', tricolor: '🇮🇳', sparkles: '✨', petals: '🌸', kites: '🪁',
+  crescent: '🌙', fireworks: '🎆', diyas: '🪔', balloons: '🎈', hearts: '❤️', lanterns: '🏮', gulal: '🎨', garland: '🌼',
+};
+// Fixed spots so the preview looks the same on every render.
+const SPOTS = [[8, 12], [78, 8], [30, 30], [88, 40], [55, 18], [15, 55], [68, 60], [42, 72], [90, 78], [22, 85]];
+
+// A phone-sized sketch of the partner app's home in a theme's colours,
+// greeting and effects.
 function PartnerHeaderSketch({ theme }: { theme: StoreThemeDoc | null }) {
-  const header = theme?.header?.length ? theme.header : ['#0B1220', '#15301C'];
+  const header = theme?.header?.length ? theme.header : ['#060D08', '#15301C'];
   const bg = header.length > 1 ? `linear-gradient(160deg, ${header.join(', ')})` : header[0];
+  const c = theme?.colors ?? {};
+  const onHeader = c.onHeader || '#FFFFFF';
+  const accent = c.accent || '#16A34A';
+  const onAccent = c.onAccent || '#FFFFFF';
+  const page = c.page || '#F3F5F8';
+  const effects = (theme?.effects ?? []).slice(0, 3);
   return (
-    <div className="mx-auto w-full max-w-70 overflow-hidden rounded-[28px] border-4 border-[#0B1220] bg-[#F3F5F8] shadow-lg">
-      <div className="px-4 pt-4 pb-5 text-white" style={{ background: bg }}>
-        <div className="flex items-center justify-between">
-          <span className="rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-extrabold tracking-wide">CityCalls</span>
-          <span className="h-6 w-6 rounded-full bg-white/20" />
+    <div className="mx-auto w-full max-w-70 overflow-hidden rounded-[30px] border-[5px] border-[#0B1220] shadow-xl" style={{ background: page }}>
+      <div className="relative overflow-hidden px-4 pt-3 pb-5" style={{ background: bg, color: onHeader }}>
+        {effects.length > 0 && SPOTS.map(([x, y], i) => (
+          <span key={i} className="pointer-events-none absolute animate-pulse text-[13px] select-none" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${i * 180}ms`, opacity: 0.85 }}>
+            {EFFECT_EMOJI[effects[i % effects.length]]}
+          </span>
+        ))}
+        <div className="relative flex items-center justify-between text-[9px] font-semibold opacity-80"><span>9:41</span><span>5G ▮▮▮</span></div>
+        <div className="relative mt-2 flex items-center justify-between">
+          <span className="rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white">CityCalls Field</span>
+          <span className="h-6 w-6 rounded-full bg-white/25" />
         </div>
-        {theme?.eyebrow && <p className="mt-3 text-[10px] font-bold tracking-wider uppercase opacity-90">{theme.eyebrow.replace('{year}', String(new Date().getFullYear()))}</p>}
-        <p className={`${theme?.eyebrow ? 'mt-1' : 'mt-3'} text-[15px] font-extrabold`}>Hi Rohit 👋</p>
-        <p className="text-[11px] opacity-80">3 jobs today · 1 new</p>
+        {theme?.eyebrow && <p className="relative mt-3 text-[10px] font-bold tracking-wider uppercase opacity-90">{theme.eyebrow.replace('{year}', String(new Date().getFullYear()))}</p>}
+        <p className={`relative ${theme?.eyebrow ? 'mt-1' : 'mt-3'} text-[16px] font-extrabold`}>Hi Rohit 👋</p>
+        <p className="relative text-[11px] opacity-80">3 jobs today · 1 new</p>
+        <div className="relative mt-3 grid grid-cols-3 gap-1.5">
+          {['Today', 'Done', 'Earned'].map((k, i) => (
+            <div key={k} className="rounded-xl bg-white/15 px-2 py-1.5 backdrop-blur-sm">
+              <p className="text-[12px] font-extrabold">{['3', '12', '₹4.2k'][i]}</p>
+              <p className="text-[8px] font-semibold opacity-80">{k}</p>
+            </div>
+          ))}
+        </div>
       </div>
       <div className="space-y-2 p-3">
-        <div className="h-12 rounded-2xl bg-white shadow-sm" />
-        <div className="h-12 rounded-2xl bg-white shadow-sm" />
+        <div className="rounded-2xl bg-white p-2.5 shadow-sm">
+          <p className="text-[10px] font-extrabold text-[#0B1220]">AC repair · Sector 21</p>
+          <p className="text-[9px] text-gray-500">11:00 AM – 1:00 PM</p>
+          <span className="mt-2 block rounded-lg py-1.5 text-center text-[10px] font-extrabold" style={{ background: accent, color: onAccent }}>Start drive</span>
+        </div>
+        <div className="h-10 rounded-2xl bg-white shadow-sm" />
         <div className="h-8 rounded-2xl bg-white shadow-sm" />
       </div>
     </div>
@@ -58,6 +90,8 @@ function ThemesForm({ initial }: { initial: VendorAppSettings }) {
   const [picked, setPicked] = useState<Set<string>>(() => new Set(initial.themeKeys ?? []));
   const [dirty, setDirty] = useState(false);
   const [now] = useState(() => Date.now());
+  // A festival the admin clicked "Preview" on (null = what the app shows today).
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
 
   // Festivals = themes with a date window; ended ones are shown last, faded.
   const festivals = useMemo(() => {
@@ -69,6 +103,7 @@ function ThemesForm({ initial }: { initial: VendorAppSettings }) {
 
   const shown = festivals.filter((t) => windowState(t, now) !== 'ENDED' && (mode === 'SAME_AS_CUSTOMER' || (mode === 'PICK' && picked.has(t.key))));
   const liveNow = shown.find((t) => windowState(t, now) === 'LIVE') ?? null;
+  const previewTheme = previewKey ? festivals.find((t) => t.key === previewKey) ?? null : null;
   const next = shown.find((t) => windowState(t, now) === 'UPCOMING') ?? null;
 
   const toggle = (key: string) => {
@@ -136,6 +171,14 @@ function ThemesForm({ initial }: { initial: VendorAppSettings }) {
                     </span>
                     <Pill tone={state === 'LIVE' ? 'green' : state === 'UPCOMING' ? 'blue' : 'gray'}>{state === 'LIVE' ? 'Live now' : state === 'UPCOMING' ? 'Upcoming' : 'Ended'}</Pill>
                     {mode !== 'OFF' && state !== 'ENDED' && <Pill tone={on ? 'green' : 'gray'}>{on ? 'In partner app' : 'Customer only'}</Pill>}
+                    <ActionButton
+                      size="sm"
+                      tone={previewKey === t.key ? 'green' : 'outline'}
+                      icon={<Eye className="h-3.5 w-3.5" />}
+                      onClick={(e) => { e.preventDefault(); setPreviewKey(previewKey === t.key ? null : t.key); }}
+                    >
+                      {previewKey === t.key ? 'Previewing' : 'Preview'}
+                    </ActionButton>
                   </label>
                 );
               })}
@@ -149,8 +192,20 @@ function ThemesForm({ initial }: { initial: VendorAppSettings }) {
         </div>
       </div>
 
-      <Panel className="xl:col-span-2" title="Partner app right now" icon={<Sparkles className="h-5 w-5" />} tone="navy">
-        <PartnerHeaderSketch theme={liveNow} />
+      <Panel
+        className="xl:col-span-2 xl:sticky xl:top-4 xl:self-start"
+        title={previewTheme ? `Preview: ${previewTheme.name}` : 'Partner app right now'}
+        icon={previewTheme ? <Eye className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
+        tone="navy"
+        actions={previewTheme ? <ActionButton size="sm" tone="outline" icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => setPreviewKey(null)}>Back to today</ActionButton> : null}
+      >
+        {previewTheme && (
+          <p className="mb-3 text-[12px] text-gray-500">
+            {fmt(previewTheme.startsAt)} → {fmt(previewTheme.endsAt)}
+            {mode === 'OFF' || (mode === 'PICK' && !picked.has(previewTheme.key)) ? <span className="ml-1 font-semibold text-[#b45309]">· not shown in the partner app with the current choice</span> : null}
+          </p>
+        )}
+        <PartnerHeaderSketch theme={previewTheme ?? liveNow} />
         <div className="mt-5 space-y-2 text-sm">
           <p className="flex items-center justify-between gap-2"><span className="font-semibold text-gray-500">Today</span><span className="font-bold text-[#233D4D]">{liveNow ? liveNow.name : 'Everyday look'}</span></p>
           <p className="flex items-center justify-between gap-2"><span className="font-semibold text-gray-500">Next festival</span><span className="font-bold text-[#233D4D]">{next ? `${next.name} · ${fmt(next.startsAt)}` : 'None scheduled'}</span></p>

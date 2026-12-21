@@ -25,6 +25,8 @@ export interface Branch {
   workingHours?: WorkingHoursRow[];
   holidays?: string[];
   dailyCapacityPerSlot?: number;
+  /** Booking slot length cut from working hours; unset = Masters slot list. */
+  slotMinutes?: number | null;
   managerId?: string;
   registeredAddress?: RegisteredAddress;
   gstin?: string;
@@ -78,6 +80,8 @@ export interface BranchInput {
   workingHours?: WorkingHoursRow[];
   holidays?: string[];
   dailyCapacityPerSlot?: number;
+  /** Booking slot length cut from working hours; unset = Masters slot list. */
+  slotMinutes?: number | null;
   managerId?: string;
   registeredAddress?: RegisteredAddress;
   gstin?: string;

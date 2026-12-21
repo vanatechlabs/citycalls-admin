@@ -21,6 +21,8 @@ export interface Estimate {
   discount: number;
   total: number;
   status: 'DRAFT' | 'SHARED' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'CONVERTED';
+  approvedVia?: 'CUSTOMER_APP' | 'ON_SITE_SIGNATURE' | 'OFFICE' | 'PARTNER';
+  approvalSignatureUrl?: string;
   createdAt: string;
 }
 

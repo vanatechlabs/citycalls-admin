@@ -23,6 +23,7 @@ import { useCheckPincode, AreaCheckResult, areaCityLabel } from '@/lib/hooks/use
 import { useCreateServiceRequest } from '@/lib/hooks/useServiceRequests';
 import { useCatalogServices } from '@/lib/hooks/useCatalogServices';
 import { useMasters } from '@/lib/hooks/useMasters';
+import { useBranchSlots } from '@/lib/hooks/useAppointmentSlots';
 import { useBrands } from '@/lib/hooks/useBrands';
 
 type Step = 'number' | 'pincode' | 'waitlist' | 'details';
@@ -218,6 +219,11 @@ export default function CallEntryPage() {
   const { data: brands } = useBrands();
   const productTypes = masters?.filter((m) => m.masterType === 'PRODUCT_TYPE') ?? [];
   const appointmentSlots = masters?.filter((m) => m.masterType === 'APPOINTMENT_SLOT') ?? [];
+  // A serviceable pincode knows its branch: offer that branch's real slots
+  // (from its working hours) and book the visit straight away.
+  const [visitDate, setVisitDate] = useState('');
+  const [visitSlot, setVisitSlot] = useState('');
+  const branchSlots = useBranchSlots(areaInfo?.serviceable ? areaInfo.branchId : undefined, visitDate || undefined);
 
   const addAddress = useAddCustomerAddress();
   const addProduct = useAddCustomerProduct();
@@ -316,9 +322,12 @@ export default function CallEntryPage() {
         await addProduct.mutateAsync({ brandId: values.brandId, productTypeId: values.productTypeId, purchaseDate, customerId });
       }
 
-      const notes = values.appointmentSlot
-        ? `Preferred appointment slot: ${appointmentSlots.find((s) => s._id === values.appointmentSlot)?.label ?? values.appointmentSlot}`
-        : undefined;
+      const booked = Boolean(visitDate && visitSlot);
+      const notes = booked
+        ? `Visit booked: ${visitDate}, ${visitSlot}`
+        : values.appointmentSlot
+          ? `Preferred appointment slot: ${appointmentSlots.find((s) => s._id === values.appointmentSlot)?.label ?? values.appointmentSlot}`
+          : undefined;
 
       const call = await createCall.mutateAsync({
         callType,
@@ -338,6 +347,7 @@ export default function CallEntryPage() {
         priority: values.priority,
         symptoms: values.symptoms ? [values.symptoms] : [],
         addressSnapshot,
+        ...(booked ? { scheduledDate: visitDate, scheduledSlot: visitSlot } : {}),
       });
 
       void call;
@@ -572,13 +582,47 @@ export default function CallEntryPage() {
                     </select>
                   </div>
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Preferred Appointment Slot (Optional)</label>
-                  <select className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm" {...registerDetails('appointmentSlot')}>
-                    <option value="">No preference</option>
-                    {appointmentSlots.map((s) => <option key={s._id} value={s._id}>{s.label}</option>)}
-                  </select>
-                </div>
+                {areaInfo?.serviceable && areaInfo.branchId ? (
+                  <div className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50/40 p-3">
+                    <div className="flex flex-wrap items-end gap-3">
+                      <div className="space-y-1.5">
+                        <label className="text-sm font-medium">Visit date (optional)</label>
+                        <input type="date" className="h-9 rounded-md border border-input bg-white px-3 text-sm" value={visitDate} onChange={(e) => { setVisitDate(e.target.value); setVisitSlot(''); }} />
+                      </div>
+                      <p className="pb-2 text-xs text-muted-foreground">Slots come from <strong>{areaInfo.branchName}</strong>&apos;s working hours.</p>
+                    </div>
+                    {visitDate && (
+                      branchSlots.isLoading ? <p className="text-xs text-muted-foreground">Loading slots…</p>
+                        : branchSlots.isError ? <p className="text-xs text-destructive">Could not load slots for this day.</p>
+                          : branchSlots.data?.dayClosed ? <p className="text-xs text-amber-700">The branch is closed on this day. Pick another date.</p>
+                            : (branchSlots.data?.slots.length ?? 0) === 0 ? <p className="text-xs text-amber-700">No slots set up. Add working hours and a slot length under Organization → Branches.</p>
+                              : (
+                                <div className="flex flex-wrap gap-2">
+                                  {branchSlots.data!.slots.map((s) => (
+                                    <button
+                                      key={s.key}
+                                      type="button"
+                                      disabled={!s.available}
+                                      onClick={() => setVisitSlot(visitSlot === s.label ? '' : s.label)}
+                                      className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${visitSlot === s.label ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-emerald-500'}`}
+                                    >
+                                      {s.label}
+                                      <span className="ml-1 font-normal opacity-75">{s.available ? `· ${s.remaining} left` : s.remaining === 0 ? '· full' : '· closed'}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              )
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Preferred Appointment Slot (Optional)</label>
+                    <select className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm" {...registerDetails('appointmentSlot')}>
+                      <option value="">No preference</option>
+                      {appointmentSlots.map((s) => <option key={s._id} value={s._id}>{s.label}</option>)}
+                    </select>
+                  </div>
+                )}
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Issue / Symptoms</label>
                   <textarea

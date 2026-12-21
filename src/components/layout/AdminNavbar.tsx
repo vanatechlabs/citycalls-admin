@@ -75,7 +75,7 @@ export function AdminNavbar() {
     ? 'p-2 rounded-lg hover:bg-[#d4a94a]/10 transition-all duration-200 hover:scale-105'
     : 'p-2 rounded-lg hover:bg-[#3e8914]/10 transition-all duration-200 hover:scale-105';
   const iconColorClass = isBeautyMode ? 'text-[#d4a94a]' : 'text-black';
-  const bellBadgeCount = unreadCount && unreadCount > 0 ? unreadCount : 3;
+  const bellBadgeCount = unreadCount ?? 0;
 
   return (
     <header
@@ -196,9 +196,11 @@ export function AdminNavbar() {
             title="Notifications"
           >
             <Bell size={18} className={iconColorClass} />
-            <span className="absolute -top-1 -right-1 bg-gradient-to-r from-red-500 to-rose-600 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-semibold shadow-lg">
-              {bellBadgeCount > 9 ? '9+' : bellBadgeCount}
-            </span>
+            {bellBadgeCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-gradient-to-r from-red-500 to-rose-600 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-semibold shadow-lg">
+                {bellBadgeCount > 9 ? '9+' : bellBadgeCount}
+              </span>
+            )}
           </button>
 
           {notifOpen && (
