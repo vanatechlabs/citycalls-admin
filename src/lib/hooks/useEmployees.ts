@@ -28,7 +28,8 @@ export function useEmployees(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['employees'],
     queryFn: async () => {
-      const res = await apiClient.get<ApiSuccessEnvelope<Employee[]>>('/employees');
+      // The API pages 20 by default — dispatch and team pickers need everyone.
+      const res = await apiClient.get<ApiSuccessEnvelope<Employee[]>>('/employees', { params: { limit: 100 } });
       return res.data.data;
     },
     enabled: options?.enabled ?? true,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { ChevronLeft, ChevronRight, Database, Edit, Pencil, Image as ImageIcon, Layers, Plus, Search, Trash2 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
@@ -11,6 +11,8 @@ import { Master, useCreateMaster, useDeleteMaster, useMasters, useUpdateMaster }
 // Admin Section → Masters, laid out like FAQ Management: pick a master type
 // from the dropdown, add / edit entries in the form on the left, and that
 // type's list shows in the table on the right.
+
+const noopSubscribe = () => () => {};
 
 const MASTER_TYPES = ['SERVICE_CATEGORY', 'BRAND', 'PRODUCT_TYPE', 'COMPLAINT_TYPE', 'SYMPTOM', 'DEFECT', 'SOLUTION', 'PART', 'UNIT', 'TAX_RATE', 'PRIORITY', 'LEAD_SOURCE', 'CALL_TYPE', 'APPOINTMENT_SLOT', 'PAYMENT_METHOD', 'CUSTOMER_TYPE'];
 
@@ -78,7 +80,8 @@ function MasterImageCell({ masterId }: { masterId: string }) {
 
 export default function MastersPage() {
   const hasEditPermission = usePermission('config', 'manageSettings');
-  const [hydrated, setHydrated] = useState(false);
+  // true only after hydration, so permission-gated buttons match the server HTML
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const canEdit = hydrated && hasEditPermission;
   const [selectedType, setSelectedType] = useState('SERVICE_CATEGORY');
   const { data: masters = [], isLoading, isError } = useMasters([selectedType]);
@@ -95,9 +98,6 @@ export default function MastersPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
-  useEffect(() => {
-    setHydrated(true);
-  }, []);
 
   const editing = masters.find((m) => m._id === editingId) ?? null;
   const editingImages = useMasterImage(editingId);

@@ -16,6 +16,7 @@ import { Pencil, Trash2, Search, Download, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useVendors, useCreateVendor, Vendor, useDeleteVendor, useVendorPerformance } from '@/lib/hooks/useVendors';
+import { downloadCsv } from '@/lib/csv';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'BLACKLISTED' | 'KYC_PENDING';
 
@@ -34,21 +35,6 @@ function commissionText(v: Vendor): string {
 }
 
 // Excel-friendly CSV; leading =,+,-,@ neutralised so Excel never runs a formula.
-function downloadCsv(filename: string, header: string[], rows: (string | number)[][]) {
-  const cell = (v: string | number) => {
-    const text = String(v);
-    const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
-    return `"${safe.replace(/"/g, '""')}"`;
-  };
-  const csv = [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 function splitList(value?: string): string[] {
   return (value ?? '').split(',').map((v) => v.trim()).filter(Boolean);
 }

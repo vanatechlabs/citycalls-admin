@@ -96,6 +96,12 @@ import {
   Shirt,
   Utensils,
   PanelBottom,
+  UserPlus,
+  ShieldCheck,
+  Radar,
+  Map as MapIcon,
+  Wallet,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useRegistrationServices, useUnreadRegistrations } from '@/lib/hooks/useRegistrations';
 import { useEnquiryPendingCounts, type EnquiryType } from '@/lib/hooks/useEnquiries';
@@ -230,6 +236,21 @@ export const navItems: { group: string; items: NavItem[] }[] = [
       { title: 'Home Banner', url: '/dashboard/customer-app/home-banner', icon: Smartphone, module: 'marketing' },
       { title: 'HiGlow Banner', url: '/dashboard/customer-app/salon-banner', icon: Sparkles, module: 'marketing' },
       { title: 'ClapPro Banner', url: '/dashboard/customer-app/helpnow-banner', icon: HelpCircle, module: 'marketing' },
+    ],
+  },
+  {
+    // The partner (vendor) side: who joins, KYC, who is out in the field,
+    // where we are covered, what we owe them and how their app behaves.
+    group: 'Vendor App',
+    items: [
+      { title: 'Vendors', url: '/dashboard/vendors', icon: Store, module: 'vendors' },
+      { title: 'Partner Requests', url: '/dashboard/vendor-app/signups', icon: UserPlus, module: 'vendors', action: 'create' },
+      { title: 'KYC Review', url: '/dashboard/vendor-app/kyc', icon: ShieldCheck, module: 'vendors', action: 'edit' },
+      { title: 'Live Technicians', url: '/dashboard/vendor-app/live', icon: Radar, module: 'serviceRequests', action: 'assign' },
+      { title: 'Coverage Map', url: '/dashboard/vendor-app/coverage', icon: MapIcon, module: 'vendors' },
+      { title: 'Teams', url: '/dashboard/organization/teams', icon: Users2, module: 'organization' },
+      { title: 'Payouts', url: '/dashboard/vendor-app/payouts', icon: Wallet, module: 'vendors', action: 'viewFinancial' },
+      { title: 'App Settings', url: '/dashboard/vendor-app/settings', icon: SlidersHorizontal, module: 'vendors', action: 'edit' },
     ],
   },
   {

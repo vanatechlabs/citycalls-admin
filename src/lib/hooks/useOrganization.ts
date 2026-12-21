@@ -52,6 +52,8 @@ export interface Team {
   name: string;
   leadId?: string;
   memberIds: string[];
+  /** Partner vendor companies working with this team. */
+  vendorIds?: string[];
   active: boolean;
   createdAt: string;
 }
@@ -185,6 +187,7 @@ export interface CreateTeamInput {
   name: string;
   leadId?: string;
   memberIds?: string[];
+  vendorIds?: string[];
 }
 
 export function useCreateTeam() {
@@ -205,6 +208,8 @@ export interface UpdateTeamInput {
   name?: string;
   leadId?: string;
   memberIds?: string[];
+  vendorIds?: string[];
+  active?: boolean;
 }
 
 export function useUpdateTeam() {
