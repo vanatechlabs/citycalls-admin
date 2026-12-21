@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, CreditCard, Eye, EyeOff, Image as ImageIcon, LayoutTemplate, Plus, Save, Search, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Copy, CreditCard, Eye, EyeOff, Image as ImageIcon, LayoutTemplate, Plus, RotateCcw, Save, Search, Trash2, Wand2, X } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 import { useUploadFile } from '@/lib/hooks/useFiles';
@@ -10,6 +10,8 @@ import {
   useSaveStorefrontConfig, useStoreThemes, useStorefrontConfig,
 } from '@/lib/hooks/useStorefront';
 import { THEME_PRESETS } from '@/lib/storefrontPresets';
+import { BANNER_SOURCES, builtInSections } from '@/lib/storefrontDefaults';
+import { ICON_OPTIONS, ItemField, SectionGallery, SectionSetting, SectionThumb, sectionKind } from './SectionGallery';
 
 const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3500, timerProgressBar: true, background: '#1e2433', color: '#e2e8f0' });
 function showToast(icon: 'success' | 'error' | 'warning', title: string) {
@@ -30,22 +32,6 @@ const BUILT_IN_TABS: StoreTab[] = [
   { id: 'higlow', label: 'HiGlow', icon: 'higlow', kind: 'brand', themeId: 'higlow', headline: 'Salon at home', sections: [] },
 ];
 
-const SECTION_TYPES: { type: string; label: string; items: boolean }[] = [
-  { type: 'hero', label: 'Hero banner carousel', items: true },
-  { type: 'promoChips', label: 'Trust chips', items: true },
-  { type: 'offerTiles', label: 'Offer tiles (bento)', items: true },
-  { type: 'spotlight', label: 'Spotlight card', items: true },
-  { type: 'serviceRail', label: 'Service rail (panel)', items: false },
-  { type: 'topPicks', label: 'Top picks', items: false },
-  { type: 'recentlyViewed', label: 'Continue browsing', items: false },
-  { type: 'featured', label: 'Featured cards', items: true },
-  { type: 'categoryGrid', label: 'All categories grid', items: false },
-  { type: 'stores', label: 'Stores in spotlight', items: true },
-  { type: 'adCarousel', label: 'Ad carousel', items: true },
-  { type: 'offers', label: 'Offers strip', items: true },
-  { type: 'serviceGrid', label: 'Service grid (paged)', items: false },
-  { type: 'footer', label: 'Footer', items: false },
-];
 const ACTIONS: { type: StoreActionType; label: string; hint?: string }[] = [
   { type: 'none', label: 'Nothing' },
   { type: 'category', label: 'Open category', hint: 'Keywords, e.g. ac,air condition' },
@@ -96,6 +82,7 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
   const save = useSaveStorefrontConfig();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(config));
   const [hint, setHint] = useState('');
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const upload = useUploadFile('APP_STOREFRONT', config._id, { skipGlobalToast: true });
 
   const dirty = useMemo(() => JSON.stringify(clean({ ...draft })) !== JSON.stringify(clean(draftFrom(config))), [config, draft]);
@@ -110,6 +97,37 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
     const [moved] = sections.splice(index, 1);
     sections.splice(Math.max(0, Math.min(sections.length, index + by)), 0, moved);
     patchTab({ sections });
+  }
+  function patchProp(index: number, key: string, value: string | number | boolean | undefined) {
+    const props = { ...(tab.sections[index].props ?? {}) };
+    if (value === undefined || value === '') delete props[key];
+    else props[key] = value;
+    patchSection(index, { props: Object.keys(props).length ? props : undefined });
+  }
+  function duplicateSection(index: number) {
+    if (tab.sections.length >= 30) { showToast('warning', 'A tab can have up to 30 sections'); return; }
+    const sections = [...tab.sections];
+    sections.splice(index + 1, 0, JSON.parse(JSON.stringify(tab.sections[index])) as StoreSection);
+    patchTab({ sections });
+  }
+  function addSection(type: string) {
+    setGalleryOpen(false);
+    if (tab.sections.length >= 30) { showToast('warning', 'A tab can have up to 30 sections'); return; }
+    const kind = sectionKind(type);
+    const items = kind?.items ? Array.from({ length: kind.items.suggested }, () => ({ action: { type: 'none' as StoreActionType } })) : undefined;
+    patchTab({ sections: [...tab.sections, { type, items }] });
+    showToast('success', `${kind?.label ?? 'Section'} added at the bottom`);
+  }
+  function startFromApp() {
+    patchTab({ sections: builtInSections(tab.id, tab.keywords?.join(', ')) });
+    showToast('success', 'Copied the app’s current page — change anything, then save');
+  }
+  async function resetToBuiltIn() {
+    const result = await Swal.fire({
+      title: 'Go back to the built-in page?', text: 'Your sections for this tab are removed when you save; the app shows its own page again.', icon: 'warning',
+      showCancelButton: true, confirmButtonText: 'Yes, reset', confirmButtonColor: '#dc2626', cancelButtonColor: '#6b7280',
+    });
+    if (result.isConfirmed) patchTab({ sections: [] });
   }
   function patchItem(sectionIndex: number, itemIndex: number, next: Partial<StoreItem>) {
     const section = tab.sections[sectionIndex];
@@ -244,37 +262,66 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
               </button>
             )}
 
-            <div className="mt-6 flex items-center justify-between">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-gray-900">Sections</h3>
-                <p className="text-sm text-gray-500">{tab.sections.length ? 'The app shows exactly these sections, top to bottom.' : 'Using the app’s built-in sections. Add one to take over this tab’s page.'}</p>
+                <p className="text-sm text-gray-500">{tab.sections.length ? `${tab.sections.length} sections — the app shows exactly these, top to bottom.` : 'Using the app’s built-in page for this tab.'}</p>
               </div>
-              <div className="flex gap-2">
-                {tab.sections.length > 0 && <button type="button" onClick={() => patchTab({ sections: [] })} className="border-2 border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700">Use built-in sections</button>}
-                <select value="" onChange={(e) => { if (e.target.value) patchTab({ sections: [...tab.sections, { type: e.target.value, items: [] }] }); }} className="border-2 border-[#3e8914] px-3 py-2 text-sm font-semibold text-[#3e8914]">
-                  <option value="">+ Add section</option>
-                  {SECTION_TYPES.map((s) => <option key={s.type} value={s.type}>{s.label}</option>)}
-                </select>
+              <div className="flex flex-wrap gap-2">
+                {tab.sections.length > 0 && (
+                  <button type="button" onClick={resetToBuiltIn} className="flex items-center gap-2 border-2 border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:border-gray-400">
+                    <RotateCcw className="h-4 w-4" /> Reset to built-in page
+                  </button>
+                )}
+                <button type="button" onClick={() => setGalleryOpen(true)} className="flex items-center gap-2 border-2 border-[#3e8914] px-3 py-2 text-sm font-semibold text-[#3e8914] hover:bg-[#f0fdf4]">
+                  <Plus className="h-4 w-4" /> Add section
+                </button>
               </div>
             </div>
 
+            {tab.sections.length === 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-4 border-2 border-dashed border-[#3e8914]/40 bg-[#f0fdf4] p-5">
+                <Wand2 className="h-8 w-8 shrink-0 text-[#3e8914]" />
+                <div className="min-w-60 flex-1">
+                  <div className="text-base font-bold text-gray-900">Make your own design for “{tab.label || tab.id}”</div>
+                  <p className="text-sm text-gray-600">Start from what customers see today and change it — swap photos and text, reorder blocks, add offers or festival cards. Or add blocks one by one from the gallery.</p>
+                </div>
+                <button type="button" onClick={startFromApp} className="flex items-center gap-2 bg-[#3e8914] px-4 py-2.5 text-sm font-bold uppercase tracking-wider text-white hover:bg-[#347311]">
+                  <Copy className="h-4 w-4" /> Start from the app’s current page
+                </button>
+              </div>
+            )}
+
             <div className="mt-4 space-y-4">
               {tab.sections.map((section, si) => {
-                const meta = SECTION_TYPES.find((s) => s.type === section.type);
+                const kind = sectionKind(section.type);
+                const fields = kind?.items?.fields ?? [];
+                const has = (field: ItemField) => fields.includes(field);
+                const setting = (name: SectionSetting) => Boolean(kind?.settings?.includes(name));
+                const props = section.props ?? {};
                 return (
                   <div key={si} className="border-2 border-gray-200">
                     <div className="flex flex-wrap items-center gap-3 border-b-2 border-gray-100 bg-gray-50 px-4 py-2">
-                      <span className="text-sm font-bold text-[#233D4D]">{si + 1}. {meta?.label ?? section.type}</span>
-                      <div className="ml-auto flex gap-1">
-                        <button type="button" aria-label="Move up" disabled={si === 0} onClick={() => moveSection(si, -1)} className="p-1.5 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
-                        <button type="button" aria-label="Move down" disabled={si === tab.sections.length - 1} onClick={() => moveSection(si, 1)} className="p-1.5 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
-                        <button type="button" aria-label="Remove section" onClick={() => patchTab({ sections: tab.sections.filter((_, i) => i !== si) })} className="p-1.5 text-red-600"><Trash2 className="h-4 w-4" /></button>
+                      <SectionThumb type={section.type} className="h-12! w-18!" />
+                      <div className="min-w-50 flex-1">
+                        <div className="text-sm font-bold text-[#233D4D]">{si + 1}. {kind?.label ?? section.type}{section.onlyThemes?.length ? <span className="ml-2 rounded bg-pink-50 px-1.5 py-0.5 text-[11px] font-semibold text-pink-700">festival only</span> : null}</div>
+                        <div className="text-xs text-gray-500">{kind?.description}</div>
+                      </div>
+                      <div className="flex gap-1">
+                        <button type="button" aria-label="Move up" title="Move up" disabled={si === 0} onClick={() => moveSection(si, -1)} className="p-1.5 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
+                        <button type="button" aria-label="Move down" title="Move down" disabled={si === tab.sections.length - 1} onClick={() => moveSection(si, 1)} className="p-1.5 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
+                        <button type="button" aria-label="Duplicate section" title="Duplicate" onClick={() => duplicateSection(si)} className="p-1.5 text-blue-600"><Copy className="h-4 w-4" /></button>
+                        <button type="button" aria-label="Remove section" title="Remove" onClick={() => patchTab({ sections: tab.sections.filter((_, i) => i !== si) })} className="p-1.5 text-red-600"><Trash2 className="h-4 w-4" /></button>
                       </div>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4">
-                      <div><label className={LABEL}>Title</label><input value={section.title ?? ''} maxLength={80} onChange={(e) => patchSection(si, { title: e.target.value })} className={FIELD} /></div>
-                      <div><label className={LABEL}>Subtitle</label><input value={section.subtitle ?? ''} maxLength={160} onChange={(e) => patchSection(si, { subtitle: e.target.value })} className={FIELD} /></div>
-                      <div>
+                      {kind?.hasTitle !== false && (
+                        <>
+                          <div><label className={LABEL}>Title</label><input value={section.title ?? ''} maxLength={80} onChange={(e) => patchSection(si, { title: e.target.value })} className={FIELD} /></div>
+                          <div><label className={LABEL}>Subtitle</label><input value={section.subtitle ?? ''} maxLength={160} onChange={(e) => patchSection(si, { subtitle: e.target.value })} className={FIELD} /></div>
+                        </>
+                      )}
+                      <div className={kind?.hasTitle === false ? 'md:col-span-3' : ''}>
                         <label className={LABEL}>Show only during</label>
                         <select multiple value={section.onlyThemes ?? []} onChange={(e) => patchSection(si, { onlyThemes: Array.from(e.target.selectedOptions).map((o) => o.value) })} className={`${FIELD} h-24`}>
                           {/* A festival base matches every theme built on it, every year (diwali → diwali-2027, diwali-2028…). */}
@@ -289,33 +336,95 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
                         </select>
                         <p className="mt-1 text-[11px] text-gray-400">Ctrl/⌘-click to pick several. Empty = always.</p>
                       </div>
+                      {section.themedTitles && Object.keys(section.themedTitles).length > 0 && (
+                        <p className="md:col-span-3 text-xs text-gray-500">Festival titles kept: {Object.entries(section.themedTitles).map(([key, title]) => `${key} → “${title}”`).join(' · ')}</p>
+                      )}
                     </div>
-                    {meta?.items && (
+
+                    {kind?.settings?.length ? (
+                      <div className="grid grid-cols-1 gap-3 px-4 pb-4 md:grid-cols-4">
+                        {setting('bannerPath') && (
+                          <div className="md:col-span-2">
+                            <label className={LABEL}>Banner photos from</label>
+                            <select value={String(props.bannerPath ?? '')} onChange={(e) => patchProp(si, 'bannerPath', e.target.value)} className={FIELD}>
+                              {BANNER_SOURCES.map((source) => <option key={source.value} value={source.value}>{source.label}</option>)}
+                            </select>
+                          </div>
+                        )}
+                        {setting('keywords') && (
+                          <div className="md:col-span-2">
+                            <label className={LABEL}>Services matching <span className="text-gray-400">(category / name words, comma-separated)</span></label>
+                            <input value={String(props.keywords ?? '')} maxLength={300} placeholder="e.g., ac, air condition — empty = all" onChange={(e) => patchProp(si, 'keywords', e.target.value)} className={FIELD} />
+                          </div>
+                        )}
+                        {setting('badge') && (
+                          <div><label className={LABEL}>Card badge</label><input value={String(props.badge ?? '')} maxLength={20} placeholder="Popular" onChange={(e) => patchProp(si, 'badge', e.target.value)} className={FIELD} /></div>
+                        )}
+                        {setting('limit') && (
+                          <div><label className={LABEL}>How many</label><input type="number" min={1} max={24} value={props.limit === undefined ? '' : Number(props.limit)} placeholder="Auto" onChange={(e) => patchProp(si, 'limit', e.target.value ? Math.max(1, Math.min(24, Number(e.target.value))) : undefined)} className={FIELD} /></div>
+                        )}
+                        {setting('brand') && (
+                          <div>
+                            <label className={LABEL}>Sign-off</label>
+                            <select value={String(props.brand ?? '')} onChange={(e) => patchProp(si, 'brand', e.target.value)} className={FIELD}>
+                              <option value="">CityCalls</option><option value="clappro">ClapPro</option><option value="higlow">HiGlow</option>
+                            </select>
+                          </div>
+                        )}
+                        {setting('panel') && (
+                          <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-gray-800">
+                            <input type="checkbox" checked={Boolean(props.panel)} onChange={(e) => patchProp(si, 'panel', e.target.checked || undefined)} className="h-4 w-4 accent-[#3e8914]" />
+                            Framed panel (festive frame during festivals)
+                          </label>
+                        )}
+                      </div>
+                    ) : null}
+
+                    {kind?.items && (
                       <div className="px-4 pb-4">
+                        <p className="mb-2 text-xs text-gray-500">{kind.items.hint}</p>
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                           {(section.items ?? []).map((item, ii) => {
                             const action = ACTIONS.find((a) => a.type === (item.action?.type ?? 'none'));
                             return (
                               <div key={ii} className="flex gap-3 border-2 border-gray-100 p-3">
-                                <label className="relative flex h-24 w-24 shrink-0 cursor-pointer items-center justify-center overflow-hidden border-2 border-dashed border-gray-300 bg-gray-50">
-                                  {imageSrc(item.image)
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    ? <img src={imageSrc(item.image)} alt="" className="h-full w-full object-cover" />
-                                    : <span className="flex flex-col items-center text-[10px] text-gray-400"><ImageIcon className="h-5 w-5" />{item.image ? 'App image' : 'Add image'}</span>}
-                                  <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadImage(f, (url) => patchItem(si, ii, { image: url })); e.target.value = ''; }} />
-                                </label>
+                                {has('image') && (
+                                  <label className="relative flex h-24 w-24 shrink-0 cursor-pointer items-center justify-center overflow-hidden border-2 border-dashed border-gray-300 bg-gray-50">
+                                    {imageSrc(item.image)
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      ? <img src={imageSrc(item.image)} alt="" className="h-full w-full object-cover" />
+                                      : <span className="flex flex-col items-center text-[10px] text-gray-400"><ImageIcon className="h-5 w-5" />{item.image ? 'App image' : 'Add image'}</span>}
+                                    <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadImage(f, (url) => patchItem(si, ii, { image: url })); e.target.value = ''; }} />
+                                  </label>
+                                )}
                                 <div className="grid flex-1 grid-cols-2 gap-2">
-                                  <input value={item.eyebrow ?? ''} maxLength={40} placeholder="Small label" onChange={(e) => patchItem(si, ii, { eyebrow: e.target.value })} className={FIELD} />
-                                  <input value={item.badge ?? ''} maxLength={30} placeholder="Badge ({price} = cheapest)" onChange={(e) => patchItem(si, ii, { badge: e.target.value })} className={FIELD} />
-                                  <input value={item.title ?? ''} maxLength={80} placeholder="Title" onChange={(e) => patchItem(si, ii, { title: e.target.value })} className={`${FIELD} col-span-2`} />
-                                  <input value={item.subtitle ?? ''} maxLength={160} placeholder="Subtitle" onChange={(e) => patchItem(si, ii, { subtitle: e.target.value })} className={FIELD} />
-                                  <input value={item.cta ?? ''} maxLength={30} placeholder="Button text" onChange={(e) => patchItem(si, ii, { cta: e.target.value })} className={FIELD} />
-                                  <select value={item.action?.type ?? 'none'} onChange={(e) => patchItem(si, ii, { action: { type: e.target.value as StoreActionType } })} className={FIELD}>
-                                    {ACTIONS.map((a) => <option key={a.type} value={a.type}>{a.label}</option>)}
+                                  {has('eyebrow') && <input value={item.eyebrow ?? ''} maxLength={40} placeholder="Small label" onChange={(e) => patchItem(si, ii, { eyebrow: e.target.value })} className={FIELD} />}
+                                  {has('badge') && <input value={item.badge ?? ''} maxLength={30} placeholder="Badge ({price} = cheapest)" onChange={(e) => patchItem(si, ii, { badge: e.target.value })} className={FIELD} />}
+                                  {has('title') && <input value={item.title ?? ''} maxLength={80} placeholder="Title" onChange={(e) => patchItem(si, ii, { title: e.target.value })} className={`${FIELD} col-span-2`} />}
+                                  {has('subtitle') && <input value={item.subtitle ?? ''} maxLength={160} placeholder="Subtitle" onChange={(e) => patchItem(si, ii, { subtitle: e.target.value })} className={FIELD} />}
+                                  {has('cta') && <input value={item.cta ?? ''} maxLength={30} placeholder="Button text" onChange={(e) => patchItem(si, ii, { cta: e.target.value })} className={FIELD} />}
+                                  {has('icon') && (
+                                    <select value={item.icon ?? ''} onChange={(e) => patchItem(si, ii, { icon: e.target.value })} className={FIELD} aria-label="Icon">
+                                      <option value="">No icon</option>
+                                      {ICON_OPTIONS.map((icon) => <option key={icon} value={icon}>Icon: {icon}</option>)}
+                                    </select>
+                                  )}
+                                  {has('color') && (
+                                    <label className="flex items-center gap-2 border-2 border-gray-300 px-2 text-xs text-gray-600">
+                                      <input type="color" value={(item.color ?? '#16A34A').slice(0, 7)} onChange={(e) => patchItem(si, ii, { color: e.target.value.toUpperCase() })} className="h-7 w-9 cursor-pointer border-0 bg-transparent p-0" />
+                                      {item.color ? item.color.toUpperCase() : 'Card colour'}
+                                      {item.color && <button type="button" onClick={() => patchItem(si, ii, { color: undefined })} className="ml-auto text-gray-400 hover:text-gray-700" aria-label="Clear colour"><X className="h-3.5 w-3.5" /></button>}
+                                    </label>
+                                  )}
+                                  <select value={item.action?.type ?? 'none'} onChange={(e) => patchItem(si, ii, { action: { type: e.target.value as StoreActionType } })} className={FIELD} aria-label="On tap">
+                                    {ACTIONS.map((a) => <option key={a.type} value={a.type}>On tap: {a.label}</option>)}
                                   </select>
                                   <input value={item.action?.value ?? ''} disabled={!action?.hint} placeholder={action?.hint ?? '—'} onChange={(e) => patchItem(si, ii, { action: { type: item.action?.type ?? 'none', value: e.target.value } })} className={`${FIELD} disabled:bg-gray-100`} />
                                 </div>
-                                <button type="button" aria-label="Remove item" onClick={() => patchSection(si, { items: (section.items ?? []).filter((_, i) => i !== ii) })} className="self-start p-1 text-red-600"><Trash2 className="h-4 w-4" /></button>
+                                <div className="flex flex-col gap-1 self-start">
+                                  <button type="button" aria-label="Copy card" title="Copy card" disabled={(section.items?.length ?? 0) >= 24} onClick={() => { const items = [...(section.items ?? [])]; items.splice(ii + 1, 0, { ...item }); patchSection(si, { items }); }} className="p-1 text-blue-600 disabled:opacity-30"><Copy className="h-4 w-4" /></button>
+                                  <button type="button" aria-label="Remove card" title="Remove card" onClick={() => patchSection(si, { items: (section.items ?? []).filter((_, i) => i !== ii) })} className="p-1 text-red-600"><Trash2 className="h-4 w-4" /></button>
+                                </div>
                               </div>
                             );
                           })}
@@ -329,11 +438,17 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
                 );
               })}
             </div>
+            {tab.sections.length > 0 && (
+              <button type="button" onClick={() => setGalleryOpen(true)} className="mt-4 flex w-full items-center justify-center gap-2 border-2 border-dashed border-gray-300 py-3 text-sm font-semibold text-gray-600 hover:border-[#3e8914] hover:text-[#3e8914]">
+                <Plus className="h-4 w-4" /> Add another section
+              </button>
+            )}
             {upload.isPending && <p className="mt-3 flex items-center gap-2 text-sm text-gray-500"><span className="h-3 w-3 animate-spin rounded-full border-2 border-gray-400 border-t-transparent" /> Uploading image…</p>}
             {dirty && <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-amber-700"><Check className="h-4 w-4" /> You have unsaved changes.</p>}
           </div>
         </div>
       </div>
+      {galleryOpen && <SectionGallery onPick={addSection} onClose={() => setGalleryOpen(false)} />}
     </div>
   );
 }
