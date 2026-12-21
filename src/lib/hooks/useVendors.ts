@@ -35,6 +35,28 @@ export interface Vendor {
   createdAt: string;
 }
 
+export interface VendorPerformance {
+  vendorId: string;
+  total: number;
+  active: number;
+  completed: number;
+  declined: number;
+  completedLast30: number;
+  lastJobAt?: string;
+}
+
+/** Job counts per vendor (office staff only). */
+export function useVendorPerformance() {
+  return useQuery({
+    queryKey: ['vendors', 'performance'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiSuccessEnvelope<VendorPerformance[]>>('/vendors/performance');
+      return res.data.data;
+    },
+    staleTime: 60_000,
+  });
+}
+
 export function useVendors() {
   return useQuery({
     queryKey: ['vendors'],

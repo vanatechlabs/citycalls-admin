@@ -28,6 +28,8 @@ export interface Branch {
   managerId?: string;
   registeredAddress?: RegisteredAddress;
   gstin?: string;
+  upiId?: string;
+  upiPayeeName?: string;
   active: boolean;
   createdAt: string;
 }
@@ -77,6 +79,8 @@ export interface BranchInput {
   managerId?: string;
   registeredAddress?: RegisteredAddress;
   gstin?: string;
+  upiId?: string;
+  upiPayeeName?: string;
   active?: boolean;
 }
 export type CreateBranchInput = BranchInput & { name: string; code: string };

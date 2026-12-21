@@ -12,11 +12,42 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AppFormField } from '@/components/ui/AppFormField';
 import { FormSheet } from '@/components/ui/FormSheet';
-import { Separator } from '@/components/ui/separator';
-import { Pencil, Trash2, Search } from 'lucide-react';
+import { Pencil, Trash2, Search, Download, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { useVendors, useCreateVendor, Vendor, useDeleteVendor } from '@/lib/hooks/useVendors';
+import { useVendors, useCreateVendor, Vendor, useDeleteVendor, useVendorPerformance } from '@/lib/hooks/useVendors';
+
+type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'BLACKLISTED' | 'KYC_PENDING';
+
+/** What is still missing before a vendor can be settled with (GST, PAN, bank). */
+function kycGaps(v: Vendor): string[] {
+  return [
+    !v.gst && 'GST',
+    !v.pan && 'PAN',
+    !(v.bankDetails?.accountNumber && v.bankDetails?.ifsc) && 'Bank',
+  ].filter(Boolean) as string[];
+}
+
+function commissionText(v: Vendor): string {
+  if (v.commissionModel === 'SERVICE_WISE') return `Service-wise (${v.serviceCommissionRates?.length ?? 0})`;
+  return `${v.commissionRate ?? 0}% flat`;
+}
+
+// Excel-friendly CSV; leading =,+,-,@ neutralised so Excel never runs a formula.
+function downloadCsv(filename: string, header: string[], rows: (string | number)[][]) {
+  const cell = (v: string | number) => {
+    const text = String(v);
+    const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+  const csv = [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 function splitList(value?: string): string[] {
   return (value ?? '').split(',').map((v) => v.trim()).filter(Boolean);
@@ -89,17 +120,74 @@ export default function VendorsPage() {
   const { data: vendors, isLoading, isError } = useVendors();
   const deleteVendor = useDeleteVendor();
   const [searchTerm, setSearchTerm] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('ALL');
+  const { data: performance } = useVendorPerformance();
+  const perfById = useMemo(() => new Map((performance ?? []).map((p) => [p.vendorId, p])), [performance]);
+
+  // PIN codes served by more than one active vendor — dispatch may pick
+  // either, so the office should know where vendors overlap.
+  const overlapPins = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const v of vendors ?? []) {
+      if (!v.active || v.blacklisted) continue;
+      for (const pin of new Set(v.serviceAreas?.pinCodes ?? [])) count.set(pin, (count.get(pin) ?? 0) + 1);
+    }
+    return new Set([...count].filter(([, n]) => n > 1).map(([pin]) => pin));
+  }, [vendors]);
+
+  const counts = useMemo(() => {
+    const list = vendors ?? [];
+    return {
+      ALL: list.length,
+      ACTIVE: list.filter((v) => v.active && !v.blacklisted).length,
+      INACTIVE: list.filter((v) => !v.active && !v.blacklisted).length,
+      BLACKLISTED: list.filter((v) => v.blacklisted).length,
+      KYC_PENDING: list.filter((v) => kycGaps(v).length > 0).length,
+    } satisfies Record<StatusFilter, number>;
+  }, [vendors]);
 
   const filteredVendors = useMemo(() => {
     if (!vendors) return [];
-    if (!searchTerm) return vendors;
-    const lowerQ = searchTerm.toLowerCase();
-    return vendors.filter(v => 
-      v.companyName.toLowerCase().includes(lowerQ) ||
-      v.contactPersons?.some(p => p.name.toLowerCase().includes(lowerQ) || p.mobile.includes(lowerQ)) ||
-      v.serviceAreas?.pinCodes?.some(pin => pin.includes(lowerQ))
-    );
-  }, [vendors, searchTerm]);
+    const lowerQ = searchTerm.trim().toLowerCase();
+    return vendors.filter((v) => {
+      const statusOk =
+        status === 'ALL' ||
+        (status === 'ACTIVE' && v.active && !v.blacklisted) ||
+        (status === 'INACTIVE' && !v.active && !v.blacklisted) ||
+        (status === 'BLACKLISTED' && v.blacklisted) ||
+        (status === 'KYC_PENDING' && kycGaps(v).length > 0);
+      if (!statusOk) return false;
+      if (!lowerQ) return true;
+      return (
+        v.companyName.toLowerCase().includes(lowerQ) ||
+        v.contactPersons?.some((p) => p.name.toLowerCase().includes(lowerQ) || p.mobile.includes(lowerQ)) ||
+        v.serviceAreas?.pinCodes?.some((pin) => pin.includes(lowerQ)) ||
+        v.skills?.some((s) => s.toLowerCase().includes(lowerQ))
+      );
+    });
+  }, [vendors, searchTerm, status]);
+
+  const exportCsv = () => {
+    const header = ['Agency', 'Contact', 'Mobile', 'Status', 'Commission', 'KYC missing', 'Jobs total', 'Active jobs', 'Completed', 'Declined', 'Completed (30 days)', 'PIN codes'];
+    const rows = filteredVendors.map((v) => {
+      const p = perfById.get(v._id);
+      return [
+        v.companyName,
+        v.contactPersons?.[0]?.name ?? '',
+        v.contactPersons?.[0]?.mobile ?? '',
+        v.blacklisted ? 'Blacklisted' : v.active ? 'Active' : 'Inactive',
+        commissionText(v),
+        kycGaps(v).join(' / ') || 'Complete',
+        p?.total ?? 0,
+        p?.active ?? 0,
+        p?.completed ?? 0,
+        p?.declined ?? 0,
+        p?.completedLast30 ?? 0,
+        (v.serviceAreas?.pinCodes ?? []).join(' '),
+      ];
+    });
+    downloadCsv(`vendors-${new Date().toISOString().slice(0, 10)}.csv`, header, rows);
+  };
 
   const handleDelete = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
@@ -127,6 +215,9 @@ export default function VendorsPage() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
+          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={exportCsv} disabled={!filteredVendors.length}>
+            <Download className="h-4 w-4" /> Export CSV
+          </Button>
           <FormSheet triggerLabel="Onboard Vendor" title="Onboard Vendor" description="Register a new vendor company.">
             {(close) => <OnboardVendorForm onClose={close} />}
           </FormSheet>
@@ -134,8 +225,32 @@ export default function VendorsPage() {
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="space-y-3">
           <CardTitle>Vendor Directory</CardTitle>
+          <div className="flex flex-wrap gap-2">
+            {([
+              ['ALL', 'All'],
+              ['ACTIVE', 'Active'],
+              ['INACTIVE', 'Inactive'],
+              ['BLACKLISTED', 'Blacklisted'],
+              ['KYC_PENDING', 'KYC pending'],
+            ] as [StatusFilter, string][]).map(([key, text]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStatus(key)}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${status === key ? 'border-foreground bg-foreground text-background' : 'border-border bg-background text-muted-foreground hover:text-foreground'}`}
+              >
+                {text} <span className="ml-1 opacity-70">{counts[key]}</span>
+              </button>
+            ))}
+          </div>
+          {overlapPins.size > 0 && (
+            <p className="flex items-center gap-1.5 text-xs text-amber-700">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {overlapPins.size} PIN code{overlapPins.size === 1 ? ' is' : 's are'} served by more than one active vendor: {[...overlapPins].slice(0, 8).join(', ')}{overlapPins.size > 8 ? '…' : ''}
+            </p>
+          )}
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -152,7 +267,47 @@ export default function VendorsPage() {
                 { key: 'companyName', header: 'Agency Name' },
                 { key: 'contactPersons', header: 'Primary Contact', render: (item) => item.contactPersons?.[0]?.name || 'N/A' },
                 { key: 'mobile', header: 'Mobile', render: (item) => item.contactPersons?.[0]?.mobile || 'N/A' },
-                { key: 'serviceAreas', header: 'Pin Codes Served', render: (item) => item.serviceAreas?.pinCodes?.join(', ') || 'N/A' },
+                {
+                  key: 'serviceAreas',
+                  header: 'Pin Codes Served',
+                  render: (item) => {
+                    const pins = item.serviceAreas?.pinCodes ?? [];
+                    if (!pins.length) return 'N/A';
+                    const shared = pins.filter((pin) => overlapPins.has(pin)).length;
+                    return (
+                      <span className="text-xs">
+                        {pins.slice(0, 4).join(', ')}{pins.length > 4 ? ` +${pins.length - 4}` : ''}
+                        {shared > 0 && item.active && !item.blacklisted && <span className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">{shared} shared</span>}
+                      </span>
+                    );
+                  },
+                },
+                { key: 'commission', header: 'Commission', render: (item) => <span className="text-xs font-medium">{commissionText(item)}</span> },
+                {
+                  key: 'kyc',
+                  header: 'KYC',
+                  render: (item) => {
+                    const gaps = kycGaps(item);
+                    return gaps.length
+                      ? <span className="text-xs font-medium text-amber-700">Missing {gaps.join(', ')}</span>
+                      : <span className="text-xs font-medium text-emerald-700">Complete</span>;
+                  },
+                },
+                {
+                  key: 'performance',
+                  header: 'Jobs',
+                  render: (item) => {
+                    const p = perfById.get(item._id);
+                    if (!p) return <span className="text-xs text-muted-foreground">No jobs yet</span>;
+                    const rate = p.total ? Math.round((p.completed / p.total) * 100) : 0;
+                    return (
+                      <div className="text-xs leading-tight">
+                        <div className="font-semibold">{p.completed}/{p.total} done · {rate}%</div>
+                        <div className="text-muted-foreground">{p.active} active · {p.declined} declined · {p.completedLast30} in 30d</div>
+                      </div>
+                    );
+                  },
+                },
                 {
                   key: 'active',
                   header: 'Status',

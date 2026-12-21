@@ -31,6 +31,8 @@ const branchFormSchema = z.object({
   states: z.string().optional(),
   managerId: z.string().optional(),
   gstin: z.string().optional(),
+  upiId: z.string().trim().regex(/^$|^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/, 'Enter a valid UPI ID like name@bank').optional(),
+  upiPayeeName: z.string().trim().max(60).optional(),
   addressLine1: z.string().optional(),
   addressCity: z.string().optional(),
   addressState: z.string().optional(),
@@ -104,6 +106,8 @@ function BranchForm({ branch, onClose }: { branch?: Branch; onClose: () => void 
       states: branch?.coverage?.states?.join(', ') ?? '',
       managerId: branch?.managerId ?? '',
       gstin: branch?.gstin ?? '',
+      upiId: branch?.upiId ?? '',
+      upiPayeeName: branch?.upiPayeeName ?? '',
       addressLine1: branch?.registeredAddress?.line1 ?? '',
       addressCity: branch?.registeredAddress?.city ?? '',
       addressState: branch?.registeredAddress?.state ?? '',
@@ -133,6 +137,8 @@ function BranchForm({ branch, onClose }: { branch?: Branch; onClose: () => void 
       dailyCapacityPerSlot: values.dailyCapacityPerSlot,
       managerId: values.managerId || undefined,
       gstin: values.gstin || undefined,
+      upiId: values.upiId ?? '',
+      upiPayeeName: values.upiPayeeName || undefined,
       registeredAddress: hasAddress
         ? { line1: values.addressLine1!, city: values.addressCity!, state: values.addressState!, pinCode: values.addressPinCode! }
         : undefined,
@@ -182,6 +188,12 @@ function BranchForm({ branch, onClose }: { branch?: Branch; onClose: () => void 
       </div>
 
       <AppFormField label="GSTIN (Optional)" {...register('gstin')} />
+
+      <div className="grid grid-cols-2 gap-2">
+        <AppFormField label="UPI ID for field collection" placeholder="citycalls@okaxis" {...register('upiId')} error={errors.upiId?.message} />
+        <AppFormField label="UPI payee name" placeholder="CityCalls Services" {...register('upiPayeeName')} />
+      </div>
+      <p className="-mt-2 text-xs text-muted-foreground">Technicians show this as a QR on the invoice screen, so customers pay the branch directly.</p>
 
       <div className="space-y-1.5">
         <label className="text-sm font-medium">Registered Address (Optional)</label>

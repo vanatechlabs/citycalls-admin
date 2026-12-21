@@ -50,8 +50,15 @@ interface FormState {
   parentId: string;
   sortOrder: number;
   vertical: string;
+  price: string;
 }
-const emptyForm: FormState = { key: '', label: '', parentId: '', sortOrder: 0, vertical: '' };
+const emptyForm: FormState = { key: '', label: '', parentId: '', sortOrder: 0, vertical: '', price: '' };
+// Parts bill at ₹1 until the office sets a real cost (backend lib/partCatalog.ts).
+const DEFAULT_PART_PRICE = 1;
+const partPrice = (meta?: Record<string, unknown>) => {
+  const n = Number(meta?.price);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_PART_PRICE;
+};
 
 function useMasterImage(masterId: string | null) {
   const { data: files } = useFileList('MASTER', masterId ?? '');
@@ -139,6 +146,7 @@ export default function MastersPage() {
       parentId: item.parentId ?? '',
       sortOrder: item.sortOrder ?? 0,
       vertical: typeof item.meta?.vertical === 'string' ? item.meta.vertical : '',
+      price: Number(item.meta?.price) > 0 ? String(item.meta?.price) : '',
     });
   }
 
@@ -160,7 +168,16 @@ export default function MastersPage() {
       void Swal.fire({ icon: 'warning', title: 'Missing Fields', text: 'Display Label and System Key are required', confirmButtonColor: '#3e8914' });
       return;
     }
-    const meta = selectedType === 'SERVICE_CATEGORY' ? { ...(editing?.meta ?? {}), vertical: form.vertical.trim() || undefined } : undefined;
+    const priceValue = form.price.trim() === '' ? DEFAULT_PART_PRICE : Number(form.price);
+    if (selectedType === 'PART' && (!Number.isFinite(priceValue) || priceValue <= 0 || priceValue > 1000000)) {
+      void Swal.fire({ icon: 'warning', title: 'Check the price', text: 'Enter a part price between ₹1 and ₹10,00,000.', confirmButtonColor: '#3e8914' });
+      return;
+    }
+    const meta = selectedType === 'SERVICE_CATEGORY'
+      ? { ...(editing?.meta ?? {}), vertical: form.vertical.trim() || undefined }
+      : selectedType === 'PART'
+        ? { ...(editing?.meta ?? {}), price: Math.round(priceValue * 100) / 100 }
+        : undefined;
     try {
       const saved = editing
         ? await updateMaster.mutateAsync({
@@ -293,6 +310,13 @@ export default function MastersPage() {
                         <input type="number" min={0} value={form.sortOrder} onChange={(e) => setForm((f) => ({ ...f, sortOrder: Math.max(0, Number(e.target.value) || 0) }))} className={INPUT} />
                       </div>
                     </div>
+                    {selectedType === 'PART' && (
+                      <div>
+                        <label className={LABEL}>Price (₹)</label>
+                        <input type="number" inputMode="decimal" min={1} step="0.01" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} placeholder={`${DEFAULT_PART_PRICE} (default)`} className={INPUT} />
+                        <p className="mt-1 text-[10px] text-gray-400">Technicians and vendors cannot change this. Left empty, the part bills at ₹{DEFAULT_PART_PRICE}. Fixed-price bookings never take parts.</p>
+                      </div>
+                    )}
                     {selectedType === 'SERVICE_CATEGORY' && (
                       <div>
                         <label className={LABEL}>Vertical (Optional)</label>
@@ -362,6 +386,7 @@ export default function MastersPage() {
                         <th className="px-6 py-3">Name</th>
                         <th className="px-6 py-3">System Key</th>
                         {selectedType === 'SERVICE_CATEGORY' && <th className="px-6 py-3">Vertical</th>}
+                        {selectedType === 'PART' && <th className="px-6 py-3">Price</th>}
                         <th className="px-6 py-3">Status</th>
                         <th className="px-6 py-3 text-center">Actions</th>
                       </tr>
@@ -382,6 +407,12 @@ export default function MastersPage() {
                             <td className="px-6 py-3 font-mono text-xs text-[#334155]">{item.key}</td>
                             {selectedType === 'SERVICE_CATEGORY' && (
                               <td className="px-6 py-3 text-xs font-medium text-[#6c7587]">{typeof item.meta?.vertical === 'string' && item.meta.vertical ? item.meta.vertical : '—'}</td>
+                            )}
+                            {selectedType === 'PART' && (
+                              <td className="px-6 py-3 text-sm font-semibold text-[#334155]">
+                                ₹{partPrice(item.meta).toLocaleString('en-IN')}
+                                {!(Number(item.meta?.price) > 0) && <span className="ml-1.5 text-[10px] font-medium text-amber-600">default</span>}
+                              </td>
                             )}
                             <td className="px-6 py-3">
                               <select
