@@ -142,6 +142,8 @@ interface ListParams {
   assigneeId?: string;
   limit?: number;
   vertical?: string;
+  /** Only jobs whose technician asked the office to take them back. */
+  quitRequested?: 'true';
 }
 
 // Every status except CLOSED/CANCELLED — the list endpoint only supports

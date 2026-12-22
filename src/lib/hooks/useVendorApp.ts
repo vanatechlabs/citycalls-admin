@@ -312,7 +312,10 @@ export interface AllVendorInvoice {
   vendorId: string;
   serviceRequestIds: string[];
   amount: number;
-  commissionBreakup: { grossAmount: number; commissionRate: number; commissionAmount: number; netPayable: number };
+  // cashKept: cash the vendor's people took from customers, already taken off
+  // netPayable. A negative netPayable means the vendor owes us.
+  commissionBreakup: { grossAmount: number; commissionRate: number; commissionAmount: number; cashKept?: number; netPayable: number };
+  autoCreated?: boolean;
   status: 'PENDING' | 'APPROVED' | 'PAID' | 'DISPUTED';
   createdAt: string;
 }
@@ -364,5 +367,49 @@ export function useCreatePayout() {
   return useMutation<AllVendorPayout, ApiError, { vendorId: string; vendorInvoiceIds: string[] }>({
     mutationFn: async (body) => (await apiClient.post<ApiSuccessEnvelope<AllVendorPayout>>('/vendor-payouts', body)).data.data,
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['vendor-payouts'] }), qc.invalidateQueries({ queryKey: ['vendor-invoices'] })]),
+  });
+}
+
+// ── Cash with field employees ──────────────────────────────────────────────
+export type CashState = 'WITH_STAFF' | 'RECEIVED' | 'ALL';
+export interface CashCollection {
+  _id: string;
+  number: string;
+  amount: number;
+  createdAt: string;
+  invoiceId: string;
+  invoiceNumber?: string;
+  serviceRequestId?: string;
+  jobNumber?: string;
+  customerName?: string;
+  collector: { id: string; name: string; mobile?: string };
+  handover?: { receivedAt: string; receivedBy?: string; note?: string };
+}
+export interface CashCollectionsResult {
+  items: CashCollection[];
+  summary: { withStaffAmount: number; withStaffCount: number; byCollector: { id: string; name: string; mobile?: string; amount: number; count: number }[] };
+}
+
+export function useCashCollections(state: CashState) {
+  return useQuery({
+    queryKey: ['cash-collections', state],
+    queryFn: async () => (await apiClient.get<ApiSuccessEnvelope<CashCollectionsResult>>('/cash-collections', { params: { state } })).data.data,
+  });
+}
+
+export function useReceiveCash() {
+  const qc = useQueryClient();
+  return useMutation<{ received: number; amount: number }, ApiError, { ids: string[]; note?: string }>({
+    mutationFn: async (body) => (await apiClient.post<ApiSuccessEnvelope<{ received: number; amount: number }>>('/cash-collections/receive', body)).data.data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['cash-collections'] }),
+  });
+}
+
+/** Makes the vendor invoice for any paid partner job that has none yet. */
+export function useSyncVendorSettlements() {
+  const qc = useQueryClient();
+  return useMutation<{ created: string[]; skipped: { job: string; reason: string }[] }, ApiError, void>({
+    mutationFn: async () => (await apiClient.post<ApiSuccessEnvelope<{ created: string[]; skipped: { job: string; reason: string }[] }>>('/vendor-invoices/sync')).data.data,
+    onSuccess: (res) => { if (res.created.length) void qc.invalidateQueries({ queryKey: ['vendor-invoices'] }); },
   });
 }

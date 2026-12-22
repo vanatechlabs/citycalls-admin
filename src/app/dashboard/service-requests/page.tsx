@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 
 import { useServiceRequests, stageForStatus, useDeleteServiceRequest } from '@/lib/hooks/useServiceRequests';
 import { CloseOldJobsPanel } from '@/components/service-requests/CloseOldJobsPanel';
+import { QuitRequestsStrip } from '@/components/service-requests/QuitRequestsStrip';
 
 export default function ServiceRequestsPage() {
   return (
@@ -65,6 +66,8 @@ function ServiceRequestsPageContent() {
           </Button>
         </div>
       </div>
+
+      <QuitRequestsStrip />
 
       {isLoading ? (
         <div className="flex justify-center p-8 text-muted-foreground">Loading service requests...</div>

@@ -10,6 +10,8 @@ export interface Notification {
   templateId?: string;
   imageUrl?: string;
   triggerKey: string;
+  /** The job the message is about; a click opens it. */
+  serviceRequestId?: string;
   channel: NotificationChannel;
   recipientMobile?: string;
   recipientEmail?: string;

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Ban, Hand } from 'lucide-react';
+import { Ban, Hand, Undo2, UserCheck } from 'lucide-react';
 import { apiClient } from '@/lib/api/client';
 import { apiErrorMessage } from '@/lib/hooks/useStorefront';
 import { useMe } from '@/lib/hooks/useAuth';
@@ -21,6 +21,13 @@ export const CLOSABLE = new Set([
   'CUSTOMER_CONFIRMATION_PENDING', 'PAYMENT_PENDING',
 ]);
 export const CLOSERS = new Set(['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER']);
+// Open steps the office can take a job back from (mirrors the backend's
+// OFFICE_TAKEBACK_STATUSES). After the work is done it is closed or paid instead.
+const TAKEBACK = new Set([
+  'ACCEPTED', 'APPOINTMENT_SCHEDULED', 'RESCHEDULED', 'CUSTOMER_UNAVAILABLE', 'TECHNICIAN_EN_ROUTE', 'TECHNICIAN_ARRIVED',
+  'INSPECTION_STARTED', 'INSPECTION_COMPLETED', 'ESTIMATE_PENDING', 'ESTIMATE_SHARED', 'AWAITING_CUSTOMER_APPROVAL',
+  'ESTIMATE_APPROVED', 'ESTIMATE_REJECTED', 'PARTS_PENDING', 'WORK_STARTED', 'WORK_IN_PROGRESS', 'ON_HOLD', 'REASSIGNMENT_REQUIRED',
+]);
 const OLD_JOB = 'Old / test job';
 const REASONS = [OLD_JOB, 'Customer not reachable', 'Customer cancelled on call', 'Duplicate booking', 'Work done outside the app'];
 
@@ -38,18 +45,34 @@ export function CloseJobPanel({ job }: { job: ServiceRequest }) {
   const client = useQueryClient();
 
   const reason = [preset, note.trim()].filter(Boolean).join(': ');
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: ['service-requests'] });
+    void client.invalidateQueries({ queryKey: ['service-request', job._id] });
+  };
   const close = useMutation({
     mutationFn: () => apiClient.post(`/service-requests/${job._id}/cancel`, { reason, notifyCustomer: tellCustomer }),
     onSuccess: () => {
       toast.success(`Job ${job.number} closed. It no longer shows as open in the apps.`);
       setOpen(false);
-      void client.invalidateQueries({ queryKey: ['service-requests'] });
-      void client.invalidateQueries({ queryKey: ['service-request', job._id] });
+      refresh();
     },
     onError: (err) => toast.error(apiErrorMessage(err, 'Could not close this job.')),
   });
 
-  const canClose = CLOSABLE.has(job.status) && !!me && CLOSERS.has(me.role);
+  const decide = useMutation({
+    mutationFn: (decision: 'RELEASE' | 'KEEP') => apiClient.post(`/service-requests/${job._id}/quit/decision`, { decision }),
+    onSuccess: (_res, decision) => {
+      toast.success(decision === 'RELEASE'
+        ? `Job ${job.number} taken back. Assign it to someone else from this page.`
+        : `Job ${job.number} stays with the technician. They have been told.`);
+      refresh();
+    },
+    onError: (err) => toast.error(apiErrorMessage(err, 'Could not answer the request.')),
+  });
+
+  const isDecider = !!me && CLOSERS.has(me.role);
+  const canTakeBack = TAKEBACK.has(job.status);
+  const canClose = CLOSABLE.has(job.status) && isDecider;
   if (!job.quitRequest && !canClose) return null;
 
   return (
@@ -60,7 +83,27 @@ export function CloseJobPanel({ job }: { job: ServiceRequest }) {
           <div>
             <p className="font-bold text-amber-900">The technician asked to be taken off this job</p>
             <p className="mt-0.5 text-amber-800">&ldquo;{job.quitRequest.reason}&rdquo; · {timeAgo(job.quitRequest.at)}</p>
-            <p className="mt-1 text-xs text-amber-700">Reassign it to someone else, or close it below.</p>
+            {isDecider ? (
+              <>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {canTakeBack && (
+                    <ActionButton tone="orange" size="sm" icon={<Undo2 className="h-3.5 w-3.5" />} loading={decide.isPending && decide.variables === 'RELEASE'} disabled={decide.isPending} onClick={() => decide.mutate('RELEASE')}>
+                      Approve: take job back
+                    </ActionButton>
+                  )}
+                  <ActionButton tone="outline" size="sm" icon={<UserCheck className="h-3.5 w-3.5" />} loading={decide.isPending && decide.variables === 'KEEP'} disabled={decide.isPending} onClick={() => decide.mutate('KEEP')}>
+                    Decline: keep with technician
+                  </ActionButton>
+                </div>
+                <p className="mt-2 text-xs text-amber-700">
+                  {canTakeBack
+                    ? 'Taking it back removes it from the technician\'s open jobs; then assign it to someone else. Or close the job below.'
+                    : 'The work on this job is already done, so it can\'t be handed back. Collect the payment, or close the job below.'}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-xs text-amber-700">An admin or the branch manager will take it back or keep it with the technician.</p>
+            )}
           </div>
         </div>
       )}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { LogOut, UserCircle, Sparkles, ChevronDown, HelpCircle, BellRing, Bell, CheckCheck, Sunrise, Sun, Moon } from 'lucide-react';
@@ -30,6 +31,14 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+// Where a click on a bell item goes: the job it is about, else the page
+// that lists that kind of item (older alerts saved no job id).
+function notificationTarget(n: { triggerKey: string; serviceRequestId?: string }): string | null {
+  if (n.serviceRequestId) return `/dashboard/service-requests/${n.serviceRequestId}`;
+  if (n.triggerKey.startsWith('JOB_') || n.triggerKey.startsWith('SERVICE_REQUEST_')) return '/dashboard/service-requests';
+  return null;
+}
+
 export function AdminNavbar() {
   const { data: me } = useMe();
   const { theme, setTheme, isBeautyMode } = useBeautyMode();
@@ -40,6 +49,7 @@ export function AdminNavbar() {
   const { data: unreadCount } = useUnreadCount();
   const { data: notifications } = useNotifications();
   const markRead = useMarkNotificationRead();
+  const router = useRouter();
 
   // Ticks off the wall clock (an external system), not derived from
   // props/state — a genuine effect+timer subscription, refreshed every
@@ -231,6 +241,11 @@ export function AdminNavbar() {
                         key={n._id}
                         onClick={() => {
                           if (!n.readAt) markRead.mutate(n._id);
+                          const target = notificationTarget(n);
+                          if (target) {
+                            setNotifOpen(false);
+                            router.push(target);
+                          }
                         }}
                         className={`flex w-full items-start gap-2 px-3 py-2.5 text-left text-xs transition-colors hover:bg-slate-900/5 ${!n.readAt ? 'bg-[#3e8914]/5' : ''}`}
                       >
