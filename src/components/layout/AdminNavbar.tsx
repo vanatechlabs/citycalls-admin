@@ -18,7 +18,7 @@ const THEME_OPTIONS: { value: AdminTheme; label: string; icon: typeof Sun; activ
     value: 'beauty',
     label: 'Beauty',
     icon: Sparkles,
-    activeClass: 'bg-gradient-to-r from-[#e6b84f] to-[#c9973a] !text-[#17130d] shadow-[0_6px_18px_-8px_rgba(212,169,74,0.9)]',
+    activeClass: 'bg-linear-to-r from-[#e6b84f] to-[#c9973a] text-[#17130d]! shadow-[0_6px_18px_-8px_rgba(212,169,74,0.9)]',
   },
 ];
 
@@ -89,9 +89,9 @@ export function AdminNavbar() {
 
   return (
     <header
-      className={`relative z-30 flex h-[62px] shrink-0 items-center gap-4 px-4 sm:px-6 border-b transition-colors ${
+      className={`relative z-30 flex h-15.5 shrink-0 items-center gap-4 px-4 sm:px-6 border-b transition-colors ${
         isBeautyMode
-          ? 'beauty-chrome !bg-[#16120c] border-[#3a3020] text-[#f3ead8]'
+          ? 'beauty-chrome bg-[#16120c]! border-[#3a3020] text-[#f3ead8]'
           : 'bg-white/90 backdrop-blur-xl border-slate-200/80 text-slate-800 shadow-xs'
       }`}
     >
@@ -140,7 +140,7 @@ export function AdminNavbar() {
             className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
               theme === value
                 ? activeClass
-                : isBeautyMode ? '!text-[#f3ead8]/70 hover:!text-[#f3ead8] hover:bg-[#d4a94a]/10' : 'text-[#0F2854] hover:bg-[#DBEAFE]'
+                : isBeautyMode ? 'text-[#f3ead8]/70! hover:text-[#f3ead8]! hover:bg-[#d4a94a]/10' : 'text-[#0F2854] hover:bg-[#DBEAFE]'
             }`}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -207,7 +207,7 @@ export function AdminNavbar() {
           >
             <Bell size={18} className={iconColorClass} />
             {bellBadgeCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-gradient-to-r from-red-500 to-rose-600 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-semibold shadow-lg">
+              <span className="absolute -top-1 -right-1 bg-linear-to-r from-red-500 to-rose-600 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-semibold shadow-lg">
                 {bellBadgeCount > 9 ? '9+' : bellBadgeCount}
               </span>
             )}
@@ -231,7 +231,7 @@ export function AdminNavbar() {
                     </span>
                   )}
                 </div>
-                <div className="max-h-[24rem] overflow-y-auto">
+                <div className="max-h-96 overflow-y-auto">
                   {!notifications || notifications.length === 0 ? (
                     <p className="px-3 py-4 text-xs font-medium text-slate-500">Nothing new right now.</p>
                   ) : (
@@ -279,9 +279,9 @@ export function AdminNavbar() {
             }`}
           >
             {/* Avatar */}
-            <div className="relative flex-shrink-0">
+            <div className="relative shrink-0">
               <div
-                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border-2 flex-shrink-0 flex items-center justify-center shadow-xs bg-white ${
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border-2 shrink-0 flex items-center justify-center shadow-xs bg-white ${
                   isBeautyMode ? 'border-[#3a3020]' : 'border-slate-200'
                 }`}
               >
@@ -322,7 +322,7 @@ export function AdminNavbar() {
                 onClick={() => setMenuOpen(false)}
               />
               <div className="whitespace-nowrap absolute right-0 top-full mt-2 w-52 bg-white border border-slate-200 shadow-2xl rounded-xl overflow-hidden z-50">
-                <div className="px-4 py-3 bg-gradient-to-r from-slate-50 to-white border-b border-slate-200">
+                <div className="px-4 py-3 bg-linear-to-r from-slate-50 to-white border-b border-slate-200">
                   <p className="text-[10px] text-slate-500 font-medium">Admin Panel</p>
                   <p className="text-[12px] font-bold text-slate-800 truncate">{displayName}</p>
                   <p className="text-[10px] text-slate-400 truncate mt-0.5">{me?.email || me?.mobile}</p>
