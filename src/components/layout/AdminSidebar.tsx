@@ -108,7 +108,7 @@ import {
 import { useRegistrationServices, useUnreadRegistrations } from '@/lib/hooks/useRegistrations';
 import { useEnquiryPendingCounts, type EnquiryType } from '@/lib/hooks/useEnquiries';
 import {
-  ALL_CATEGORIES, HELP_NOW_CALL_SERVICES, helpNowCallListPath, registrationListPath, SIDEBAR_STAGE_SLUGS, STAGE_TITLE,
+  ALL_CATEGORIES, HELP_NOW_CALL_SERVICES, helpNowCallListPath, higlowCallListPath, registrationListPath, SIDEBAR_STAGE_SLUGS, STAGE_TITLE,
 } from '@/lib/registrations/constants';
 import { displayCategoryName } from '@/lib/registrations/format';
 import { useBeautyMode, type AdminTheme } from '@/lib/hooks/useBeautyMode';
@@ -184,6 +184,15 @@ const helpNowCallItems: NavItem[] = [
   module: 'customers',
   children: SIDEBAR_STAGE_SLUGS.map((stage) => ({ title: STAGE_TITLE[stage], url: helpNowCallListPath(slug, stage) })),
 }));
+
+// HiGlow Call Section: HiGlow salon bookings, New / Active / Pending / … lists.
+const HIGLOW_ALL_TITLE = 'All HiGlow Calls';
+const higlowCallItems: NavItem[] = [{
+  title: HIGLOW_ALL_TITLE,
+  icon: Sparkles,
+  module: 'customers',
+  children: SIDEBAR_STAGE_SLUGS.map((stage) => ({ title: STAGE_TITLE[stage], url: higlowCallListPath(stage) })),
+}];
 
 export const navItems: { group: string; items: NavItem[] }[] = [
   {
@@ -337,6 +346,11 @@ export const navItems: { group: string; items: NavItem[] }[] = [
     // Help Now website bookings (calls with category "Help Now"), per service.
     group: 'Help Now Call Section',
     items: helpNowCallItems,
+  },
+  {
+    // HiGlow (beauty & salon, higlow.in) website bookings — calls with category "HiGlow".
+    group: 'HiGlow Call Section',
+    items: higlowCallItems,
   },
   {
     // Phone calls that only asked about a service (name, mobile, service, source).
@@ -703,6 +717,19 @@ function AdminSidebarContent() {
               ),
             };
           }),
+        }
+        : group
+    )
+    // HiGlow Call Section: unread HiGlow calls, and unread New ones on "New Call".
+    .map((group) =>
+      group.group === 'HiGlow Call Section'
+        ? {
+          ...group,
+          items: group.items.map((item) => ({
+            ...item,
+            badge: unread?.higlow?.total,
+            children: item.children?.map((child) => (child.title === STAGE_TITLE.new ? { ...child, badge: unread?.higlow?.newTotal } : child)),
+          })),
         }
         : group
     )

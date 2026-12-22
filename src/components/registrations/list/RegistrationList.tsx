@@ -7,10 +7,10 @@ import Swal from 'sweetalert2';
 
 import {
   fetchRegistrationPage, useBulkDeleteRegistrations, useDeleteRegistration, useMarkRegistrationsViewed, useRegistrations,
-  useRegistrationServices, useRegistrationStats, Registration, RegistrationFilters,
+  useHiGlowServices, useRegistrationServices, useRegistrationStats, Registration, RegistrationFilters,
 } from '@/lib/hooks/useRegistrations';
 import {
-  ALL_CATEGORIES, HELP_NOW_CALL_SERVICES, helpNowCallListPath, registrationListPath, STAGE_BY_SLUG, STAGE_PART_PENDING, STAGE_TITLE, StageSlug,
+  ALL_CATEGORIES, HELP_NOW_CALL_SERVICES, helpNowCallListPath, higlowCallListPath, registrationListPath, STAGE_BY_SLUG, STAGE_PART_PENDING, STAGE_TITLE, StageSlug,
 } from '@/lib/registrations/constants';
 import { downloadRegistrationsCsv } from '@/lib/registrations/exportCsv';
 import { todayISO, toISODate } from '@/lib/registrations/format';
@@ -65,11 +65,14 @@ interface RegistrationListProps {
   stageSlug: StageSlug;
   // Help Now Call Section: Help Now bookings only, one list per service.
   helpNow?: boolean;
+  // HiGlow Call Section: HiGlow salon bookings (categorySlug "all").
+  higlow?: boolean;
 }
 
 // One component behind every /registrations/list/[category]/[stage] page,
-// and every /help-now-calls/list/[service]/[stage] page.
-export function RegistrationList({ categorySlug, stageSlug, helpNow = false }: RegistrationListProps) {
+// every /help-now-calls/list/[service]/[stage] page and every
+// /higlow-calls/list/[stage] page.
+export function RegistrationList({ categorySlug, stageSlug, helpNow = false, higlow = false }: RegistrationListProps) {
   const router = useRouter();
   const stage = STAGE_BY_SLUG[stageSlug];
   const partPending = STAGE_PART_PENDING[stageSlug];
@@ -88,18 +91,30 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false }: R
   // Registrations store the category by its menu name, so resolve the URL's
   // slug to the menu first — and hold the queries until that's known.
   const { data: menus = [], isLoading: menusLoading } = useRegistrationServices();
+  const { data: higlowMenu = [] } = useHiGlowServices({ enabled: higlow });
   const isAll = categorySlug === ALL_CATEGORIES;
   const menu = isAll || helpNow ? undefined : menus.find((m) => m.slug === categorySlug);
   const helpNowService = helpNow && !isAll ? HELP_NOW_CALL_SERVICES.find((s) => s.slug === categorySlug) : undefined;
   const categoryReady = isAll || (helpNow ? !!helpNowService : !!menu);
-  const categoryName = helpNow
-    ? (isAll ? 'All Help Now Calls' : helpNowService?.name ?? '')
-    : (isAll ? 'All Categories' : menu?.name ?? '');
-  const listPath = (stage: StageSlug) => (helpNow ? helpNowCallListPath(categorySlug, stage) : registrationListPath(categorySlug, stage));
+  const categoryName = higlow
+    ? 'All HiGlow Calls'
+    : helpNow
+      ? (isAll ? 'All Help Now Calls' : helpNowService?.name ?? '')
+      : (isAll ? 'All Categories' : menu?.name ?? '');
+  const listPath = (stage: StageSlug) =>
+    (higlow ? higlowCallListPath(stage) : helpNow ? helpNowCallListPath(categorySlug, stage) : registrationListPath(categorySlug, stage));
 
-  // Help Now calls are matched by service name (the service filter on "All"
-  // carries the name too); City Calls' "All Categories" leaves them out.
-  const apiFilters: RegistrationFilters = helpNow
+  // Help Now and HiGlow calls are matched by service name (the service filter
+  // carries the name); City Calls' "All Categories" leaves them out.
+  const apiFilters: RegistrationFilters = higlow
+    ? {
+      q: debouncedSearch || undefined,
+      source: filters.source || undefined,
+      website: 'HIGLOW',
+      serviceName: filters.serviceId || undefined,
+      ...dateRange(filters),
+    }
+    : helpNow
     ? {
       q: debouncedSearch || undefined,
       source: filters.source || undefined,
@@ -135,7 +150,9 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false }: R
     ids.forEach((id) => sentViewedIds.current.add(id));
     markViewed(ids);
   }, [unreadIds, markViewed]);
-  const serviceOptions = helpNow
+  const serviceOptions = higlow
+    ? higlowMenu.flatMap((c) => c.services.map((s) => ({ id: s.name, name: s.name })))
+    : helpNow
     ? (isAll ? HELP_NOW_CALL_SERVICES.map((s) => ({ id: s.name, name: s.name })) : [])
     : (menu ? [menu] : menus).flatMap((m) => m.services.map((s) => ({ id: s.id, name: s.name })));
 
@@ -202,7 +219,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false }: R
         all.push(...result.items);
         if (all.length >= result.total || result.items.length === 0) break;
       }
-      downloadRegistrationsCsv(all, `${helpNow ? 'helpnow_' : ''}${categorySlug}_${stageSlug}_registrations_${todayISO()}.csv`);
+      downloadRegistrationsCsv(all, `${higlow ? 'higlow_' : helpNow ? 'helpnow_' : ''}${categorySlug}_${stageSlug}_registrations_${todayISO()}.csv`);
     } catch {
       void Swal.fire({ icon: 'error', title: 'Export failed' });
     } finally {
@@ -270,8 +287,8 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false }: R
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
             onView={(row) => router.push(`/dashboard/registrations/${row._id}`)}
-            onEdit={helpNow ? undefined : (row) => router.push(`/dashboard/registrations/${row._id}/edit`)}
-            showPayment={helpNow}
+            onEdit={helpNow || higlow ? undefined : (row) => router.push(`/dashboard/registrations/${row._id}/edit`)}
+            showPayment={helpNow || higlow}
             onChangeStatus={handleChangeStatus}
             onDelete={handleDelete}
           />

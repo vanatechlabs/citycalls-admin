@@ -115,8 +115,8 @@ export interface RegistrationFilters {
   serviceCategory?: string;
   // Exact service (Help Now Call Section).
   serviceName?: string;
-  // CITY_CALLS leaves Help Now calls out; HELP_NOW shows only them.
-  website?: 'CITY_CALLS' | 'HELP_NOW';
+  // CITY_CALLS leaves Help Now and HiGlow calls out; HELP_NOW / HIGLOW shows only that site's.
+  website?: 'CITY_CALLS' | 'HELP_NOW' | 'HIGLOW';
   serviceId?: string;
   from?: string;
   to?: string;
@@ -233,6 +233,25 @@ export function useRegistrationServices() {
   });
 }
 
+// HiGlow's service menu (from the public HiGlow API) — the service filter in HiGlow Call Section.
+export interface HiGlowMenuCategory {
+  slug: string;
+  name: string;
+  services: { slug: string; name: string; price: number; duration: number; atHome: boolean }[];
+}
+
+export function useHiGlowServices(options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: ['higlow-services'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiSuccessEnvelope<{ categories: HiGlowMenuCategory[] }>>('/public/websites/higlow/services', { skipGlobalToast: true });
+      return res.data.data.categories;
+    },
+    staleTime: 60 * 60 * 1000,
+    enabled: options.enabled ?? true,
+  });
+}
+
 export function useCreateRegistration() {
   const queryClient = useQueryClient();
   return useMutation<Registration, AxiosError<ApiErrorEnvelope>, RegistrationInput>({
@@ -292,6 +311,8 @@ export interface UnreadRegistrations {
   newByCategory: Record<string, number>;
   // Help Now Call Section, per service name (the City Calls counts above leave these out).
   helpNow?: { total: number; byService: Record<string, number>; newTotal: number; newByService: Record<string, number> };
+  // HiGlow Call Section, same shape.
+  higlow?: { total: number; byService: Record<string, number>; newTotal: number; newByService: Record<string, number> };
   // Newest unread first (popup).
   latest: UnreadRegistration[];
 }

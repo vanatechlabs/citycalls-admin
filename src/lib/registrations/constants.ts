@@ -109,9 +109,21 @@ export function helpNowCallListPath(serviceSlug: string = ALL_CATEGORIES, stage:
 
 export const isHelpNowCall = (r: { serviceCategory?: string }) => r.serviceCategory === HELP_NOW_CATEGORY;
 
-// A call's own list (Back / breadcrumb): Help Now calls go to their service's list.
+// ─── HiGlow Call Section: /dashboard/higlow-calls/list/[stage] ──────────────
+// HiGlow (beauty & salon, higlow.in) bookings are calls with category "HiGlow".
+export const HIGLOW_CATEGORY = 'HiGlow';
+
+export function higlowCallListPath(stage: StageSlug = 'new') {
+  return `/dashboard/higlow-calls/list/${stage}`;
+}
+
+export const isHiGlowCall = (r: { serviceCategory?: string }) => r.serviceCategory === HIGLOW_CATEGORY;
+
+// A call's own list (Back / breadcrumb): Help Now calls go to their service's
+// list, HiGlow calls to HiGlow Call Section.
 export function callListPathFor(r: { serviceCategory?: string; serviceName: string; status: RegistrationStatus; partPending?: boolean }, categorySlug: string) {
   const stage = stageSlugOf(r.status, r.partPending);
+  if (isHiGlowCall(r)) return higlowCallListPath(stage);
   if (isHelpNowCall(r)) {
     const service = HELP_NOW_CALL_SERVICES.find((s) => s.name === r.serviceName);
     return helpNowCallListPath(service?.slug ?? ALL_CATEGORIES, stage);

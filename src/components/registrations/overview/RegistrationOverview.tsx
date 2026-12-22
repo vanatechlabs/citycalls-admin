@@ -8,7 +8,7 @@ import {
 
 import { useEffect } from 'react';
 import { useMarkRegistrationViewed, useRegistrationServices, Registration, RegistrationPayment } from '@/lib/hooks/useRegistrations';
-import { ALL_CATEGORIES, callListPathFor, callMoves, isHelpNowCall, moveMeta, PAYMENT_META, STATUS_META } from '@/lib/registrations/constants';
+import { ALL_CATEGORIES, callListPathFor, callMoves, isHelpNowCall, isHiGlowCall, moveMeta, PAYMENT_META, STATUS_META } from '@/lib/registrations/constants';
 import { formatDate, formatTime, resolveMediaUrl } from '@/lib/registrations/format';
 import { SourceBadge, StatusBadge } from '../shared/StatusBadge';
 import { useStageTransition } from '../shared/useStageTransition';
@@ -101,8 +101,10 @@ export function RegistrationOverview({ registration: r }: { registration: Regist
   // Back goes to this registration's own category + stage list.
   const { data: menus = [] } = useRegistrationServices();
   const categorySlug = menus.find((m) => m.name === r.serviceCategory)?.slug ?? ALL_CATEGORIES;
-  // Help Now calls belong to Help Now Call Section, and come from the website (not edited here).
-  const helpNow = isHelpNowCall(r);
+  // Help Now / HiGlow calls belong to their own call sections, and come from
+  // the website (not edited here).
+  const higlow = isHiGlowCall(r);
+  const helpNow = isHelpNowCall(r) || higlow;
   const listPath = callListPathFor(r, categorySlug);
 
   return (
@@ -150,7 +152,7 @@ export function RegistrationOverview({ registration: r }: { registration: Regist
                 </button>
               ))}
               <span className="border border-[#3e8914]/30 bg-[#3e8914]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#23471d]">
-                {helpNow ? 'Help Now Call' : `${r.serviceCategory ?? 'Service'} Call`}
+                {higlow ? 'HiGlow Call' : helpNow ? 'Help Now Call' : `${r.serviceCategory ?? 'Service'} Call`}
               </span>
             </div>
           }
@@ -286,7 +288,7 @@ export function RegistrationOverview({ registration: r }: { registration: Regist
             <SectionHeading>Booking Details</SectionHeading>
             <DetailTable>
               <tr>
-                <Th>Tasks</Th>
+                <Th>{higlow ? 'Visit' : 'Tasks'}</Th>
                 <Td colSpan={3}>
                   {r.issues.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">{r.issues.map((task) => <Chip key={task}>{task}</Chip>)}</div>
