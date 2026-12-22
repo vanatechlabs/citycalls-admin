@@ -11,6 +11,7 @@ import { Pencil, Trash2, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useServiceRequests, stageForStatus, useDeleteServiceRequest } from '@/lib/hooks/useServiceRequests';
+import { CloseOldJobsPanel } from '@/components/service-requests/CloseOldJobsPanel';
 
 export default function ServiceRequestsPage() {
   return (
@@ -72,6 +73,9 @@ function ServiceRequestsPageContent() {
       ) : (
         <>
           {/* <p className="text-sm text-muted-foreground">{tickets?.length ?? 0} service requests</p> */}
+          <div className="flex justify-end">
+            <CloseOldJobsPanel tickets={tickets ?? []} />
+          </div>
           <DataTable
             data={visibleTickets}
             pageSize={10}

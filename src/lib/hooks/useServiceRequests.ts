@@ -49,6 +49,9 @@ export interface ServiceRequestCustomerProduct {
 
 export interface ServiceRequest {
   vendorTechnicianUserId?: string;
+  /** The technician asked the office to take this accepted job back. */
+  quitRequest?: { reason: string; at: string; byUserId?: string };
+  cancelReason?: string;
   bookingPrice?: { mode: 'FIXED' | 'HOURLY' | 'ESTIMATE'; unitPrice: number; hours: number; helpers: number; total: number; subtotal?: number; taxBreakup?: { cgst: number; sgst: number; igst: number } };
   _id: string;
   number: string;

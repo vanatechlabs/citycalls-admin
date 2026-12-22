@@ -1,6 +1,7 @@
 'use client';
 import { GateAccessStatus } from '@/components/service-requests/GateAccessStatus';
 import { VendorTechnicianAllocation } from '@/components/service-requests/VendorTechnicianAllocation';
+import { CloseJobPanel } from '@/components/service-requests/CloseJobPanel';
 
 import { use } from 'react';
 import { useRouter } from 'next/navigation';
@@ -171,6 +172,11 @@ export default function ServiceRequestDetailPage({ params }: { params: Promise<{
           </CardContent>
         </Card>
       )}
+
+      {isCancelled && ticket.cancelReason && (
+        <p className="-mt-3 text-sm text-red-700">Reason: {ticket.cancelReason}</p>
+      )}
+      <CloseJobPanel job={ticket} />
 
       <div className="grid gap-6 md:grid-cols-3">
         <div className="md:col-span-2 space-y-6">
