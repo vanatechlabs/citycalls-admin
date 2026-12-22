@@ -1,6 +1,6 @@
 import axios from 'axios';
 import Swal from 'sweetalert2';
-import { clearStoredTokens, getStoredRefreshToken, saveTokens } from './tokenStorage';
+import { clearStoredTokens, getStoredAccessToken, getStoredRefreshToken, saveTokens } from './tokenStorage';
 
 // Same dark, top-end, auto-dismissing toast used across the admin panel's
 // own pages (Roles, Staff, Navbar List, etc.) — replaces sonner so every
@@ -51,24 +51,48 @@ export function setAccessToken(token: string | undefined): void {
 
 let refreshInFlight: Promise<string | null> | null = null;
 
-// Several requests can 401 at once; they all wait on the same refresh call
-// (the backend rotates refresh tokens, so a second parallel refresh would fail).
-function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = getStoredRefreshToken();
-  if (!refreshToken) return Promise.resolve(null);
+// Only one tab refreshes at a time (Web Locks, where the browser has them):
+// the backend rotates refresh tokens, so two tabs refreshing with the same
+// token at once would end the login for one of them.
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request('citycalls_token_refresh', fn) as Promise<T>;
+  }
+  return fn();
+}
 
-  refreshInFlight ??= axios
-    .post<ApiSuccessEnvelope<{ accessToken: string; refreshToken: string }>>(`${API_BASE_URL}/auth/refresh`, { refreshToken })
-    .then((res) => {
+// Another tab already refreshed (its new pair is in storage): use that.
+function tokenRefreshedElsewhere(staleToken: string | undefined): string | null {
+  const stored = getStoredAccessToken();
+  return stored && stored !== staleToken ? stored : null;
+}
+
+// Several requests can 401 at once; they all wait on the same refresh call.
+// staleToken: the access token the failed request was sent with.
+function refreshAccessToken(staleToken: string | undefined): Promise<string | null> {
+  refreshInFlight ??= withRefreshLock(async () => {
+    const already = tokenRefreshedElsewhere(staleToken);
+    if (already) {
+      setAccessToken(already);
+      return already;
+    }
+    const refreshToken = getStoredRefreshToken();
+    if (!refreshToken) return null;
+    try {
+      const res = await axios.post<ApiSuccessEnvelope<{ accessToken: string; refreshToken: string }>>(`${API_BASE_URL}/auth/refresh`, { refreshToken });
       const { accessToken: nextAccess, refreshToken: nextRefresh } = res.data.data;
       saveTokens(nextAccess, nextRefresh);
       setAccessToken(nextAccess);
       return nextAccess;
-    })
-    .catch(() => null)
-    .finally(() => {
-      refreshInFlight = null;
-    });
+    } catch {
+      // Lost a race with another tab (browsers without Web Locks): it saved the new pair.
+      const latest = tokenRefreshedElsewhere(staleToken);
+      if (latest) setAccessToken(latest);
+      return latest;
+    }
+  }).finally(() => {
+    refreshInFlight = null;
+  });
   return refreshInFlight;
 }
 
@@ -113,7 +137,8 @@ apiClient.interceptors.response.use(
       // Expired access token → refresh once and replay the request.
       if (original && !original._retriedAfterRefresh) {
         original._retriedAfterRefresh = true;
-        const newToken = await refreshAccessToken();
+        const sentWith = String(original.headers?.Authorization ?? '').replace(/^Bearer\s+/, '') || undefined;
+        const newToken = await refreshAccessToken(sentWith);
         if (newToken) {
           original.headers.Authorization = `Bearer ${newToken}`;
           return apiClient(original);

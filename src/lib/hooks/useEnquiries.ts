@@ -6,9 +6,9 @@ const BASE_PATH = '/enquiries';
 // Help Now's "Book Now" form has its own backend (websites/help-now/quick-bookings).
 const HELP_NOW_PATH = '/websites/help-now/quick-bookings';
 
-// Enquiry Section: City Calls Quick Book and Contact page submissions, and
-// Help Now's quick bookings (kept in their own collection, same shape).
-export type EnquiryType = 'QUICK_BOOKING' | 'CONTACT' | 'HELP_NOW_QUICK_BOOKING';
+// Enquiry Section: City Calls Quick Book and Contact page submissions, HiGlow's
+// Quick Book, and Help Now's quick bookings (kept in their own collection, same shape).
+export type EnquiryType = 'QUICK_BOOKING' | 'CONTACT' | 'HIGLOW_QUICK_BOOKING' | 'HELP_NOW_QUICK_BOOKING';
 const pathFor = (type: EnquiryType) => (type === 'HELP_NOW_QUICK_BOOKING' ? HELP_NOW_PATH : BASE_PATH);
 export const ENQUIRY_STATUSES = ['PENDING', 'CONTACTED', 'RESOLVED'] as const;
 export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
@@ -43,7 +43,7 @@ export function useEnquiryPendingCounts(options?: { enabled?: boolean }) {
     queryKey: PENDING_COUNTS_KEY,
     queryFn: async (): Promise<Record<EnquiryType, number>> => {
       const [cityCalls, helpNow] = await Promise.all([
-        apiClient.get<ApiSuccessEnvelope<Record<'QUICK_BOOKING' | 'CONTACT', number>>>(`${BASE_PATH}/pending-counts`, { skipGlobalToast: true }),
+        apiClient.get<ApiSuccessEnvelope<Record<'QUICK_BOOKING' | 'CONTACT' | 'HIGLOW_QUICK_BOOKING', number>>>(`${BASE_PATH}/pending-counts`, { skipGlobalToast: true }),
         // A Help Now outage shouldn't hide the City Calls badges.
         apiClient
           .get<ApiSuccessEnvelope<{ pending: number }>>(`${HELP_NOW_PATH}/pending-count`, { skipGlobalToast: true })

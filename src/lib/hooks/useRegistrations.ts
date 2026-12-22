@@ -115,6 +115,8 @@ export interface RegistrationFilters {
   serviceCategory?: string;
   // Exact service (Help Now Call Section).
   serviceName?: string;
+  // HiGlow Call Section: one menu category (e.g. "Facials & Skin Care").
+  serviceGroup?: string;
   // CITY_CALLS leaves Help Now and HiGlow calls out; HELP_NOW / HIGLOW shows only that site's.
   website?: 'CITY_CALLS' | 'HELP_NOW' | 'HIGLOW';
   serviceId?: string;
@@ -311,7 +313,7 @@ export interface UnreadRegistrations {
   newByCategory: Record<string, number>;
   // Help Now Call Section, per service name (the City Calls counts above leave these out).
   helpNow?: { total: number; byService: Record<string, number>; newTotal: number; newByService: Record<string, number> };
-  // HiGlow Call Section, same shape.
+  // HiGlow Call Section, per menu category (byService is keyed by category name).
   higlow?: { total: number; byService: Record<string, number>; newTotal: number; newByService: Record<string, number> };
   // Newest unread first (popup).
   latest: UnreadRegistration[];

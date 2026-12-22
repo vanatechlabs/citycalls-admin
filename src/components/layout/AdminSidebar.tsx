@@ -105,7 +105,7 @@ import {
   Wallet,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useRegistrationServices, useUnreadRegistrations } from '@/lib/hooks/useRegistrations';
+import { useHiGlowServices, useRegistrationServices, useUnreadRegistrations } from '@/lib/hooks/useRegistrations';
 import { useEnquiryPendingCounts, type EnquiryType } from '@/lib/hooks/useEnquiries';
 import {
   ALL_CATEGORIES, HELP_NOW_CALL_SERVICES, helpNowCallListPath, higlowCallListPath, registrationListPath, SIDEBAR_STAGE_SLUGS, STAGE_TITLE,
@@ -186,13 +186,42 @@ const helpNowCallItems: NavItem[] = [
 }));
 
 // HiGlow Call Section: HiGlow salon bookings, New / Active / Pending / … lists.
+// One menu per HiGlow menu category (added at render time by
+// useHiGlowCallItems()), then "All Categories".
 const HIGLOW_ALL_TITLE = 'All HiGlow Calls';
 const higlowCallItems: NavItem[] = [{
   title: HIGLOW_ALL_TITLE,
-  icon: Sparkles,
+  label: 'All Categories',
+  icon: LayoutGrid,
   module: 'customers',
-  children: SIDEBAR_STAGE_SLUGS.map((stage) => ({ title: STAGE_TITLE[stage], url: higlowCallListPath(stage) })),
+  children: SIDEBAR_STAGE_SLUGS.map((stage) => ({ title: STAGE_TITLE[stage], url: higlowCallListPath(ALL_CATEGORIES, stage) })),
 }];
+
+// Admin → Website Section → HiGlow: [menu title, section key].
+export const HIGLOW_WEBSITE_MENUS: [string, string][] = [
+  ['Hero Carousel', 'hero'],
+  ['Quick Book', 'quickBook'],
+  ['Offers & Promotions', 'offers'],
+  ['Features', 'features'],
+  ['About', 'about'],
+  ['Popular Packages', 'packages'],
+  ['Our Services', 'priceList'],
+  ['Counters', 'stats'],
+  ['How It Works', 'howItWorks'],
+  ['Why Choose Us', 'whyChooseUs'],
+  ['Testimonials', 'testimonials'],
+  ['FAQ', 'faq'],
+  ['Marquee Strip', 'marquee'],
+  ['Parallax Banner', 'cta'],
+  ['Services & Prices', 'catalog'],
+  ['Location Pages', 'locations'],
+  ['Sub Location Pages', 'subLocations'],
+  ['Gallery', 'gallery'],
+  ['About Page', 'aboutPage'],
+  ['SEO & Meta Tags', 'seo'],
+  ['Site Settings', 'settings'],
+];
+export const higlowSectionPath = (key: string) => `/dashboard/website/higlow/${key}`;
 
 export const navItems: { group: string; items: NavItem[] }[] = [
   {
@@ -252,6 +281,14 @@ export const navItems: { group: string; items: NavItem[] }[] = [
           { title: 'Booking Steps', url: '/dashboard/website/help-now/booking-steps', module: 'marketing' },
           { title: 'Pricing Section', url: '/dashboard/website/help-now/pricing', module: 'marketing' },
         ],
+      },
+      {
+        // The whole HiGlow website (higlow.in), one editor per section.
+        title: 'HiGlow',
+        icon: Sparkles,
+        module: 'marketing',
+        childAccess: true,
+        children: HIGLOW_WEBSITE_MENUS.map(([title, key]) => ({ title, url: higlowSectionPath(key), module: 'marketing' })),
       },
     ],
   },
@@ -375,6 +412,7 @@ export const navItems: { group: string; items: NavItem[] }[] = [
       { title: 'Quick Booking', url: '/dashboard/enquiries/quick-booking', icon: Zap, module: 'leads' },
       { title: 'Contact Enquiry', url: '/dashboard/enquiries/contact', icon: Mail, module: 'leads' },
       { title: 'Help Now Booking', url: '/dashboard/enquiries/helpnow-booking', icon: HelpCircle, module: 'leads' },
+      { title: 'HiGlow Quick Booking', url: '/dashboard/enquiries/higlow-quick-booking', icon: Sparkles, module: 'leads' },
     ],
   },
   {
@@ -542,11 +580,30 @@ export function useRegistrationCategoryItems(): NavItem[] {
   }));
 }
 
+// HiGlow Call Section: one menu per HiGlow menu category (Admin → HiGlow →
+// Services & Prices), with unread badges; "All Categories" is the static item.
+export function useHiGlowCallItems(): NavItem[] {
+  const { data: categories = [] } = useHiGlowServices();
+  const { data: unread } = useUnreadRegistrations();
+  return categories.map((category) => ({
+    title: category.name,
+    icon: Sparkles,
+    module: 'customers',
+    badge: unread?.higlow?.byService[category.name],
+    children: SIDEBAR_STAGE_SLUGS.map((stage) => ({
+      title: STAGE_TITLE[stage],
+      url: higlowCallListPath(category.slug, stage),
+      badge: stage === 'new' ? unread?.higlow?.newByService[category.name] : undefined,
+    })),
+  }));
+}
+
 // Enquiry Section menu → which pending count its badge shows.
 const ENQUIRY_BADGE: Record<string, EnquiryType> = {
   'Quick Booking': 'QUICK_BOOKING',
   'Contact Enquiry': 'CONTACT',
   'Help Now Booking': 'HELP_NOW_QUICK_BOOKING',
+  'HiGlow Quick Booking': 'HIGLOW_QUICK_BOOKING',
 };
 
 // Red pill with white count, e.g. unread registrations in a category.
@@ -686,6 +743,7 @@ function AdminSidebarContent() {
   const { state: sidebarState, toggleSidebar, setOpen: setSidebarOpen } = useSidebar();
   const collapsed = sidebarState === 'collapsed';
   const registrationCategoryItems = useRegistrationCategoryItems();
+  const higlowCallCategoryItems = useHiGlowCallItems();
   const { data: unread } = useUnreadRegistrations();
   const { data: pendingEnquiries } = useEnquiryPendingCounts({ enabled: usePermission('leads', 'view') });
   // Menu Access (set by Super Admin per user): only the chosen menus show.
@@ -695,6 +753,9 @@ function AdminSidebarContent() {
   const groups = navItems
     .map((group) =>
       group.group === 'Service Call Section' ? { ...group, items: [...group.items, ...registrationCategoryItems] } : group
+    )
+    .map((group) =>
+      group.group === 'HiGlow Call Section' ? { ...group, items: [...higlowCallCategoryItems, ...group.items] } : group
     )
     .map((group) =>
       group.group === 'Enquiry Section'
@@ -725,11 +786,15 @@ function AdminSidebarContent() {
       group.group === 'HiGlow Call Section'
         ? {
           ...group,
-          items: group.items.map((item) => ({
-            ...item,
-            badge: unread?.higlow?.total,
-            children: item.children?.map((child) => (child.title === STAGE_TITLE.new ? { ...child, badge: unread?.higlow?.newTotal } : child)),
-          })),
+          items: group.items.map((item) =>
+            item.title === HIGLOW_ALL_TITLE
+              ? {
+                ...item,
+                badge: unread?.higlow?.total,
+                children: item.children?.map((child) => (child.title === STAGE_TITLE.new ? { ...child, badge: unread?.higlow?.newTotal } : child)),
+              }
+              : item
+          ),
         }
         : group
     )

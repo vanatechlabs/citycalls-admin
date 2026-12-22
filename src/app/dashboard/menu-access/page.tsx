@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { CheckSquare, Info, ListChecks, Save, Search, ShieldCheck, Square, UserRound } from 'lucide-react';
 import Swal from 'sweetalert2';
 
-import { menuAccessSet, menuKey, navItems, useRegistrationCategoryItems } from '@/components/layout/AdminSidebar';
+import { menuAccessSet, menuKey, navItems, useHiGlowCallItems, useRegistrationCategoryItems } from '@/components/layout/AdminSidebar';
 import { useMe } from '@/lib/hooks/useAuth';
 import { User, useUpdateMenuAccess, useUsers } from '@/lib/hooks/useUsers';
 
@@ -160,6 +160,7 @@ export default function MenuAccessPage() {
   const { data: me } = useMe();
   const { data: users = [], isLoading } = useUsers();
   const registrationCategoryItems = useRegistrationCategoryItems();
+  const higlowCallItems = useHiGlowCallItems();
   const [selectedId, setSelectedId] = useState('');
   const [search, setSearch] = useState('');
 
@@ -170,13 +171,13 @@ export default function MenuAccessPage() {
       navItems.map((group) => ({
         group: group.group,
         // A dropdown like "Manage Admin User" lists each of its sub-menus separately.
-        items: [...group.items, ...(group.group === 'Service Call Section' ? registrationCategoryItems : [])].flatMap((item) =>
+        items: [...(group.group === 'HiGlow Call Section' ? higlowCallItems : []), ...group.items, ...(group.group === 'Service Call Section' ? registrationCategoryItems : [])].flatMap((item) =>
           item.childAccess
             ? (item.children ?? []).map((child) => ({ key: menuKey(group.group, child.title), title: child.title }))
             : [{ key: menuKey(group.group, item.title), title: item.title, label: item.label }]
         ),
       })),
-    [registrationCategoryItems]
+    [registrationCategoryItems, higlowCallItems]
   );
 
   const filteredUsers = users.filter((u) => `${u.name} ${u.role} ${u.mobile}`.toLowerCase().includes(search.trim().toLowerCase()));

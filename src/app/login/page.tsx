@@ -25,7 +25,8 @@ export default function LoginPage() {
   const router = useRouter();
   const login = useLogin();
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  // Ticked by default: the login lasts 7 days, in every tab, even after the browser is closed.
+  const [rememberMe, setRememberMe] = useState(true);
 
   const {
     register,
@@ -220,7 +221,7 @@ export default function LoginPage() {
                 htmlFor="remember"
                 className="ml-3 text-base text-gray-600 cursor-pointer select-none"
               >
-                Keep me logged in
+                Keep me logged in (7 days)
               </label>
             </div>
 

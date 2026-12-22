@@ -85,6 +85,13 @@ const CONFIG: Record<EnquiryType, { title: string; subtitle: string; noun: strin
     nounPlural: 'messages',
     searchPlaceholder: 'Search by name, email, phone number, reference no., subject or message...',
   },
+  HIGLOW_QUICK_BOOKING: {
+    title: 'HiGlow Quick Booking',
+    subtitle: 'Requests from the HiGlow website’s “Quick Book” form (home page and location pages) — call them back to book the visit.',
+    noun: 'booking',
+    nounPlural: 'bookings',
+    searchPlaceholder: 'Search by name, phone number, reference no., service or message...',
+  },
   HELP_NOW_QUICK_BOOKING: {
     title: 'Help Now Booking',
     subtitle: 'Requests from the Help Now website’s “Book Now” (Instant Booking) form — call them back to book the maid.',
@@ -281,7 +288,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
         ? [i + 1, e.referenceNo, e.name, `+91 ${e.phone}`, e.services.join(', '), e.message ?? '', e.page ? pageLabel(e.page) : '', STATUS_LABEL[e.status], formatDateTime(e.createdAt)]
         : [i + 1, e.referenceNo, e.name, e.email ?? '', `+91 ${e.phone}`, e.subject ?? '', e.message ?? '', STATUS_LABEL[e.status], formatDateTime(e.createdAt)]
     );
-    const fileName = type === 'HELP_NOW_QUICK_BOOKING' ? 'helpnow-bookings' : isQuick ? 'quick-bookings' : 'contact-enquiries';
+    const fileName = type === 'HELP_NOW_QUICK_BOOKING' ? 'helpnow-bookings' : type === 'HIGLOW_QUICK_BOOKING' ? 'higlow-quick-bookings' : isQuick ? 'quick-bookings' : 'contact-enquiries';
     downloadCsv(`${fileName}-${new Date().toISOString().slice(0, 10)}.csv`, header, rows);
     showSuccess(`Exported ${rows.length} ${rows.length === 1 ? config.noun : config.nounPlural}`);
   };

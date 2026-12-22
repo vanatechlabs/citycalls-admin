@@ -91,18 +91,19 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
   // Registrations store the category by its menu name, so resolve the URL's
   // slug to the menu first — and hold the queries until that's known.
   const { data: menus = [], isLoading: menusLoading } = useRegistrationServices();
-  const { data: higlowMenu = [] } = useHiGlowServices({ enabled: higlow });
+  const { data: higlowMenu = [], isLoading: higlowLoading } = useHiGlowServices({ enabled: higlow });
   const isAll = categorySlug === ALL_CATEGORIES;
+  const higlowCategory = higlow && !isAll ? higlowMenu.find((c) => c.slug === categorySlug) : undefined;
   const menu = isAll || helpNow ? undefined : menus.find((m) => m.slug === categorySlug);
   const helpNowService = helpNow && !isAll ? HELP_NOW_CALL_SERVICES.find((s) => s.slug === categorySlug) : undefined;
-  const categoryReady = isAll || (helpNow ? !!helpNowService : !!menu);
+  const categoryReady = isAll || (higlow ? !!higlowCategory : helpNow ? !!helpNowService : !!menu);
   const categoryName = higlow
-    ? 'All HiGlow Calls'
+    ? (isAll ? 'All HiGlow Calls' : higlowCategory?.name ?? '')
     : helpNow
       ? (isAll ? 'All Help Now Calls' : helpNowService?.name ?? '')
       : (isAll ? 'All Categories' : menu?.name ?? '');
   const listPath = (stage: StageSlug) =>
-    (higlow ? higlowCallListPath(stage) : helpNow ? helpNowCallListPath(categorySlug, stage) : registrationListPath(categorySlug, stage));
+    (higlow ? higlowCallListPath(categorySlug, stage) : helpNow ? helpNowCallListPath(categorySlug, stage) : registrationListPath(categorySlug, stage));
 
   // Help Now and HiGlow calls are matched by service name (the service filter
   // carries the name); City Calls' "All Categories" leaves them out.
@@ -111,6 +112,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
       q: debouncedSearch || undefined,
       source: filters.source || undefined,
       website: 'HIGLOW',
+      serviceGroup: higlowCategory?.name,
       serviceName: filters.serviceId || undefined,
       ...dateRange(filters),
     }
@@ -151,7 +153,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
     markViewed(ids);
   }, [unreadIds, markViewed]);
   const serviceOptions = higlow
-    ? higlowMenu.flatMap((c) => c.services.map((s) => ({ id: s.name, name: s.name })))
+    ? (higlowCategory ? [higlowCategory] : higlowMenu).flatMap((c) => c.services.map((s) => ({ id: s.name, name: s.name })))
     : helpNow
     ? (isAll ? HELP_NOW_CALL_SERVICES.map((s) => ({ id: s.name, name: s.name })) : [])
     : (menu ? [menu] : menus).flatMap((m) => m.services.map((s) => ({ id: s.id, name: s.name })));
@@ -228,17 +230,17 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
   }
 
   // A slug that isn't (or is no longer) a Navbar List menu / Help Now service.
-  if ((helpNow || !menusLoading) && !categoryReady) {
+  if ((higlow ? !higlowLoading : helpNow || !menusLoading) && !categoryReady) {
     return (
       <PageShell
         title={helpNow ? 'Service not found' : 'Category not found'}
-        description={helpNow ? `No Help Now service has the slug "${categorySlug}".` : `No active Navbar List menu has the slug "${categorySlug}".`}
+        description={higlow ? `No active HiGlow category has the slug "${categorySlug}".` : helpNow ? `No Help Now service has the slug "${categorySlug}".` : `No active Navbar List menu has the slug "${categorySlug}".`}
       >
         <Link
-          href={helpNow ? helpNowCallListPath(ALL_CATEGORIES, stageSlug) : registrationListPath(ALL_CATEGORIES, stageSlug)}
+          href={higlow ? higlowCallListPath(ALL_CATEGORIES, stageSlug) : helpNow ? helpNowCallListPath(ALL_CATEGORIES, stageSlug) : registrationListPath(ALL_CATEGORIES, stageSlug)}
           className="w-fit bg-[#3e8914] px-4 py-2 text-xs font-bold text-white hover:bg-[#347311]"
         >
-          {helpNow ? 'Open All Help Now Calls' : 'Open All Categories'}
+          {higlow ? 'Open All HiGlow Calls' : helpNow ? 'Open All Help Now Calls' : 'Open All Categories'}
         </Link>
       </PageShell>
     );
