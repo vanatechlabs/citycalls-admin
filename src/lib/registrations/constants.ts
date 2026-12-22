@@ -59,28 +59,30 @@ export const STATUS_TRANSITIONS: Record<RegistrationStatus, MoveStatus[]> = {
 
 // ─── List pages: /dashboard/registrations/list/[category]/[stage] ──────────
 // category is a Navbar List menu slug, or "all"; stage is one of STAGE_SLUGS.
-export type StageSlug = 'all' | 'new' | 'active' | 'pending' | 'reopen' | 'closed' | 'cancelled';
-export const STAGE_SLUGS: StageSlug[] = ['all', 'new', 'active', 'pending', 'reopen', 'closed', 'cancelled'];
+export type StageSlug = 'all' | 'new' | 'active' | 'pending' | 'pending-parts' | 'closed' | 'reopen' | 'cancelled';
+export const STAGE_SLUGS: StageSlug[] = ['all', 'new', 'active', 'pending', 'pending-parts', 'closed', 'reopen', 'cancelled'];
 // The sidebar lists every stage except "all" (that one is a tab on the page).
 export const SIDEBAR_STAGE_SLUGS: StageSlug[] = STAGE_SLUGS.filter((slug) => slug !== 'all');
 export const ALL_CATEGORIES = 'all';
 
 export const STAGE_BY_SLUG: Record<StageSlug, RegistrationStatus | undefined> = {
-  all: undefined, new: 'NEW', active: 'ACTIVE', pending: 'PENDING', reopen: 'REOPENED', closed: 'CLOSED', cancelled: 'CANCELLED',
+  all: undefined, new: 'NEW', active: 'ACTIVE', pending: 'PENDING', 'pending-parts': 'PENDING', reopen: 'REOPENED', closed: 'CLOSED', cancelled: 'CANCELLED',
 };
+// Pending calls are split: waiting for a spare part (Pending Parts Call) or not.
+export const STAGE_PART_PENDING: Partial<Record<StageSlug, boolean>> = { pending: false, 'pending-parts': true };
 const SLUG_BY_STATUS: Record<RegistrationStatus, StageSlug> = {
   NEW: 'new', ACTIVE: 'active', PENDING: 'pending', REOPENED: 'reopen', CLOSED: 'closed', CANCELLED: 'cancelled',
 };
 export const STAGE_TITLE: Record<StageSlug, string> = {
-  all: 'All Calls', new: 'New Call', active: 'Active Call', pending: 'Pending Call',
+  all: 'All Calls', new: 'New Call', active: 'Active Call', pending: 'Pending Call', 'pending-parts': 'Pending Parts Call',
   reopen: 'Reopen Call', closed: 'Closed Call', cancelled: 'Cancelled Call',
 };
 export const STAGE_TAB_LABEL: Record<StageSlug, string> = {
-  all: 'All', new: 'New', active: 'Active', pending: 'Pending', reopen: 'Reopen', closed: 'Closed', cancelled: 'Cancelled',
+  all: 'All', new: 'New', active: 'Active', pending: 'Pending', 'pending-parts': 'Pending Parts', reopen: 'Reopen', closed: 'Closed', cancelled: 'Cancelled',
 };
 
-export function stageSlugOf(status: RegistrationStatus): StageSlug {
-  return SLUG_BY_STATUS[status];
+export function stageSlugOf(status: RegistrationStatus, partPending = false): StageSlug {
+  return status === 'PENDING' && partPending ? 'pending-parts' : SLUG_BY_STATUS[status];
 }
 
 export function registrationListPath(categorySlug: string = ALL_CATEGORIES, stage: StageSlug = 'new') {
@@ -108,12 +110,13 @@ export function helpNowCallListPath(serviceSlug: string = ALL_CATEGORIES, stage:
 export const isHelpNowCall = (r: { serviceCategory?: string }) => r.serviceCategory === HELP_NOW_CATEGORY;
 
 // A call's own list (Back / breadcrumb): Help Now calls go to their service's list.
-export function callListPathFor(r: { serviceCategory?: string; serviceName: string; status: RegistrationStatus }, categorySlug: string) {
+export function callListPathFor(r: { serviceCategory?: string; serviceName: string; status: RegistrationStatus; partPending?: boolean }, categorySlug: string) {
+  const stage = stageSlugOf(r.status, r.partPending);
   if (isHelpNowCall(r)) {
     const service = HELP_NOW_CALL_SERVICES.find((s) => s.name === r.serviceName);
-    return helpNowCallListPath(service?.slug ?? ALL_CATEGORIES, stageSlugOf(r.status));
+    return helpNowCallListPath(service?.slug ?? ALL_CATEGORIES, stage);
   }
-  return registrationListPath(categorySlug, stageSlugOf(r.status));
+  return registrationListPath(categorySlug, stage);
 }
 
 // Payment badge on a Help Now call.
@@ -184,3 +187,26 @@ export const STATUS_META: Record<RegistrationStatus, {
     notePlaceholder: 'e.g. Customer no longer needs the service',
   },
 };
+
+// A move from the status popup / buttons: a status, or Pending Parts (a
+// Pending call waiting for a spare part — the Pending Parts Call list).
+export type CallMove = MoveStatus | 'PENDING_PARTS';
+
+const PENDING_PARTS_META = {
+  label: 'Pending Parts',
+  badge: 'border-amber-400 bg-amber-100 text-amber-800',
+  listTitle: 'Pending Parts Call',
+  button: 'bg-amber-500 hover:bg-amber-600',
+  action: 'Move to Pending Parts',
+  notePlaceholder: 'e.g. Compressor ordered, arriving Friday',
+};
+
+export const moveMeta = (move: CallMove) => (move === 'PENDING_PARTS' ? PENDING_PARTS_META : STATUS_META[move]);
+
+// Where a call can go next: its status moves, with Pending Parts beside
+// Pending — and a Pending call can switch between the two.
+export function callMoves(r: { status: RegistrationStatus; partPending?: boolean }): CallMove[] {
+  const moves: CallMove[] = STATUS_TRANSITIONS[r.status].flatMap((s): CallMove[] => (s === 'PENDING' ? ['PENDING', 'PENDING_PARTS'] : [s]));
+  if (r.status === 'PENDING') moves.unshift(r.partPending ? 'PENDING' : 'PENDING_PARTS');
+  return moves;
+}

@@ -8,7 +8,7 @@ import {
 
 import { useEffect } from 'react';
 import { useMarkRegistrationViewed, useRegistrationServices, Registration, RegistrationPayment } from '@/lib/hooks/useRegistrations';
-import { ALL_CATEGORIES, callListPathFor, isHelpNowCall, PAYMENT_META, STATUS_META, STATUS_TRANSITIONS } from '@/lib/registrations/constants';
+import { ALL_CATEGORIES, callListPathFor, callMoves, isHelpNowCall, moveMeta, PAYMENT_META, STATUS_META } from '@/lib/registrations/constants';
 import { formatDate, formatTime, resolveMediaUrl } from '@/lib/registrations/format';
 import { SourceBadge, StatusBadge } from '../shared/StatusBadge';
 import { useStageTransition } from '../shared/useStageTransition';
@@ -138,15 +138,15 @@ export function RegistrationOverview({ registration: r }: { registration: Regist
           action={
             <div className="flex items-center gap-2.5 print:hidden">
               {/* One button per status this call can move to (each asks for a note). */}
-              {STATUS_TRANSITIONS[r.status].map((target) => (
+              {callMoves(r).map((target) => (
                 <button
                   key={target}
                   type="button"
                   disabled={isPending}
                   onClick={() => void changeStatus(r, target)}
-                  className={`flex items-center gap-1.5 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-xs transition-colors disabled:opacity-60 ${STATUS_META[target].button}`}
+                  className={`flex items-center gap-1.5 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-xs transition-colors disabled:opacity-60 ${moveMeta(target).button}`}
                 >
-                  {STATUS_META[target].action}
+                  {moveMeta(target).action}
                 </button>
               ))}
               <span className="border border-[#3e8914]/30 bg-[#3e8914]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#23471d]">

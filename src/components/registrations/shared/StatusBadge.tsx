@@ -1,7 +1,7 @@
 import type { RegistrationStatus } from '@/lib/hooks/useRegistrations';
 import { STATUS_META } from '@/lib/registrations/constants';
 
-// partPending: a Pending call waiting for a spare part reads "Part Pending".
+// partPending: a Pending call waiting for a spare part reads "Pending Parts".
 export function StatusBadge({ status, partPending, size = 'sm' }: { status: RegistrationStatus; partPending?: boolean; size?: 'sm' | 'md' }) {
   const meta = STATUS_META[status];
   const part = status === 'PENDING' && partPending;
@@ -11,7 +11,7 @@ export function StatusBadge({ status, partPending, size = 'sm' }: { status: Regi
         size === 'md' ? 'px-2.5 py-1 text-[12px]' : 'px-1.5 py-0.5 text-[9.5px]'
       }`}
     >
-      {part ? 'Part Pending' : meta.label}
+      {part ? 'Pending Parts' : meta.label}
     </span>
   );
 }

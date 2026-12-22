@@ -5,7 +5,7 @@ import {
   ArrowRightLeft, Edit, Eye, StickyNote, Trash2, X,
 } from 'lucide-react';
 import type { Registration, RegistrationStatus } from '@/lib/hooks/useRegistrations';
-import { PAYMENT_META, STATUS_META, STATUS_TRANSITIONS } from '@/lib/registrations/constants';
+import { callMoves, PAYMENT_META, STATUS_META } from '@/lib/registrations/constants';
 import { formatDate, formatTime } from '@/lib/registrations/format';
 import { SourceBadge, StatusBadge } from '../shared/StatusBadge';
 
@@ -73,7 +73,7 @@ function NotesDialog({ row, onClose }: { row: Registration; onClose: () => void 
           {notesOf(row).map((entry, i) => (
             <div key={`${entry.at}-${i}`} className={`whitespace-pre-wrap break-words rounded-lg border px-3 py-2 ${STATUS_META[entry.to].badge}`}>
               <p className="text-[10px] font-bold uppercase tracking-wide opacity-80">
-                {entry.from ? `${STATUS_META[entry.from].label} → ` : ''}{entry.partPending ? 'Part Pending' : STATUS_META[entry.to].label}
+                {entry.from ? `${STATUS_META[entry.from].label} → ` : ''}{entry.partPending ? 'Pending Parts' : STATUS_META[entry.to].label}
               </p>
               <p className="mt-0.5 text-sm font-medium leading-snug text-gray-900">{entry.note}</p>
               <p className="mt-1 text-[10px] font-semibold opacity-80">— {entry.by.name}, {formatDate(entry.at)}, {formatTime(entry.at)}</p>
@@ -161,7 +161,7 @@ export function RegistrationTable({
               </tr>
             ) : (
               rows.map((row, index) => {
-                const canMove = STATUS_TRANSITIONS[row.status].length > 0;
+                const canMove = callMoves(row).length > 0;
                 const noteCount = notesOf(row).length;
                 const issuesExpanded = expandedIssues.includes(row._id);
                 return (

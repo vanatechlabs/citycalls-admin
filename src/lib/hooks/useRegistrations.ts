@@ -60,7 +60,7 @@ export interface StageNote {
 export interface StatusHistoryEntry {
   from?: RegistrationStatus;
   to: RegistrationStatus;
-  // Moved to Pending as "Part Pending".
+  // Moved to Pending as "Pending Parts".
   partPending?: boolean;
   note?: string;
   by: RegistrationActor;
@@ -124,6 +124,8 @@ export interface RegistrationFilters {
 
 export interface RegistrationListParams extends RegistrationFilters {
   status?: RegistrationStatus;
+  // With PENDING: true = Pending Parts Call, false = Pending Call.
+  partPending?: boolean;
   page?: number;
   limit?: number;
 }
@@ -140,6 +142,8 @@ export interface RegistrationStats {
   today: number;
   couponApplied: number;
   byStatus: Record<RegistrationStatus, number>;
+  // Of byStatus.PENDING, those in Pending Parts.
+  pendingParts?: number;
   // Per-category status counts, ignoring the category/service filters.
   byCategory: Record<string, Record<RegistrationStatus, number>>;
   categories: string[];
@@ -254,7 +258,7 @@ export function useUpdateRegistration() {
 // PENDING → ACTIVE (activation note) or ACTIVE → COMPLETED (completion note).
 export function useTransitionRegistration() {
   const queryClient = useQueryClient();
-  return useMutation<Registration, AxiosError<ApiErrorEnvelope>, { id: string; status: MoveStatus; note: string }>({
+  return useMutation<Registration, AxiosError<ApiErrorEnvelope>, { id: string; status: MoveStatus; note: string; partPending?: boolean }>({
     mutationFn: async ({ id, ...body }) => {
       const res = await apiClient.post<ApiSuccessEnvelope<Registration>>(`${REGISTRATIONS_PATH}/${id}/transition`, body, { skipGlobalToast: true });
       return res.data.data;

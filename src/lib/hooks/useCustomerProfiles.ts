@@ -29,7 +29,7 @@ export interface CustomerStats {
 }
 
 // All Customers → Status: the customer's latest Service Call status (Pending
-// split into Pending / Part Pending); with no call yet, a New Enquiry.
+// split into Pending / Pending Parts); with no call yet, a New Enquiry.
 export type CustomerStatus = 'NEW' | 'ACTIVE' | 'PENDING' | 'PART_PENDING' | 'REOPENED' | 'CLOSED' | 'CANCELLED';
 export type CustomerStatusMove = Exclude<CustomerStatus, 'NEW'>;
 
@@ -37,14 +37,14 @@ export const CUSTOMER_STATUS_META: Record<CustomerStatus, { label: string; class
   NEW: { label: 'New', className: 'border-sky-300 bg-sky-100 text-sky-800' },
   ACTIVE: { label: 'Active', className: 'border-indigo-300 bg-indigo-50 text-indigo-700' },
   PENDING: { label: 'Pending', className: 'border-orange-300 bg-orange-50 text-orange-700' },
-  PART_PENDING: { label: 'Part Pending', className: 'border-amber-400 bg-amber-100 text-amber-800' },
+  PART_PENDING: { label: 'Pending Parts', className: 'border-amber-400 bg-amber-100 text-amber-800' },
   REOPENED: { label: 'Reopened', className: 'border-purple-300 bg-purple-50 text-purple-700' },
   CLOSED: { label: 'Closed', className: 'border-green-300 bg-green-50 text-green-700' },
   CANCELLED: { label: 'Cancelled', className: 'border-red-300 bg-red-50 text-red-700' },
 };
 
 // Where a customer can be moved from each status — the Service Call moves,
-// plus Pending ⇄ Part Pending. New is never set by hand.
+// plus Pending ⇄ Pending Parts. New is never set by hand.
 export const CUSTOMER_STATUS_MOVES: Record<CustomerStatus, CustomerStatusMove[]> = {
   NEW: ['ACTIVE', 'PENDING', 'PART_PENDING', 'CANCELLED'],
   ACTIVE: ['PENDING', 'PART_PENDING', 'CLOSED'],

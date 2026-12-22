@@ -10,7 +10,7 @@ import {
   useRegistrationServices, useRegistrationStats, Registration, RegistrationFilters,
 } from '@/lib/hooks/useRegistrations';
 import {
-  ALL_CATEGORIES, HELP_NOW_CALL_SERVICES, helpNowCallListPath, registrationListPath, STAGE_BY_SLUG, STAGE_TITLE, StageSlug,
+  ALL_CATEGORIES, HELP_NOW_CALL_SERVICES, helpNowCallListPath, registrationListPath, STAGE_BY_SLUG, STAGE_PART_PENDING, STAGE_TITLE, StageSlug,
 } from '@/lib/registrations/constants';
 import { downloadRegistrationsCsv } from '@/lib/registrations/exportCsv';
 import { todayISO, toISODate } from '@/lib/registrations/format';
@@ -31,7 +31,8 @@ const STAGE_DESCRIPTION: Record<StageSlug, string> = {
   all: 'Every call in every status — change any status (with a note) straight from here.',
   new: 'Fresh calls nobody has worked on yet — move one to Active, Pending or Cancelled with a note.',
   active: 'Calls the team is working on — move to Pending, or close once the work is done.',
-  pending: 'Calls on hold (call back, part awaited…) — move back to Active, or close when done.',
+  pending: 'Calls on hold (call back, customer away…) — move back to Active, to Pending Parts, or close when done.',
+  'pending-parts': 'Calls waiting for a spare part — move to Active when it arrives, or close when done.',
   reopen: 'Closed calls the customer came back about — move to Active / Pending or close again.',
   closed: 'Work done — reopen a call (with a note) if the customer comes back.',
   cancelled: 'New calls that were cancelled, with the reason noted.',
@@ -71,6 +72,7 @@ interface RegistrationListProps {
 export function RegistrationList({ categorySlug, stageSlug, helpNow = false }: RegistrationListProps) {
   const router = useRouter();
   const stage = STAGE_BY_SLUG[stageSlug];
+  const partPending = STAGE_PART_PENDING[stageSlug];
   const [filters, setFilters] = useState<ToolbarFilters>(INITIAL_FILTERS);
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -114,7 +116,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false }: R
       ...dateRange(filters),
     };
 
-  const { data: list, isFetching } = useRegistrations({ ...apiFilters, status: stage, page, limit: PAGE_SIZE }, { enabled: categoryReady });
+  const { data: list, isFetching } = useRegistrations({ ...apiFilters, status: stage, partPending, page, limit: PAGE_SIZE }, { enabled: categoryReady });
   const { data: stats } = useRegistrationStats(apiFilters, { enabled: categoryReady });
   const deleteRegistration = useDeleteRegistration();
   const bulkDelete = useBulkDeleteRegistrations();
@@ -196,7 +198,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false }: R
     try {
       const all: Registration[] = [];
       for (let p = 1; ; p++) {
-        const result = await fetchRegistrationPage({ ...apiFilters, status: stage, page: p, limit: 100 });
+        const result = await fetchRegistrationPage({ ...apiFilters, status: stage, partPending, page: p, limit: 100 });
         all.push(...result.items);
         if (all.length >= result.total || result.items.length === 0) break;
       }
@@ -234,7 +236,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false }: R
       <div className="space-y-8">
         <RegistrationStatsCards
           stats={stats}
-          stage={stage}
+          stageSlug={stageSlug}
           categorySlug={categorySlug}
           onTodayClick={() => changeFilters({ datePreset: 'today' })}
           listPathFor={listPath}

@@ -28,7 +28,7 @@ const SUMMARY_CARDS: { key: 'total' | CustomerStatus; title: string; icon: Lucid
   { key: 'total', title: 'TOTAL CUSTOMERS', icon: UsersRound, tint: '#e2e8f0', num: '#334155', ring: 'text-slate-600 ring-slate-200' },
   { key: 'NEW', title: 'NEW ENQUIRY', icon: Sparkles, tint: '#bae6fd', num: '#0369a1', ring: 'text-sky-600 ring-sky-200' },
   { key: 'PENDING', title: 'PENDING', icon: Clock3, tint: '#fed7aa', num: '#c2410c', ring: 'text-orange-600 ring-orange-200' },
-  { key: 'PART_PENDING', title: 'PART PENDING', icon: PackageSearch, tint: '#fde68a', num: '#b45309', ring: 'text-amber-600 ring-amber-200' },
+  { key: 'PART_PENDING', title: 'PENDING PARTS', icon: PackageSearch, tint: '#fde68a', num: '#b45309', ring: 'text-amber-600 ring-amber-200' },
   { key: 'CLOSED', title: 'CLOSED', icon: CircleCheckBig, tint: '#bbf7d0', num: '#15803d', ring: 'text-green-700 ring-green-200' },
 ];
 
