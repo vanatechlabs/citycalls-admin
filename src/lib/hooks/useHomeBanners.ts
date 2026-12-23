@@ -16,6 +16,8 @@ export interface HomeBanner {
   titleLine2: string;
   description: string;
   buttonText: string;
+  /** false = the slide shows no button (missing on old banners = shown). */
+  showButton?: boolean;
   image?: string;
   altText?: string;
   /** Service the banner opens in the app; empty = matched from the title. */
@@ -32,6 +34,7 @@ export interface HomeBannerInput {
   titleLine2?: string;
   description?: string;
   buttonText?: string;
+  showButton?: boolean;
   image?: string;
   altText?: string;
   /** Service the banner opens in the app; empty = matched from the title. */
@@ -80,6 +83,21 @@ export function useDeleteHomeBanner() {
   return useMutation<void, AxiosError<ApiErrorEnvelope>, string>({
     mutationFn: async (id) => {
       await apiClient.delete(`${HOME_BANNERS_PATH}/${id}`, { skipGlobalToast: true });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['home-banners'] }),
+  });
+}
+
+// Shows or hides the button on every banner of this page at once. Showing
+// again skips banners with no saved button text (counted in `skipped`).
+export function useSetHomeBannerButtons() {
+  const queryClient = useQueryClient();
+  return useMutation<{ updated: number; skipped: number }, AxiosError<ApiErrorEnvelope>, boolean>({
+    mutationFn: async (showButton) => {
+      const res = await apiClient.post<ApiSuccessEnvelope<{ updated: number; skipped: number }>>(
+        `${HOME_BANNERS_PATH}/button-visibility`, { showButton }, { skipGlobalToast: true }
+      );
+      return res.data.data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['home-banners'] }),
   });

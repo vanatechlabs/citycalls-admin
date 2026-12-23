@@ -1,20 +1,20 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Edit, Image as ImageIcon, Plus, Search, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit, Eye, EyeOff, Image as ImageIcon, Plus, Search, Trash2, X } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { useUploadFile } from '@/lib/hooks/useFiles';
 import { BannerServicePicker } from '@/components/customer-app/BannerServicePicker';
 import {
-  useSalonBanners, useCreateSalonBanner, useUpdateSalonBanner, useDeleteSalonBanner,
+  useSalonBanners, useCreateSalonBanner, useUpdateSalonBanner, useDeleteSalonBanner, useSetSalonBannerButtons,
   SalonBanner, SalonBannerInput, SalonBannerStatus,
 } from '@/lib/hooks/useSalonBanners';
 
 const EMPTY_FORM: SalonBannerInput = {
   tagLine: '', titleLine1: '', titleLine2: '', description: '', buttonText: 'Book a Service', altText: '', serviceId: '',
-  sortOrder: 0, status: 'ACTIVE',
+  showButton: true, sortOrder: 0, status: 'ACTIVE',
 };
 
 const Toast = Swal.mixin({
@@ -68,6 +68,7 @@ export default function CustomerAppSalonBannerPage() {
   const createBanner = useCreateSalonBanner();
   const updateBanner = useUpdateSalonBanner();
   const deleteBanner = useDeleteSalonBanner();
+  const setAllButtons = useSetSalonBannerButtons();
   const imageUpload = useUploadFile('APP_SALON_BANNER', editingId ?? 'new', { skipGlobalToast: true });
 
   // True for the whole save (create → image upload → attach), not just while
@@ -96,6 +97,10 @@ export default function CustomerAppSalonBannerPage() {
   const currentPage = Math.min(page, totalPages);
   const pageStart = (currentPage - 1) * PAGE_SIZE;
   const pageBanners = filteredBanners.slice(pageStart, pageStart + PAGE_SIZE);
+  const showButton = form.showButton !== false;
+  // Any banner still showing its button → the bulk action hides them all;
+  // otherwise it shows them all again.
+  const anyButtonShown = (banners ?? []).some((b) => b.showButton !== false && !!b.buttonText);
 
   function set<K extends keyof SalonBannerInput>(key: K, value: SalonBannerInput[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -116,7 +121,8 @@ export default function CustomerAppSalonBannerPage() {
       titleLine1: banner.titleLine1,
       titleLine2: banner.titleLine2,
       description: banner.description,
-      buttonText: banner.buttonText,
+      buttonText: banner.buttonText ?? '',
+      showButton: banner.showButton !== false,
       altText: banner.altText ?? '',
       serviceId: banner.serviceId ?? '',
       sortOrder: banner.sortOrder,
@@ -206,6 +212,34 @@ export default function CustomerAppSalonBannerPage() {
     });
   }
 
+  async function handleAllButtons() {
+    const hide = anyButtonShown;
+    const result = await Swal.fire({
+      title: hide ? 'Hide the button on all HiGlow banners?' : 'Show the button on all HiGlow banners?',
+      text: hide
+        ? 'The banners stay, only their button goes. Tapping a banner still opens its service. Button text is kept, so you can show them again.'
+        : 'Every banner with button text gets its button back.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: hide ? 'Yes, hide all' : 'Yes, show all',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#3e8914',
+      cancelButtonColor: '#6b7280',
+    });
+    if (!result.isConfirmed) return;
+
+    setAllButtons.mutate(!hide, {
+      onSuccess: ({ updated, skipped }) => {
+        if (!hide && skipped > 0) {
+          showToast('warning', `${updated} shown · ${skipped} still hidden (no button text, edit them to add it)`);
+        } else {
+          showToast('success', hide ? `Buttons hidden on ${updated} banner${updated === 1 ? "" : "s"}` : `Buttons shown on ${updated} banner${updated === 1 ? "" : "s"}`);
+        }
+      },
+      onError: () => showToast('error', hide ? 'Failed to hide buttons' : 'Failed to show buttons'),
+    });
+  }
+
   return (
     <div className="min-h-[calc(100vh-100px)] w-[calc(100%+12px)] -mt-3 -ml-3 bg-white">
       <div className="flex min-h-full flex-col p-6" style={{ zoom: 0.75 }}>
@@ -214,13 +248,24 @@ export default function CustomerAppSalonBannerPage() {
             <h1 className="text-2xl font-bold text-[#3e8914] uppercase tracking-wide">HiGlow Banner</h1>
             <p className="text-base text-gray-600 mt-1">Manage the banners at the top of the customer app&apos;s HiGlow tab.</p>
           </div>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="px-5 py-2.5 bg-[#3e8914] hover:bg-[#347311] text-white font-bold transition-all shadow-lg hover:shadow-xl flex items-center gap-2 uppercase tracking-wider text-sm"
-          >
-            <Plus className="w-4 h-4" /> Add Banner
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleAllButtons}
+              disabled={!banners?.length || setAllButtons.isPending}
+              className="px-5 py-2.5 border-2 border-[#3e8914] bg-white text-[#3e8914] hover:bg-[#3e8914]/5 font-bold transition-all shadow-lg hover:shadow-xl flex items-center gap-2 uppercase tracking-wider text-sm disabled:opacity-50 disabled:pointer-events-none"
+            >
+              {anyButtonShown ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              {anyButtonShown ? 'Hide All Buttons' : 'Show All Buttons'}
+            </button>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="px-5 py-2.5 bg-[#3e8914] hover:bg-[#347311] text-white font-bold transition-all shadow-lg hover:shadow-xl flex items-center gap-2 uppercase tracking-wider text-sm"
+            >
+              <Plus className="w-4 h-4" /> Add Banner
+            </button>
+          </div>
         </div>
 
         {/* LIST */}
@@ -283,7 +328,9 @@ export default function CustomerAppSalonBannerPage() {
                       <TableCell className="px-4.5 py-3.5 text-[16px] font-semibold text-[#111827]">
                         {banner.titleLine1} <span className="text-[#3e8914]">{banner.titleLine2}</span>
                       </TableCell>
-                      <TableCell className="px-4.5 py-3.5 text-[15px] font-medium text-[#35445f]">{banner.buttonText}</TableCell>
+                      <TableCell className="px-4.5 py-3.5 text-[15px] font-medium text-[#35445f]">
+                        {banner.showButton === false ? <span className="italic text-gray-400">Hidden</span> : banner.buttonText}
+                      </TableCell>
                       <TableCell className="px-4.5 py-3.5 text-[15px] font-semibold text-[#293681]">{String(banner.sortOrder).padStart(2, '0')}</TableCell>
                       <TableCell className="px-4.5 py-3.5">
                         <span className={`inline-flex h-8.5 items-center rounded-[5px] px-3.5 text-[13.5px] font-bold shadow-xs ${
@@ -416,9 +463,22 @@ export default function CustomerAppSalonBannerPage() {
                     value={form.description} onChange={(e) => set('description', e.target.value)} className={`${FIELD} resize-none`} />
                 </div>
                 <div>
-                  <label className={LABEL}>Button Text <Required /></label>
-                  <input type="text" required maxLength={40} placeholder="e.g., Book Now"
-                    value={form.buttonText} onChange={(e) => set('buttonText', e.target.value)} className={FIELD} />
+                  <div className="mb-1 flex items-center justify-between gap-3">
+                    <label htmlFor="banner-button-text" className="block text-xs font-medium text-gray-700">
+                      Button Text {showButton && <Required />}
+                    </label>
+                    <label className="flex cursor-pointer select-none items-center gap-1.5 text-xs font-medium text-gray-700">
+                      <input type="checkbox" checked={showButton}
+                        onChange={(e) => set('showButton', e.target.checked)} className="h-3.5 w-3.5 accent-[#3e8914]" />
+                      Show button
+                    </label>
+                  </div>
+                  <input id="banner-button-text" type="text" required={showButton} disabled={!showButton} maxLength={40} placeholder="e.g., Book Now"
+                    value={form.buttonText} onChange={(e) => set('buttonText', e.target.value)}
+                    className={`${FIELD} disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400`} />
+                  {!showButton && (
+                    <p className="mt-1 text-[11px] text-gray-500">No button on this banner. Tapping the banner still opens its service.</p>
+                  )}
                 </div>
                 <BannerServicePicker scope="higlow" value={form.serviceId ?? ''} onChange={(id) => set('serviceId', id)} className={FIELD} labelClassName={LABEL} />
                 <div className="grid grid-cols-2 gap-4">
@@ -452,7 +512,9 @@ export default function CustomerAppSalonBannerPage() {
                         <span className="mt-2 text-base font-bold leading-tight">{form.titleLine1 || 'Title line 1'}</span>
                         <span className="text-base font-bold leading-tight text-[#8BD450]">{form.titleLine2 || 'Title line 2'}</span>
                         <span className="mt-1 max-w-[55%] text-[9px] leading-snug">{form.description || 'Description'}</span>
-                        <span className="mt-auto self-start rounded-full bg-white px-3 py-1 text-[10px] font-semibold text-[#0F172A]">{form.buttonText || 'Button'} ›</span>
+                        {showButton && (
+                          <span className="mt-auto self-start rounded-full bg-white px-3 py-1 text-[10px] font-semibold text-[#0F172A]">{form.buttonText || 'Button'} ›</span>
+                        )}
                       </div>
                     </div>
                   )}
