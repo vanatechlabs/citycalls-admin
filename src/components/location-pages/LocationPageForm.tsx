@@ -13,7 +13,7 @@ import {
   LocationPage, LocationPageFeature, LocationPageInput, LocationPageOption, LocationPageStatus, useLocationPageOptions, useSaveLocationPage,
 } from '@/lib/hooks/useLocationPages';
 import { SubLocationPage, subLocationPath, useSaveSubLocationPage, useSubLocationParents } from '@/lib/hooks/useSubLocationPages';
-import { WEBSITE_ORIGIN } from '@/lib/hooks/useSeoMeta';
+import { WEBSITE_VIEW_ORIGIN } from '@/lib/hooks/useSeoMeta';
 import { resolveMediaUrl } from '@/lib/registrations/format';
 import { Field } from '@/components/registrations/shared/Field';
 import { FormCard } from '@/components/registrations/shared/FormCard';
@@ -371,7 +371,7 @@ export function LocationPageForm({ existing, kind = 'location' }: { existing?: L
             </Field>
 
             {isEdit && existing.status === 'PUBLISHED' && (!isSub || parent?.status === 'PUBLISHED') && (
-              <a href={`${WEBSITE_ORIGIN}${isSub ? subLocationPath(parent?.slug, existing.slug) : `/${existing.slug}`}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline">
+              <a href={`${WEBSITE_VIEW_ORIGIN}${isSub ? subLocationPath(parent?.slug, existing.slug) : `/${existing.slug}`}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline">
                 View on website <ExternalLink className="h-3 w-3" />
               </a>
             )}

@@ -6,10 +6,11 @@ import { ExternalLink, ListTree, MapPin, Pencil, Plus, Search, Trash2 } from 'lu
 import Swal from 'sweetalert2';
 
 import { PageShell } from '@/components/registrations/shared/PageShell';
+import { PageButtons } from '@/components/ui/PageButtons';
 import { PermissionGate } from '@/components/ui/PermissionGate';
 import { usePermission } from '@/lib/hooks/useAuth';
 import type { LocationPageStatus } from '@/lib/hooks/useLocationPages';
-import { WEBSITE_ORIGIN } from '@/lib/hooks/useSeoMeta';
+import { WEBSITE_VIEW_ORIGIN } from '@/lib/hooks/useSeoMeta';
 import {
   SubLocationPageListItem, subLocationPath, useDeleteSubLocationPage, useSaveSubLocationPage, useSubLocationPageList,
 } from '@/lib/hooks/useSubLocationPages';
@@ -209,7 +210,7 @@ export default function SubLocationPageListPage() {
                     <td className="px-[12px] py-[8px]">
                       <div className="flex items-center justify-end gap-1.5">
                         {isLive(item) && (
-                          <a href={`${WEBSITE_ORIGIN}${subLocationPath(item.parent?.slug, item.slug)}`} target="_blank" rel="noopener noreferrer" title="View on website" className={`${ICON_BUTTON} border-orange-400/30 bg-orange-500/10 text-orange-600 hover:bg-orange-500/20`}>
+                          <a href={`${WEBSITE_VIEW_ORIGIN}${subLocationPath(item.parent?.slug, item.slug)}`} target="_blank" rel="noopener noreferrer" title="View on website" className={`${ICON_BUTTON} border-orange-400/30 bg-orange-500/10 text-orange-600 hover:bg-orange-500/20`}>
                             <ExternalLink className="h-[12px] w-[12px]" />
                           </a>
                         )}
@@ -235,18 +236,7 @@ export default function SubLocationPageListPage() {
         {filtered.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e5df] bg-[#fafafa] px-[12px] py-[6px] text-[11px]">
             <span className="font-semibold text-[#2563eb]">Total Pages: <strong className="font-bold text-[#1d4ed8]">{filtered.length}</strong></span>
-            <div className="flex items-center gap-[4px]">
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setPage(p)}
-                  className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-[4px] border px-1.5 text-[11px] font-bold ${p === safePage ? 'border-[#233D4D] bg-[#233D4D] text-white' : 'border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50'}`}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
+            <PageButtons page={safePage} totalPages={totalPages} onChange={setPage} />
           </div>
         )}
       </div>

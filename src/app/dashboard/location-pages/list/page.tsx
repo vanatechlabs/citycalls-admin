@@ -8,7 +8,7 @@ import Swal from 'sweetalert2';
 import { PageShell } from '@/components/registrations/shared/PageShell';
 import { usePermission } from '@/lib/hooks/useAuth';
 import { LocationPageListItem, LocationPageStatus, useDeleteLocationPage, useLocationPageList, useSaveLocationPage } from '@/lib/hooks/useLocationPages';
-import { WEBSITE_ORIGIN } from '@/lib/hooks/useSeoMeta';
+import { WEBSITE_VIEW_ORIGIN } from '@/lib/hooks/useSeoMeta';
 import { formatDate, formatTime } from '@/lib/registrations/format';
 
 const PAGE_SIZE = 15;
@@ -191,7 +191,7 @@ export default function LocationPageListPage() {
                     <td className="px-[12px] py-[8px]">
                       <div className="flex items-center justify-end gap-1.5">
                         {item.status === 'PUBLISHED' && (
-                          <a href={`${WEBSITE_ORIGIN}/${item.slug}`} target="_blank" rel="noopener noreferrer" title="View on website" className={`${ICON_BUTTON} border-orange-400/30 bg-orange-500/10 text-orange-600 hover:bg-orange-500/20`}>
+                          <a href={`${WEBSITE_VIEW_ORIGIN}/${item.slug}`} target="_blank" rel="noopener noreferrer" title="View on website" className={`${ICON_BUTTON} border-orange-400/30 bg-orange-500/10 text-orange-600 hover:bg-orange-500/20`}>
                             <ExternalLink className="h-[12px] w-[12px]" />
                           </a>
                         )}

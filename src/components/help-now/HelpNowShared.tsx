@@ -88,9 +88,9 @@ type Picked = { file: File; preview: string };
 
 // Images picked in the form but not uploaded yet, keyed by item. They are
 // uploaded together when the section is saved.
-export function usePickedImages(entityId: string) {
+export function usePickedImages(entityId: string, entityType = 'HELP_NOW_HOME') {
   const [picked, setPicked] = useState<Record<string, Picked>>({});
-  const upload = useUploadFile('HELP_NOW_HOME', entityId, { skipGlobalToast: true });
+  const upload = useUploadFile(entityType, entityId, { skipGlobalToast: true });
 
   function pick(key: string, file: File) {
     if (!IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE_BYTES) {
@@ -119,10 +119,11 @@ export function usePickedImages(entityId: string) {
   }
 
   // The image's saved path, or the uploaded URL when a new file was picked.
-  async function resolve(key: string, current: string, category: FileCategory) {
+  // targetId: the record's id, when it was only created by this save.
+  async function resolve(key: string, current: string, category: FileCategory, targetId = entityId) {
     const file = picked[key]?.file;
     if (!file) return current;
-    const uploaded = await upload.upload(file, category);
+    const uploaded = await upload.upload(file, category, targetId);
     return uploaded.url;
   }
 

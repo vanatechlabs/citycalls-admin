@@ -6,6 +6,9 @@ const SEO_PATH = '/websites/city-calls/seo';
 
 // Public website origin — canonical URLs default to this + the page path.
 export const WEBSITE_ORIGIN = (process.env.NEXT_PUBLIC_WEBSITE_URL ?? 'https://citycalls.in').replace(/\/$/, '');
+// The website that shows this admin's data, for "View on website" links: the
+// local site while developing, where the live one would answer 404.
+export const WEBSITE_VIEW_ORIGIN = (process.env.NEXT_PUBLIC_CITYCALLS_WEBSITE_URL || WEBSITE_ORIGIN).replace(/\/$/, '');
 
 // Help Now's pages share the SEO list but are stored under this path prefix
 // (backend help-now/seo/helpNowSeo.pages.ts): "/helpnow-site/services/dish-washing"
