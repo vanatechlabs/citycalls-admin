@@ -223,7 +223,9 @@ export default function AdvancedSeoPage() {
               <p className="mb-1 text-[9px] font-bold uppercase text-[#23471d]">Notice</p>
               <p className="text-[9px] font-medium leading-relaxed text-[#23471d]/80">
                 Files are served from the root of the website — e.g. llms.txt opens at citycalls.in/llms.txt (within a minute).
-                Uploading a file with the same name replaces it. robots.txt and sitemap.xml are made automatically.
+                Uploading a file with the same name replaces it. robots.txt, sitemap.xml and llms.txt are made automatically;
+                upload an llms.txt only if you want your own in its place. Please keep the file named with a long code:
+                it proves to Bing that the website is yours.
               </p>
             </div>
           </div>
