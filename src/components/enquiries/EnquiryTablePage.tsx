@@ -10,6 +10,7 @@ import type { AxiosError } from 'axios';
 
 import type { ApiErrorEnvelope } from '@/lib/api/client';
 import { PageShell } from '@/components/registrations/shared/PageShell';
+import { downloadExcel, excelDate, excelPhone, ExcelColors, ExcelColumn } from '@/lib/excel';
 import { usePermission } from '@/lib/hooks/useAuth';
 import {
   Enquiry, EnquiryStatus, EnquiryType, useDeleteEnquiry, useEnquiries, useUpdateEnquiryStatus,
@@ -128,17 +129,8 @@ function inDateRange(value: string, preset: DatePreset, from: string, to: string
 // Website page an enquiry came from, as a readable label.
 const pageLabel = (path: string) => (path === '/' ? 'Home page' : path);
 
-// Excel-friendly CSV (UTF-8 BOM so ₹, — and Hindi text open correctly).
-function downloadCsv(filename: string, header: string[], rows: (string | number)[][]) {
-  const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-  const csv = [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+// Same colours as the status badges.
+const STATUS_COLORS: ExcelColors = { Pending: ['FFF8E1', 'B78103'], Contacted: ['E0F2FE', '0369A1'], Resolved: ['E8F5E9', '23714A'] };
 
 const digits = (phone: string) => phone.replace(/\D/g, '');
 const withCountryCode = (phone: string) => (digits(phone).length === 10 ? `91${digits(phone)}` : digits(phone));
@@ -279,18 +271,35 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
   }, [scoped, tab, search]);
 
   // Exports exactly what the table shows (tab, search and filters applied).
-  const exportRows = () => {
-    const header = isQuick
-      ? ['S.No', 'Ref No.', 'Name', 'Phone No.', 'Services', 'Message', 'Sent From Page', 'Status', 'Received']
-      : ['S.No', 'Ref No.', 'Name', 'Email', 'Phone No.', 'Subject', 'Message', 'Status', 'Received'];
-    const rows = filtered.map((e, i) =>
+  const exportRows = async () => {
+    const all: (ExcelColumn<Enquiry> | false)[] = [
+      { header: 'S.No', value: (_, i) => i + 1, align: 'center' },
+      { header: 'Ref No.', value: (e) => e.referenceNo },
+      { header: 'Received', value: (e) => excelDate(e.createdAt) },
+      { header: 'Status', value: (e) => STATUS_LABEL[e.status], align: 'center', colors: STATUS_COLORS },
+      { header: 'Name', value: (e) => e.name },
+      { header: 'Phone No.', value: (e) => excelPhone(e.phone) },
+      !isQuick && { header: 'Email', value: (e) => e.email ?? '' },
       isQuick
-        ? [i + 1, e.referenceNo, e.name, `+91 ${e.phone}`, e.services.join(', '), e.message ?? '', e.page ? pageLabel(e.page) : '', STATUS_LABEL[e.status], formatDateTime(e.createdAt)]
-        : [i + 1, e.referenceNo, e.name, e.email ?? '', `+91 ${e.phone}`, e.subject ?? '', e.message ?? '', STATUS_LABEL[e.status], formatDateTime(e.createdAt)]
-    );
+        ? { header: 'Services', value: (e) => e.services.join(', '), width: 34, wrap: true }
+        : { header: 'Subject', value: (e) => e.subject ?? '' },
+      { header: 'Message', value: (e) => e.message ?? '', width: 46, wrap: true },
+      isQuick && { header: 'Sent From Page', value: (e) => (e.page ? pageLabel(e.page) : '') },
+    ];
     const fileName = type === 'HELP_NOW_QUICK_BOOKING' ? 'helpnow-bookings' : type === 'HIGLOW_QUICK_BOOKING' ? 'higlow-quick-bookings' : isQuick ? 'quick-bookings' : 'contact-enquiries';
-    downloadCsv(`${fileName}-${new Date().toISOString().slice(0, 10)}.csv`, header, rows);
-    showSuccess(`Exported ${rows.length} ${rows.length === 1 ? config.noun : config.nounPlural}`);
+    const filters = [tab !== 'ALL' && `Status: ${STATUS_LABEL[tab]}`, serviceFilter, pageFilter && pageLabel(pageFilter), search.trim() && `Search: "${search.trim()}"`];
+    try {
+      await downloadExcel({
+        fileName: `${fileName}-${new Date().toISOString().slice(0, 10)}`,
+        title: config.title,
+        subtitle: filters.filter(Boolean).join('  |  '),
+        columns: all.filter((column) => column !== false),
+        rows: filtered,
+      });
+      showSuccess(`Exported ${filtered.length} ${filtered.length === 1 ? config.noun : config.nounPlural}`);
+    } catch {
+      showError('Export failed.');
+    }
   };
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -446,7 +455,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
               type="button"
               onClick={exportRows}
               disabled={filtered.length === 0}
-              title="Export to Excel (CSV)"
+              title="Export to Excel"
               className="flex h-[34px] items-center gap-1.5 rounded-[5px] bg-[#16a34a] px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-[#15803d] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />

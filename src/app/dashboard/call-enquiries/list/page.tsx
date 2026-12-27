@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRightCircle, Download, Pencil, PhoneIncoming, Plus, Search, Trash2 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
+import { downloadExcel, excelDate, excelPhone, ExcelColors, ExcelColumn } from '@/lib/excel';
 import { usePermission } from '@/lib/hooks/useAuth';
 import {
   CALL_ENQUIRY_SOURCES, CallEnquiry, CallEnquiryStatus, useCallEnquiries, useDeleteCallEnquiry, useSaveCallEnquiry,
@@ -31,27 +32,26 @@ function dayKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function csvCell(value: string) {
-  // Quote everything; neutralise leading =,+,-,@ so Excel never runs a formula.
-  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
+const STATUS_COLORS: ExcelColors = { Open: ['FEF3C7', '92400E'], Converted: ['E8F5E9', '23714A'], Closed: ['F3F4F6', '4B5563'] };
+const EXCEL_COLUMNS: ExcelColumn<CallEnquiry>[] = [
+  { header: 'S.No', value: (_, i) => i + 1, align: 'center' },
+  { header: 'Enquiry No', value: (r) => r.enquiryNo },
+  { header: 'Received On', value: (r) => excelDate(r.createdAt) },
+  { header: 'Status', value: (r) => STATUS_LABEL[r.status], align: 'center', colors: STATUS_COLORS },
+  { header: 'Name', value: (r) => r.name },
+  { header: 'Mobile', value: (r) => excelPhone(r.phone) },
+  { header: 'Service', value: (r) => r.serviceName, width: 34, wrap: true },
+  { header: 'Category', value: (r) => r.serviceCategory ?? '' },
+  { header: 'Source', value: (r) => r.source },
+  { header: 'Source Detail', value: (r) => r.sourceDetail ?? '' },
+  { header: 'Remarks', value: (r) => r.remarks ?? '', width: 46, wrap: true },
+  { header: 'Registration No', value: (r) => r.registrationNo ?? '' },
+  { header: 'Added By', value: (r) => r.createdBy?.name ?? '' },
+];
 
-function downloadExcel(rows: CallEnquiry[]) {
-  const header = ['S.No', 'Enquiry No', 'Name', 'Mobile', 'Service', 'Category', 'Source', 'Source Detail', 'Remarks', 'Status', 'Registration No', 'Received On', 'Added By'];
-  const lines = rows.map((r, i) => [
-    String(i + 1), r.enquiryNo, r.name, r.phone, r.serviceName, r.serviceCategory ?? '', r.source, r.sourceDetail ?? '', r.remarks ?? '',
-    STATUS_LABEL[r.status], r.registrationNo ?? '', `${formatDate(r.createdAt)} ${formatTime(r.createdAt)}`, r.createdBy?.name ?? '',
-  ]);
-  const csv = [header, ...lines].map((line) => line.map(csvCell).join(',')).join('\r\n');
-  // BOM so Excel reads the file as UTF-8.
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `call-enquiries-${dayKey(new Date())}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
+function exportExcel(rows: CallEnquiry[]) {
+  downloadExcel({ fileName: `call-enquiries-${dayKey(new Date())}`, title: 'Call Enquiries', columns: EXCEL_COLUMNS, rows })
+    .catch(() => void Swal.fire({ icon: 'error', title: 'Export failed', confirmButtonColor: '#3e8914' }));
 }
 
 export default function CallEnquiryListPage() {
@@ -224,7 +224,7 @@ export default function CallEnquiryListPage() {
               </div>
               <button
                 type="button"
-                onClick={() => downloadExcel(filtered)}
+                onClick={() => exportExcel(filtered)}
                 disabled={filtered.length === 0}
                 className="flex h-8 items-center gap-1.5 bg-[#3e8914] px-3 text-[11px] font-bold text-white hover:bg-[#347311] disabled:opacity-50"
               >

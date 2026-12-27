@@ -5,10 +5,11 @@ import { CalendarClock, CalendarHeart, Check, Edit, Moon, Palette, Plus, Sparkle
 import Swal from 'sweetalert2';
 
 import {
-  apiErrorMessage, STORE_EFFECTS, StoreEffect, StoreThemeDoc, StoreThemeInput, THEME_COLOR_KEYS, ThemeColors,
+  apiErrorMessage, STORE_EFFECTS, StoreEffect, StoreThemeDoc, StoreThemeInput, THEME_COLOR_KEYS, ThemeColors, ThemeItem,
   useDeleteStoreTheme, useSaveStoreTheme, useStoreThemes,
 } from '@/lib/hooks/useStorefront';
 import { COLOR_LABELS, EFFECT_HINTS, EFFECT_LABELS, nextWindow, presetFor, THEME_PRESETS, ThemePreset, upcomingFestivals, UpcomingFestival } from '@/lib/storefrontPresets';
+import ThemeItemsEditor from './ThemeItemsEditor';
 import ThemePhonePreview from './ThemePhonePreview';
 
 const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3500, timerProgressBar: true, background: '#1e2433', color: '#e2e8f0' });
@@ -27,6 +28,7 @@ interface FormState {
   colors: ThemeColors;
   eyebrow: string;
   effects: StoreEffect[];
+  items: ThemeItem[];
   festive: boolean;
   isDefault: boolean;
   active: boolean;
@@ -61,6 +63,7 @@ function formFromPreset(preset: ThemePreset): FormState {
     colors: { ...preset.colors },
     eyebrow: preset.eyebrow ?? '',
     effects: [...preset.effects],
+    items: [],
     festive: preset.festive,
     isDefault: false,
     active: true,
@@ -97,6 +100,7 @@ function inputFromForm(form: FormState): StoreThemeInput {
     colors: form.colors,
     eyebrow: form.eyebrow.trim() || undefined,
     effects: form.effects,
+    items: form.items,
     festive: form.festive,
     isDefault: form.isDefault,
     active: form.isDefault ? true : form.active,
@@ -129,6 +133,7 @@ function formFromTheme(theme: StoreThemeDoc): FormState {
     colors: { ...preset.colors, ...theme.colors },
     eyebrow: theme.eyebrow ?? '',
     effects: [...(theme.effects ?? [])],
+    items: (theme.items ?? []).map(({ image, spot, motion, size }) => ({ image, spot, motion, size })),
     festive: theme.festive,
     isDefault: theme.isDefault,
     active: theme.active,
@@ -270,7 +275,7 @@ export default function CustomerAppThemesPage() {
             <div className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#233D4D]"><Sparkles className="h-4 w-4" /> Showing in the app now</div>
             {showing ? (
               <>
-                <ThemePhonePreview header={showing.header?.length ? showing.header : presetFor(showing.base).header} colors={{ ...presetFor(showing.base).colors, ...showing.colors }} eyebrow={showing.eyebrow} effects={showing.effects} />
+                <ThemePhonePreview header={showing.header?.length ? showing.header : presetFor(showing.base).header} colors={{ ...presetFor(showing.base).colors, ...showing.colors }} eyebrow={showing.eyebrow} effects={showing.effects} items={showing.items} />
                 <p className="mt-3 text-center text-sm font-semibold text-gray-800">{showing.name}</p>
                 <p className="text-center text-xs text-gray-500">{showing.isDefault ? 'Everyday theme' : `Until ${formatWhen(showing.endsAt)}`}</p>
               </>
@@ -518,12 +523,15 @@ export default function CustomerAppThemesPage() {
                     </select>
                   </div>
                 </div>
+
+                <ThemeItemsEditor items={form.items} onError={(message) => showToast('error', message)}
+                  onChange={(update) => setForm((current) => (current ? { ...current, items: update(current.items) } : current))} />
               </div>
 
               <div className="border-l-2 border-gray-100 bg-[#f8fafc] p-5">
                 <div className="sticky top-0">
                   <div className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-gray-500">Live preview</div>
-                  <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} />
+                  <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} items={form.items} />
                   <div className="mt-5 flex gap-2">
                     <button type="button" onClick={() => setForm(null)} disabled={saveTheme.isPending} className="flex-1 bg-gray-500 px-4 py-3 text-sm font-bold uppercase tracking-wider text-white disabled:opacity-50">Cancel</button>
                     <button type="submit" disabled={saveTheme.isPending} className="flex flex-1 items-center justify-center gap-2 bg-[#3e8914] px-4 py-3 text-sm font-bold uppercase tracking-wider text-white hover:bg-[#347311] disabled:opacity-50">

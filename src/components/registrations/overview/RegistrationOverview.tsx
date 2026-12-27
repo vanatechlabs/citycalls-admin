@@ -9,6 +9,7 @@ import {
 import { useEffect } from 'react';
 import { useMarkRegistrationViewed, useRegistrationServices, Registration, RegistrationPayment } from '@/lib/hooks/useRegistrations';
 import { ALL_CATEGORIES, callListPathFor, callMoves, isHelpNowCall, isHiGlowCall, moveMeta, PAYMENT_META, STATUS_META } from '@/lib/registrations/constants';
+import { OWNER_TYPE_LABEL } from '@/lib/registrations/callOwner';
 import { formatDate, formatTime, resolveMediaUrl } from '@/lib/registrations/format';
 import { SourceBadge, StatusBadge } from '../shared/StatusBadge';
 import { useStageTransition } from '../shared/useStageTransition';
@@ -258,6 +259,17 @@ export function RegistrationOverview({ registration: r }: { registration: Regist
             <Td className="font-semibold">
               {r.updatedBy?.name}
               <span className="ml-2 text-[11px] font-medium text-slate-500">{formatDate(r.updatedAt)} {formatTime(r.updatedAt)}</span>
+            </Td>
+          </tr>
+          <tr>
+            <Th>Call Owner</Th>
+            <Td colSpan={3} className="font-semibold">
+              {r.callOwner && (
+                <>
+                  {r.callOwner.name}
+                  <span className="ml-2 text-[11px] font-medium text-slate-500">({OWNER_TYPE_LABEL[r.callOwner.type]})</span>
+                </>
+              )}
             </Td>
           </tr>
           <tr>

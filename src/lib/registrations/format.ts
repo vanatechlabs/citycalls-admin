@@ -9,6 +9,11 @@ export function resolveMediaUrl(url: string): string {
   return `${API_ORIGIN}${url}`;
 }
 
+// Customer text placed inside a popup's HTML.
+export function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
 export function todayISO() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

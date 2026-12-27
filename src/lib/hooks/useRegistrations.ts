@@ -14,6 +14,16 @@ export type RegistrationStatus = 'NEW' | 'ACTIVE' | 'PENDING' | 'REOPENED' | 'CL
 export type MoveStatus = Exclude<RegistrationStatus, 'NEW'>;
 export type IssueFrequency = 'Always' | 'Sometimes' | 'Occasionally' | 'Once';
 
+// Who looks after a call: an office user, or a branch / sub-branch.
+export type CallOwnerType = 'STAFF' | 'BRANCH' | 'SUB_BRANCH';
+export interface CallOwnerRef {
+  type: CallOwnerType;
+  refId: string;
+}
+export interface CallOwner extends CallOwnerRef {
+  name: string;
+}
+
 export interface RegistrationInput {
   fullName: string;
   email: string;
@@ -42,6 +52,8 @@ export interface RegistrationInput {
   preferredDate?: string;
   timeSlot?: string;
   couponCode?: string;
+  // null clears it.
+  callOwner?: CallOwnerRef | null;
 }
 
 export interface RegistrationActor {
@@ -86,7 +98,7 @@ export interface RegistrationPayment {
   updatedAt?: string;
 }
 
-export interface Registration extends RegistrationInput {
+export interface Registration extends Omit<RegistrationInput, 'callOwner'> {
   _id: string;
   registrationNo: string;
   source: 'ADMIN' | 'WEBSITE';
@@ -96,6 +108,7 @@ export interface Registration extends RegistrationInput {
   partPending?: boolean;
   // Note of the latest status move.
   lastNote?: StageNote;
+  callOwner?: CallOwner;
   statusHistory: StatusHistoryEntry[];
   // Service-specific answers from the website form (e.g. "Outdoor unit accessible?").
   extraDetails?: { label: string; value: string }[];
@@ -120,6 +133,8 @@ export interface RegistrationFilters {
   // CITY_CALLS leaves Help Now and HiGlow calls out; HELP_NOW / HIGLOW shows only that site's.
   website?: 'CITY_CALLS' | 'HELP_NOW' | 'HIGLOW';
   serviceId?: string;
+  // A call owner's id, or "none" for calls without one.
+  ownerId?: string;
   from?: string;
   to?: string;
 }
@@ -197,21 +212,51 @@ export function useRegistration(id: string) {
   });
 }
 
-export function useDeleteRegistration() {
+// ─── Call Owner + bulk actions ───────────────────────────────────────────────
+
+export interface CallOwnerOptions {
+  staff: { refId: string; name: string; role: string }[];
+  branches: { refId: string; name: string }[];
+  subBranches: { refId: string; name: string; branch?: string }[];
+}
+
+/** Everyone and every branch a call can be given to. */
+export function useCallOwners() {
+  return useQuery({
+    queryKey: ['registrations', 'owners'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiSuccessEnvelope<CallOwnerOptions>>(`${REGISTRATIONS_PATH}/owners`, { skipGlobalToast: true });
+      return res.data.data;
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** The most calls one bulk action takes (the API's limit). */
+export const BULK_LIMIT = 200;
+
+export function useBulkCallOwner() {
   const queryClient = useQueryClient();
-  return useMutation<void, AxiosError<ApiErrorEnvelope>, string>({
-    mutationFn: async (id) => {
-      await apiClient.delete(`${REGISTRATIONS_PATH}/${id}`, { skipGlobalToast: true });
+  return useMutation<{ updated: number; callOwner: CallOwner | null }, AxiosError<ApiErrorEnvelope>, { ids: string[]; callOwner: CallOwnerRef | null }>({
+    mutationFn: async (body) => {
+      const res = await apiClient.post<ApiSuccessEnvelope<{ updated: number; callOwner: CallOwner | null }>>(`${REGISTRATIONS_PATH}/bulk-owner`, body, { skipGlobalToast: true });
+      return res.data.data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['registrations'] }),
   });
 }
 
-export function useBulkDeleteRegistrations() {
+export interface BulkTransitionResult {
+  moved: number;
+  // Calls that couldn't make the move (e.g. someone else changed them first).
+  failed: { id: string; registrationNo: string; message: string }[];
+}
+
+export function useBulkTransitionRegistrations() {
   const queryClient = useQueryClient();
-  return useMutation<{ deleted: number }, AxiosError<ApiErrorEnvelope>, string[]>({
-    mutationFn: async (ids) => {
-      const res = await apiClient.post<ApiSuccessEnvelope<{ deleted: number }>>(`${REGISTRATIONS_PATH}/bulk-delete`, { ids }, { skipGlobalToast: true });
+  return useMutation<BulkTransitionResult, AxiosError<ApiErrorEnvelope>, { ids: string[]; status: MoveStatus; note: string; partPending?: boolean }>({
+    mutationFn: async (body) => {
+      const res = await apiClient.post<ApiSuccessEnvelope<BulkTransitionResult>>(`${REGISTRATIONS_PATH}/bulk-transition`, body, { skipGlobalToast: true });
       return res.data.data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['registrations'] }),

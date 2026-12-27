@@ -14,6 +14,19 @@ export const STORE_EFFECTS = [
 ] as const;
 export type StoreEffect = (typeof STORE_EFFECTS)[number];
 
+// A picture or GIF the admin adds to a theme (backend storefront.model.ts).
+export const THEME_ITEM_SPOTS = ['stage', 'header', 'corner'] as const;
+export const THEME_ITEM_MOTIONS = ['still', 'float', 'bounce', 'swing', 'spin', 'pulse', 'walk'] as const;
+export const THEME_ITEM_SIZES = ['sm', 'md', 'lg'] as const;
+export const MAX_THEME_ITEMS = 8;
+export type ThemeItemSpot = (typeof THEME_ITEM_SPOTS)[number];
+export interface ThemeItem {
+  image: string;
+  spot: ThemeItemSpot;
+  motion: (typeof THEME_ITEM_MOTIONS)[number];
+  size: (typeof THEME_ITEM_SIZES)[number];
+}
+
 export const THEME_COLOR_KEYS = [
   'onHeader', 'accent', 'onAccent', 'surface', 'onSurface', 'tag', 'onTag',
   'panel', 'panelBorder', 'panelTitle', 'page', 'pinnedBar',
@@ -32,6 +45,7 @@ export interface StoreThemeDoc {
   colors: Partial<ThemeColors>;
   eyebrow?: string;
   effects: StoreEffect[];
+  items?: ThemeItem[];
   festive: boolean;
   isDefault: boolean;
   active: boolean;
@@ -51,6 +65,7 @@ export interface StoreThemeInput {
   colors?: Partial<ThemeColors>;
   eyebrow?: string;
   effects?: StoreEffect[];
+  items?: ThemeItem[];
   festive?: boolean;
   isDefault?: boolean;
   active?: boolean;

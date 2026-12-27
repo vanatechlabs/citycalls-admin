@@ -1,4 +1,6 @@
-import { Download, Search, Trash2 } from 'lucide-react';
+import { Download, Search } from 'lucide-react';
+import type { OwnerGroup } from '@/lib/registrations/callOwner';
+import { CallOwnerOptions } from '../shared/CallOwnerOptions';
 
 export type DateRangePreset = 'all' | 'today' | 'week' | 'month' | 'custom';
 
@@ -10,6 +12,8 @@ export interface ToolbarFilters {
   source: '' | 'ADMIN' | 'WEBSITE';
   // Lists the current category's services (all services on "All Categories").
   serviceId: string;
+  // A call owner's id, or "none".
+  ownerId: string;
 }
 
 interface RegistrationToolbarProps {
@@ -18,19 +22,18 @@ interface RegistrationToolbarProps {
   onChange: (patch: Partial<ToolbarFilters>) => void;
   shown: number;
   total: number;
-  selectedCount: number;
   exporting: boolean;
   onExport: () => void;
-  onBulkDelete: () => void;
 }
 
 const FILTER_SELECT = 'h-8 cursor-pointer border-2 border-gray-300 bg-white px-2 text-[11px] font-bold text-gray-800 outline-none transition-colors hover:border-[#3e8914]/50 focus:border-[#3e8914]';
 
 // Date / source / service filters — shown in the page header above the list.
-export function RegistrationFilterControls({ filters, onChange, services }: {
+export function RegistrationFilterControls({ filters, onChange, services, owners }: {
   filters: ToolbarFilters;
   onChange: (patch: Partial<ToolbarFilters>) => void;
   services: { id: string; name: string }[];
+  owners: OwnerGroup[];
 }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -62,13 +65,19 @@ export function RegistrationFilterControls({ filters, onChange, services }: {
           {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       )}
+
+      <select value={filters.ownerId} onChange={(e) => onChange({ ownerId: e.target.value })} className={`${FILTER_SELECT} max-w-[170px]`} aria-label="Call owner">
+        <option value="">All Owners</option>
+        <option value="none">No owner yet</option>
+        <CallOwnerOptions groups={owners} by="refId" />
+      </select>
     </div>
   );
 }
 
 // The dark bar on top of the Registration List table (same colour as its header row).
 export function RegistrationToolbar({
-  title, filters, onChange, shown, total, selectedCount, exporting, onExport, onBulkDelete,
+  title, filters, onChange, shown, total, exporting, onExport,
 }: RegistrationToolbarProps) {
   return (
     <div className="border-b border-[#1b3140] bg-[#233D4D] px-3 py-1.5">
@@ -95,22 +104,11 @@ export function RegistrationToolbar({
             onClick={onExport}
             disabled={exporting || total === 0}
             className="flex h-7 items-center gap-1.5 bg-[#3e8914] px-3 text-[11px] font-bold text-white shadow-sm transition-colors hover:bg-[#347311] disabled:opacity-60"
-            title="Export to Excel (CSV)"
+            title="Every call matching the filters, as an Excel file"
           >
             <Download className="h-3.5 w-3.5" />
-            {exporting ? 'Exporting...' : 'Export'}
+            {exporting ? 'Exporting...' : 'Export Excel'}
           </button>
-
-          {selectedCount > 0 && (
-            <button
-              type="button"
-              onClick={onBulkDelete}
-              className="flex h-7 items-center gap-1.5 bg-red-600 px-2.5 text-[11px] font-bold text-white shadow-sm transition-colors hover:bg-red-700"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete ({selectedCount})
-            </button>
-          )}
         </div>
       </div>
     </div>

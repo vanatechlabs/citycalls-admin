@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import {
-  ArrowRightLeft, Edit, Eye, StickyNote, Trash2, X,
+  ArrowRightLeft, Edit, Eye, Plus, StickyNote, X,
 } from 'lucide-react';
 import type { Registration, RegistrationStatus } from '@/lib/hooks/useRegistrations';
+import { OWNER_TYPE_LABEL } from '@/lib/registrations/callOwner';
 import { callMoves, PAYMENT_META, STATUS_META } from '@/lib/registrations/constants';
 import { formatDate, formatTime } from '@/lib/registrations/format';
 import { SourceBadge, StatusBadge } from '../shared/StatusBadge';
@@ -15,15 +16,17 @@ interface RegistrationTableProps {
   rows: Registration[];
   startIndex: number;
   loading: boolean;
-  selectedIds: string[];
-  onSelectionChange: (ids: string[]) => void;
+  // The ticked calls (they can be from other pages of the list too).
+  selected: Registration[];
+  onSelectionChange: (calls: Registration[]) => void;
   onView: (row: Registration) => void;
   // Left out for Help Now calls (booked on the website, not edited here).
   onEdit?: (row: Registration) => void;
   // Help Now Call Section: a Payment column in place of Brand.
   showPayment?: boolean;
   onChangeStatus: (row: Registration) => void;
-  onDelete: (row: Registration) => void;
+  // Click on the Call Owner cell; left out for people who can't edit calls.
+  onAssignOwner?: (row: Registration) => void;
 }
 
 const TH = 'px-3 py-2.5 text-left text-[9.5px] font-bold uppercase tracking-wider text-white';
@@ -31,13 +34,11 @@ const TH = 'px-3 py-2.5 text-left text-[9.5px] font-bold uppercase tracking-wide
 const TD = 'px-3 py-2.5 align-middle';
 
 // Glassy action buttons, as in the Arogya admin's list.
-const actionButton = (tone: 'blue' | 'amber' | 'red' | 'green' | 'indigo') => {
+const actionButton = (tone: 'blue' | 'amber' | 'green') => {
   const tones = {
     blue: 'text-blue-700 from-blue-400/30 to-blue-600/10 hover:shadow-[0_4px_15px_rgba(59,130,246,0.3)]',
     amber: 'text-amber-700 from-amber-400/30 to-amber-600/10 hover:shadow-[0_4px_15px_rgba(245,158,11,0.3)]',
-    red: 'text-red-700 from-red-400/30 to-red-600/10 hover:shadow-[0_4px_15px_rgba(239,68,68,0.3)]',
     green: 'text-[#2f6b0f] from-[#3e8914]/30 to-[#3e8914]/10 hover:shadow-[0_4px_15px_rgba(62,137,20,0.35)]',
-    indigo: 'text-indigo-700 from-indigo-400/30 to-indigo-600/10 hover:shadow-[0_4px_15px_rgba(99,102,241,0.3)]',
   };
   return `relative cursor-pointer overflow-hidden rounded-md border border-white/60 bg-gradient-to-br p-1 shadow-[0_4px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-all duration-300 hover:scale-105 ${tones[tone]}`;
 };
@@ -86,14 +87,14 @@ function NotesDialog({ row, onClose }: { row: Registration; onClose: () => void 
 }
 
 export function RegistrationTable({
-  stage, rows, startIndex, loading, selectedIds, onSelectionChange, onView, onEdit, onChangeStatus, onDelete, showPayment,
+  stage, rows, startIndex, loading, selected, onSelectionChange, onView, onEdit, onChangeStatus, onAssignOwner, showPayment,
 }: RegistrationTableProps) {
-  const pageIds = rows.map((r) => r._id);
-  const allOnPageSelected = rows.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+  const selectedIds = new Set(selected.map((r) => r._id));
+  const allOnPageSelected = rows.length > 0 && rows.every((r) => selectedIds.has(r._id));
   // New calls have no notes yet.
   const showNotes = stage !== 'NEW';
   const showStatus = !stage;
-  const columnCount = 11 + (showNotes ? 1 : 0) + (showStatus ? 1 : 0);
+  const columnCount = 12 + (showNotes ? 1 : 0) + (showStatus ? 1 : 0);
   // Rows whose "+N" issues chip was clicked to show every issue.
   const [expandedIssues, setExpandedIssues] = useState<string[]>([]);
   const [notesRow, setNotesRow] = useState<Registration | null>(null);
@@ -103,13 +104,12 @@ export function RegistrationTable({
   }
 
   function toggleAll(checked: boolean) {
-    onSelectionChange(checked
-      ? Array.from(new Set([...selectedIds, ...pageIds]))
-      : selectedIds.filter((id) => !pageIds.includes(id)));
+    const others = selected.filter((r) => !rows.some((row) => row._id === r._id));
+    onSelectionChange(checked ? [...others, ...rows] : others);
   }
 
-  function toggleOne(id: string, checked: boolean) {
-    onSelectionChange(checked ? [...selectedIds, id] : selectedIds.filter((s) => s !== id));
+  function toggleOne(row: Registration, checked: boolean) {
+    onSelectionChange(checked ? [...selected, row] : selected.filter((r) => r._id !== row._id));
   }
 
   return (
@@ -121,7 +121,7 @@ export function RegistrationTable({
       )}
 
       <div className="thin-scrollbar overflow-x-auto bg-white">
-        <table className="w-full min-w-[1250px] whitespace-nowrap text-sm">
+        <table className="w-full min-w-[1340px] whitespace-nowrap text-sm">
           <thead className="bg-[#233D4D]">
             <tr>
               <th className={`${TH} w-[70px]`}>
@@ -137,17 +137,18 @@ export function RegistrationTable({
                 </div>
               </th>
               <th className={TH}>Name</th>
+              <th className={TH}>Received On</th>
               <th className={TH}>Mobile / Email</th>
               <th className={TH}>Service</th>
               <th className={TH}>Issue</th>
               <th className={TH}>{showPayment ? 'Payment' : 'Brand'}</th>
+              <th className={TH}>Call Owner</th>
               <th className={TH}>Visit</th>
               <th className={TH}>Coupon</th>
               {/* WEBSITE = booked on citycalls.in, ADMIN = added from New Registration */}
               <th className={TH}>Source</th>
               {showStatus && <th className={TH}>Status</th>}
               {showNotes && <th className={TH}>Notes</th>}
-              <th className={TH}>Received On</th>
               <th className={TH}>Updated By</th>
               <th className={`${TH} text-right`}>Actions</th>
             </tr>
@@ -165,13 +166,13 @@ export function RegistrationTable({
                 const noteCount = notesOf(row).length;
                 const issuesExpanded = expandedIssues.includes(row._id);
                 return (
-                <tr key={row._id} className={`transition hover:bg-[#3e8914]/5 ${selectedIds.includes(row._id) ? 'bg-[#3e8914]/5' : ''}`}>
+                <tr key={row._id} className={`transition hover:bg-[#3e8914]/5 ${selectedIds.has(row._id) ? 'bg-[#3e8914]/5' : ''}`}>
                   <td className={TD}>
                     <div className="flex items-center gap-2">
                       <input
                         type="checkbox"
-                        checked={selectedIds.includes(row._id)}
-                        onChange={(e) => toggleOne(row._id, e.target.checked)}
+                        checked={selectedIds.has(row._id)}
+                        onChange={(e) => toggleOne(row, e.target.checked)}
                         className="h-3.5 w-3.5 cursor-pointer accent-[#3e8914]"
                       />
                       <span className="text-xs font-semibold text-gray-800">{startIndex + index + 1}</span>
@@ -188,6 +189,11 @@ export function RegistrationTable({
                       )}
                     </div>
                     <p className="mt-0.5 text-[10px] font-semibold text-[#1e3a5f]">{row.fullName}</p>
+                  </td>
+
+                  <td className={TD}>
+                    <p className="text-[10px] font-medium text-slate-800">{formatDate(row.createdAt)}</p>
+                    <p className="text-[9px] font-medium text-blue-600">{formatTime(row.createdAt)}</p>
                   </td>
 
                   {/* Mobile number on top, email below */}
@@ -239,6 +245,30 @@ export function RegistrationTable({
                     </td>
                   )}
 
+                  {/* Click to give the call to a branch or a person */}
+                  <td className={TD}>
+                    <button
+                      type="button"
+                      onClick={() => onAssignOwner?.(row)}
+                      disabled={!onAssignOwner}
+                      title={onAssignOwner ? (row.callOwner ? 'Change call owner' : 'Assign a call owner') : undefined}
+                      className="text-left enabled:cursor-pointer enabled:hover:underline"
+                    >
+                      {row.callOwner ? (
+                        <>
+                          <span className="block text-[10px] font-bold text-indigo-700">{row.callOwner.name}</span>
+                          <span className="block text-[9px] font-medium text-slate-500">{OWNER_TYPE_LABEL[row.callOwner.type]}</span>
+                        </>
+                      ) : onAssignOwner ? (
+                        <span className="flex items-center gap-0.5 rounded border border-dashed border-gray-300 px-1.5 py-0.5 text-[9px] font-semibold text-gray-500">
+                          <Plus className="h-2.5 w-2.5" /> Assign
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-gray-400">—</span>
+                      )}
+                    </button>
+                  </td>
+
                   <td className={TD}>
                     <p className="text-[10px] font-medium text-slate-800">{row.preferredDate ? formatDate(row.preferredDate) : 'Not set'}</p>
                     {row.timeSlot && <p className="text-[9px] font-medium text-blue-600">{row.timeSlot}</p>}
@@ -275,11 +305,6 @@ export function RegistrationTable({
                   )}
 
                   <td className={TD}>
-                    <p className="text-[10px] font-medium text-slate-800">{formatDate(row.createdAt)}</p>
-                    <p className="text-[9px] font-medium text-blue-600">{formatTime(row.createdAt)}</p>
-                  </td>
-
-                  <td className={TD}>
                     {row.updatedBy ? (
                       <>
                         <p className="text-[10px] font-medium text-slate-800">{row.updatedBy.name}</p>
@@ -313,9 +338,6 @@ export function RegistrationTable({
                           <Edit className="h-3 w-3" />
                         </button>
                       )}
-                      <button type="button" onClick={() => onDelete(row)} className={actionButton('red')} title="Delete" aria-label="Delete">
-                        <Trash2 className="h-3 w-3" />
-                      </button>
                     </div>
                   </td>
                 </tr>

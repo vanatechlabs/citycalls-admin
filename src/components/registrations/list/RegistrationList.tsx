@@ -6,16 +6,20 @@ import { useRouter } from 'next/navigation';
 import Swal from 'sweetalert2';
 
 import {
-  fetchRegistrationPage, useBulkDeleteRegistrations, useDeleteRegistration, useMarkRegistrationsViewed, useRegistrations,
+  BULK_LIMIT, fetchRegistrationPage, useCallOwners, useMarkRegistrationsViewed, useRegistrations,
   useHiGlowServices, useRegistrationServices, useRegistrationStats, Registration, RegistrationFilters,
 } from '@/lib/hooks/useRegistrations';
+import { usePermission } from '@/lib/hooks/useAuth';
+import { ownerGroups } from '@/lib/registrations/callOwner';
 import {
   ALL_CATEGORIES, HELP_NOW_CALL_SERVICES, helpNowCallListPath, higlowCallListPath, registrationListPath, STAGE_BY_SLUG, STAGE_PART_PENDING, STAGE_TITLE, StageSlug,
 } from '@/lib/registrations/constants';
-import { downloadRegistrationsCsv } from '@/lib/registrations/exportCsv';
-import { todayISO, toISODate } from '@/lib/registrations/format';
+import { downloadRegistrationsExcel } from '@/lib/registrations/exportExcel';
+import { formatDate, todayISO, toISODate } from '@/lib/registrations/format';
 import { PageShell } from '../shared/PageShell';
+import { useAssignCallOwner } from '../shared/useAssignCallOwner';
 import { useStageTransition } from '../shared/useStageTransition';
+import { BulkActionBar } from './BulkActionBar';
 import { RegistrationStatsCards } from './RegistrationStatsCards';
 import { RegistrationTable } from './RegistrationTable';
 import { RegistrationFilterControls, RegistrationToolbar, ToolbarFilters } from './RegistrationToolbar';
@@ -24,7 +28,7 @@ import { TablePagination } from './TablePagination';
 const PAGE_SIZE = 10;
 
 const INITIAL_FILTERS: ToolbarFilters = {
-  search: '', datePreset: 'all', customFrom: '', customTo: '', source: '', serviceId: '',
+  search: '', datePreset: 'all', customFrom: '', customTo: '', source: '', serviceId: '', ownerId: '',
 };
 
 const STAGE_DESCRIPTION: Record<StageSlug, string> = {
@@ -79,9 +83,13 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
   const [filters, setFilters] = useState<ToolbarFilters>(INITIAL_FILTERS);
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [picked, setPicked] = useState<Registration[]>([]);
   const [exporting, setExporting] = useState(false);
-  const { changeStatus } = useStageTransition();
+  const [selectingAll, setSelectingAll] = useState(false);
+  const canEdit = usePermission('customers', 'edit');
+  const { data: callOwners } = useCallOwners();
+  const { changeStatus, changeStatusOfMany, isPending: moving } = useStageTransition();
+  const { assignOwner } = useAssignCallOwner();
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(filters.search.trim()), 350);
@@ -111,6 +119,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
     ? {
       q: debouncedSearch || undefined,
       source: filters.source || undefined,
+      ownerId: filters.ownerId || undefined,
       website: 'HIGLOW',
       serviceGroup: higlowCategory?.name,
       serviceName: filters.serviceId || undefined,
@@ -120,6 +129,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
     ? {
       q: debouncedSearch || undefined,
       source: filters.source || undefined,
+      ownerId: filters.ownerId || undefined,
       website: 'HELP_NOW',
       serviceName: helpNowService?.name ?? (filters.serviceId || undefined),
       ...dateRange(filters),
@@ -127,6 +137,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
     : {
       q: debouncedSearch || undefined,
       source: filters.source || undefined,
+      ownerId: filters.ownerId || undefined,
       serviceCategory: menu?.name,
       website: isAll ? 'CITY_CALLS' : undefined,
       serviceId: filters.serviceId || undefined,
@@ -135,11 +146,11 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
 
   const { data: list, isFetching } = useRegistrations({ ...apiFilters, status: stage, partPending, page, limit: PAGE_SIZE }, { enabled: categoryReady });
   const { data: stats } = useRegistrationStats(apiFilters, { enabled: categoryReady });
-  const deleteRegistration = useDeleteRegistration();
-  const bulkDelete = useBulkDeleteRegistrations();
 
   const rows = list?.items ?? [];
   const total = list?.total ?? 0;
+  // Ticked calls, with the newest copy of any that are on this page.
+  const selected = picked.map((call) => rows.find((row) => row._id === call._id) ?? call);
 
   // Seeing a registration in the list counts as reading it: the unread rows
   // on screen are marked read, so the sidebar badges drop. Each id is sent once.
@@ -158,70 +169,71 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
     ? (isAll ? HELP_NOW_CALL_SERVICES.map((s) => ({ id: s.name, name: s.name })) : [])
     : (menu ? [menu] : menus).flatMap((m) => m.services.map((s) => ({ id: s.id, name: s.name })));
 
+  const ownerOptions = ownerGroups(callOwners);
+
   function changeFilters(patch: Partial<ToolbarFilters>) {
     setFilters((f) => ({ ...f, ...patch }));
     setPage(1);
-    setSelectedIds([]);
+    setPicked([]);
   }
 
   async function handleChangeStatus(row: Registration) {
     const updated = await changeStatus(row);
-    if (updated) setSelectedIds((ids) => ids.filter((id) => id !== row._id));
+    if (updated) setPicked((calls) => calls.filter((call) => call._id !== row._id));
   }
 
-  async function handleDelete(row: Registration) {
-    const result = await Swal.fire({
-      title: 'Delete this registration?',
-      html: `<b>${row.registrationNo}</b><br/>This action cannot be undone.`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Yes, delete it',
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#6b7280',
-    });
-    if (!result.isConfirmed) return;
-
-    deleteRegistration.mutate(row._id, {
-      onSuccess: () => {
-        setSelectedIds((ids) => ids.filter((id) => id !== row._id));
-        void Swal.fire({ icon: 'success', title: 'Registration deleted', timer: 1400, showConfirmButton: false });
-      },
-      onError: () => void Swal.fire({ icon: 'error', title: 'Failed to delete registration' }),
-    });
+  // The calls matching the current filters, not just this page.
+  async function fetchMatching(max = Infinity) {
+    const all: Registration[] = [];
+    for (let p = 1; ; p++) {
+      const result = await fetchRegistrationPage({ ...apiFilters, status: stage, partPending, page: p, limit: 100 });
+      all.push(...result.items);
+      if (all.length >= Math.min(result.total, max) || result.items.length === 0) return all.slice(0, max);
+    }
   }
 
-  async function handleBulkDelete() {
-    const result = await Swal.fire({
-      title: 'Delete selected registrations?',
-      text: `Are you sure you want to delete ${selectedIds.length} registration(s)? This action cannot be undone.`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: `Yes, delete ${selectedIds.length}`,
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#6b7280',
-    });
-    if (!result.isConfirmed) return;
-
-    bulkDelete.mutate(selectedIds, {
-      onSuccess: ({ deleted }) => {
-        setSelectedIds([]);
-        void Swal.fire({ icon: 'success', title: `${deleted} registration(s) deleted`, timer: 1500, showConfirmButton: false });
-      },
-      onError: () => void Swal.fire({ icon: 'error', title: 'Failed to delete selected registrations' }),
-    });
+  async function handleSelectMatching() {
+    setSelectingAll(true);
+    try {
+      setPicked(await fetchMatching(BULK_LIMIT));
+    } catch {
+      void Swal.fire({ icon: 'error', title: 'Could not select the calls', text: 'Please try again.' });
+    } finally {
+      setSelectingAll(false);
+    }
   }
 
-  // Exports every row matching the current filters, not just this page.
-  async function handleExport() {
+  async function handleBulkStatus() {
+    if (await changeStatusOfMany(selected)) setPicked([]);
+  }
+
+  async function handleBulkOwner() {
+    if (await assignOwner(selected)) setPicked([]);
+  }
+
+  // Shown in the file's second line, so it's clear what was exported.
+  function filterSummary() {
+    const { from, to } = dateRange(filters);
+    const owner = filters.ownerId === 'none' ? 'No owner' : ownerOptions.flatMap((g) => g.items).find((i) => i.refId === filters.ownerId)?.name;
+    return [
+      from || to ? `${from ? formatDate(from) : 'Start'} – ${to ? formatDate(to) : 'today'}` : '',
+      filters.source && `Source: ${filters.source === 'WEBSITE' ? 'Website' : 'Admin'}`,
+      filters.serviceId && `Service: ${serviceOptions.find((service) => service.id === filters.serviceId)?.name ?? filters.serviceId}`,
+      owner && `Owner: ${owner}`,
+      debouncedSearch && `Search: "${debouncedSearch}"`,
+    ].filter(Boolean).join('  |  ');
+  }
+
+  // Everything matching the filters, or only the ticked calls.
+  async function handleExport(only?: Registration[]) {
     setExporting(true);
     try {
-      const all: Registration[] = [];
-      for (let p = 1; ; p++) {
-        const result = await fetchRegistrationPage({ ...apiFilters, status: stage, partPending, page: p, limit: 100 });
-        all.push(...result.items);
-        if (all.length >= result.total || result.items.length === 0) break;
-      }
-      downloadRegistrationsCsv(all, `${higlow ? 'higlow_' : helpNow ? 'helpnow_' : ''}${categorySlug}_${stageSlug}_registrations_${todayISO()}.csv`);
+      const site = higlow ? 'HiGlow' : helpNow ? 'Help Now' : '';
+      await downloadRegistrationsExcel(only ?? (await fetchMatching()), {
+        title: [site && !isAll ? site : '', categoryName, STAGE_TITLE[stageSlug]].filter(Boolean).join(' - '),
+        subtitle: only ? 'Selected calls' : filterSummary(),
+        fileName: `${higlow ? 'higlow_' : helpNow ? 'helpnow_' : ''}${categorySlug}_${stageSlug}_calls_${todayISO()}`,
+      });
     } catch {
       void Swal.fire({ icon: 'error', title: 'Export failed' });
     } finally {
@@ -250,7 +262,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
     <PageShell
       title={<>{helpNow && !isAll && <span className="mr-1 text-[#b5730f]">Help Now ·</span>}{categoryName} <span className="ml-1 text-[#3e8914]">- {STAGE_TITLE[stageSlug]}</span></>}
       description={STAGE_DESCRIPTION[stageSlug]}
-      actions={<RegistrationFilterControls filters={filters} onChange={changeFilters} services={serviceOptions} />}
+      actions={<RegistrationFilterControls filters={filters} onChange={changeFilters} services={serviceOptions} owners={ownerOptions} />}
     >
       <div className="space-y-8">
         <RegistrationStatsCards
@@ -268,17 +280,22 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
             onChange={changeFilters}
             shown={rows.length}
             total={total}
-            selectedCount={selectedIds.length}
             exporting={exporting}
-            onExport={handleExport}
-            onBulkDelete={handleBulkDelete}
+            onExport={() => void handleExport()}
           />
 
-          {selectedIds.length > 0 && (
-            <div className="flex items-center justify-between border-b border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-800">
-              <span>{selectedIds.length} registration(s) selected</span>
-              <button type="button" onClick={() => setSelectedIds([])} className="font-bold text-red-700 hover:underline">Deselect All</button>
-            </div>
+          {selected.length > 0 && (
+            <BulkActionBar
+              count={selected.length}
+              matching={Math.min(total, BULK_LIMIT)}
+              canEdit={canEdit}
+              busy={exporting || selectingAll || moving}
+              onSelectMatching={handleSelectMatching}
+              onChangeStatus={handleBulkStatus}
+              onAssignOwner={handleBulkOwner}
+              onExport={() => void handleExport(selected)}
+              onClear={() => setPicked([])}
+            />
           )}
 
           <RegistrationTable
@@ -286,13 +303,13 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
             rows={rows}
             startIndex={(page - 1) * PAGE_SIZE}
             loading={isFetching || !categoryReady}
-            selectedIds={selectedIds}
-            onSelectionChange={setSelectedIds}
+            selected={selected}
+            onSelectionChange={setPicked}
             onView={(row) => router.push(`/dashboard/registrations/${row._id}`)}
             onEdit={helpNow || higlow ? undefined : (row) => router.push(`/dashboard/registrations/${row._id}/edit`)}
             showPayment={helpNow || higlow}
             onChangeStatus={handleChangeStatus}
-            onDelete={handleDelete}
+            onAssignOwner={canEdit ? (row) => void assignOwner([row]) : undefined}
           />
 
           <div className="border-t border-gray-100 px-4 py-4">

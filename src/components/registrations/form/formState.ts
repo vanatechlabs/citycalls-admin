@@ -1,5 +1,6 @@
 import type { IssueFrequency, Registration, RegistrationInput } from '@/lib/hooks/useRegistrations';
 import { REFERENCE_SOURCES, TIME_SLOTS } from '@/lib/registrations/constants';
+import { ownerKey, parseOwnerKey } from '@/lib/registrations/callOwner';
 import { formatClockTime, parseClockTime, toISODate, todayISO } from '@/lib/registrations/format';
 import type { IssueConfig } from '@/lib/registrations/issueConfig';
 
@@ -12,6 +13,8 @@ export interface RegistrationFormState {
   issues: string[]; issueDescription: string; issueFrequency: IssueFrequency; safetyConcern: string;
   preferredDate: string; timeSlot: string; isCustomTime: boolean; customTime: string;
   couponCode: string;
+  // "BRANCH:<id>" (see lib/registrations/callOwner), '' = none.
+  callOwner: string;
 }
 
 export type UpdateField = <K extends keyof RegistrationFormState>(key: K, value: RegistrationFormState[K]) => void;
@@ -34,7 +37,7 @@ export function emptyFormState(): RegistrationFormState {
     brand: '', modelNumber: '', applianceType: '', capacity: '',
     issues: [], issueDescription: '', issueFrequency: 'Always', safetyConcern: '',
     preferredDate: todayISO(), timeSlot: TIME_SLOTS[2], isCustomTime: false, customTime: '',
-    couponCode: '',
+    couponCode: '', callOwner: '',
   };
 }
 
@@ -54,6 +57,7 @@ export function formStateFromRegistration(r: Registration): RegistrationFormStat
     isCustomTime: !isSlot,
     customTime: isSlot ? '' : parseClockTime(r.timeSlot ?? ''),
     couponCode: r.couponCode ?? '',
+    callOwner: ownerKey(r.callOwner),
   };
 }
 
@@ -102,5 +106,6 @@ export function buildPayload(
     preferredDate: form.preferredDate || undefined,
     timeSlot: optional(visitTimeLabel(form)),
     couponCode: optional(form.couponCode.toUpperCase()),
+    callOwner: parseOwnerKey(form.callOwner) ?? (mode === 'edit' ? null : undefined),
   };
 }

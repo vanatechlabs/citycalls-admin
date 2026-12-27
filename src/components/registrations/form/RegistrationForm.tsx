@@ -15,6 +15,7 @@ import {
 } from '@/lib/hooks/useRegistrations';
 import { FALLBACK_BRANDS, HEARD_FROM } from '@/lib/registrations/constants';
 import { getIssueConfig } from '@/lib/registrations/issueConfig';
+import { CallOwnerCard } from './CallOwnerCard';
 import { CouponCard } from './CouponCard';
 import {
   buildPayload, emptyFormState, formStateFromRegistration, visitTimeLabel,
@@ -395,6 +396,7 @@ export function RegistrationForm({ registration, enquiry, customer }: { registra
         })}
 
         <ScheduleCard form={form} update={update} allowPastDate={mode === 'edit'} />
+        <CallOwnerCard value={form.callOwner} onChange={(key) => update('callOwner', key)} current={registration?.callOwner} />
       </div>
 
       <div className="lg:col-span-1">
