@@ -337,7 +337,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
       value={enquiry.status}
       disabled={!canEdit || (updateStatus.isPending && updateStatus.variables?.id === enquiry._id)}
       onChange={(e) => handleStatusChange(enquiry._id, e.target.value as EnquiryStatus)}
-      className={`cursor-pointer appearance-none rounded-[4px] font-bold shadow-xs outline-none transition disabled:cursor-not-allowed disabled:opacity-60 bg-no-repeat ${
+      className={`cursor-pointer appearance-none rounded font-bold shadow-xs outline-none transition disabled:cursor-not-allowed disabled:opacity-60 bg-no-repeat ${
         size === 'sm' ? 'h-6 px-2 pr-5.5 text-[12px] bg-position-[right_6px_center]' : 'h-7 px-2.5 pr-6 text-[12px] bg-position-[right_7px_center]'
       } ${STATUS_STYLES[enquiry.status]}`}
       style={{ backgroundImage: SELECT_ARROW }}
@@ -499,7 +499,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                             <div className="flex flex-wrap items-center gap-1">
                               {enquiry.services.length === 0 && <span className="text-[12px] text-[#334155]">—</span>}
                               {(expandedServices.includes(enquiry._id) ? enquiry.services : enquiry.services.slice(0, 1)).map((s) => (
-                                <span key={s} className="rounded-[4px] border border-[#3e8914]/25 bg-[#3e8914]/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#2f6b0f]">
+                                <span key={s} className="rounded border border-[#3e8914]/25 bg-[#3e8914]/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#2f6b0f]">
                                   {s}
                                 </span>
                               ))}
@@ -553,7 +553,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                 Showing {startIndex + 1} to {endIndex} of {filtered.length} {config.nounPlural}
               </span>
               <div className="flex items-center gap-1">
-                <button type="button" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="flex h-6.5 w-6.5 items-center justify-center rounded-[4px] border border-[#d8dce2] bg-white text-[#334155] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
+                <button type="button" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="flex h-6.5 w-6.5 items-center justify-center rounded border border-[#d8dce2] bg-white text-[#334155] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </button>
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
@@ -561,14 +561,14 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                     key={pageNum}
                     type="button"
                     onClick={() => setPage(pageNum)}
-                    className={`flex h-6.5 min-w-6.5 items-center justify-center rounded-[4px] border px-1.5 text-[12px] font-bold transition ${
+                    className={`flex h-6.5 min-w-6.5 items-center justify-center rounded border px-1.5 text-[12px] font-bold transition ${
                       safePage === pageNum ? 'border-[#233D4D] bg-[#233D4D] text-white shadow-xs' : 'border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50'
                     }`}
                   >
                     {pageNum}
                   </button>
                 ))}
-                <button type="button" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="flex h-6.5 w-6.5 items-center justify-center rounded-[4px] border border-[#d8dce2] bg-white text-[#334155] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
+                <button type="button" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="flex h-6.5 w-6.5 items-center justify-center rounded border border-[#d8dce2] bg-white text-[#334155] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -605,7 +605,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                     : [{ label: 'Subject', value: viewing.subject || '—', icon: MessageSquareText }]),
                   ...(viewing.page ? [{ label: 'Sent From Page', value: viewing.page, icon: Inbox }] : []),
                 ].map(({ label, value, icon: FieldIcon }) => (
-                  <div key={label} className="rounded-[4px] border border-[#e4e7eb] bg-[#f8fafc] px-2.5 py-1.5">
+                  <div key={label} className="rounded border border-[#e4e7eb] bg-[#f8fafc] px-2.5 py-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">
                         <FieldIcon className="h-3 w-3" />
@@ -622,14 +622,14 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
 
               <div>
                 <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Message</p>
-                <div className="whitespace-pre-wrap rounded-[4px] border border-[#e4e7eb] bg-[#f8fafc] p-3 text-[13px] leading-relaxed text-[#334155]">
+                <div className="whitespace-pre-wrap rounded border border-[#e4e7eb] bg-[#f8fafc] p-3 text-[13px] leading-relaxed text-[#334155]">
                   {viewing.message || 'No message.'}
                 </div>
               </div>
 
               {/* "We got your request" WhatsApp to the customer */}
               <div
-                className={`flex items-start gap-2 rounded-[4px] border px-3 py-2 text-[12px] font-medium ${
+                className={`flex items-start gap-2 rounded border px-3 py-2 text-[12px] font-medium ${
                   viewing.whatsapp?.status === 'SENT'
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                     : viewing.whatsapp?.status === 'FAILED'
@@ -658,7 +658,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                 <button
                   type="button"
                   onClick={() => void handleDelete(viewing)}
-                  className="inline-flex h-8.5 items-center gap-1.5 rounded-[4px] bg-[#fff1f2] px-3.5 text-[13px] font-semibold text-red-600 transition-all hover:bg-red-100 active:scale-95"
+                  className="inline-flex h-8.5 items-center gap-1.5 rounded bg-[#fff1f2] px-3.5 text-[13px] font-semibold text-red-600 transition-all hover:bg-red-100 active:scale-95"
                   style={{ boxShadow: 'rgba(0,0,0,0.02) 0px 1px 3px 0px, rgba(220,38,38,0.15) 0px 0px 0px 1px' }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -668,7 +668,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
               <button
                 type="button"
                 onClick={() => void callEnquiry(viewing)}
-                className="inline-flex h-8.5 items-center gap-1.5 rounded-[4px] bg-[#0284c7] px-3.5 text-[13px] font-semibold text-white transition-all hover:opacity-90 active:scale-95"
+                className="inline-flex h-8.5 items-center gap-1.5 rounded bg-[#0284c7] px-3.5 text-[13px] font-semibold text-white transition-all hover:opacity-90 active:scale-95"
               >
                 <Phone className="h-3.5 w-3.5" />
                 Call
@@ -677,7 +677,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                 href={`https://wa.me/${withCountryCode(viewing.phone)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-8.5 items-center gap-1.5 rounded-[4px] bg-[#16a34a] px-3.5 text-[13px] font-semibold text-white transition-all hover:opacity-90 active:scale-95"
+                className="inline-flex h-8.5 items-center gap-1.5 rounded bg-[#16a34a] px-3.5 text-[13px] font-semibold text-white transition-all hover:opacity-90 active:scale-95"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 Reply on WhatsApp

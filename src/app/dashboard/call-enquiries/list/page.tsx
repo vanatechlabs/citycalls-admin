@@ -268,14 +268,14 @@ export default function CallEnquiryListPage() {
                         {row.serviceCategory && <span className="mt-0.5 block text-[10px] font-semibold text-blue-600">{row.serviceCategory}</span>}
                       </td>
                       <td className="px-3 py-2">
-                        <span className="inline-block rounded-[4px] border border-[#3e8914]/30 bg-[#3e8914]/10 px-2 py-0.5 text-[11px] font-bold text-[#2f6b0f]">{row.source}</span>
+                        <span className="inline-block rounded border border-[#3e8914]/30 bg-[#3e8914]/10 px-2 py-0.5 text-[11px] font-bold text-[#2f6b0f]">{row.source}</span>
                         {row.sourceDetail && <span className="mt-0.5 block text-[10px] text-gray-500">{row.sourceDetail}</span>}
                       </td>
                       <td className="max-w-60 px-3 py-2 text-[11px] leading-snug text-[#334155]">{row.remarks || '—'}</td>
                       <td className="px-3 py-2">
                         {row.status === 'CONVERTED' ? (
                           <>
-                            <span className={`inline-block rounded-[4px] border px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE.CONVERTED}`}>Converted</span>
+                            <span className={`inline-block rounded border px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE.CONVERTED}`}>Converted</span>
                             {row.registrationNo && (
                               <button
                                 type="button"
@@ -293,7 +293,7 @@ export default function CallEnquiryListPage() {
                             disabled={!canEdit}
                             onChange={(e) => void changeStatus(row, e.target.value as CallEnquiryStatus)}
                             aria-label={`Status of ${row.enquiryNo}`}
-                            className={`h-6 cursor-pointer rounded-[4px] border px-1.5 text-[11px] font-bold outline-none disabled:cursor-not-allowed ${STATUS_STYLE[row.status]}`}
+                            className={`h-6 cursor-pointer rounded border px-1.5 text-[11px] font-bold outline-none disabled:cursor-not-allowed ${STATUS_STYLE[row.status]}`}
                           >
                             <option value="OPEN">Open</option>
                             <option value="CLOSED">Closed</option>
@@ -357,7 +357,7 @@ export default function CallEnquiryListPage() {
                     key={p}
                     type="button"
                     onClick={() => setPage(p)}
-                    className={`flex h-5.5 min-w-5.5 items-center justify-center rounded-[4px] border px-1.5 text-[11px] font-bold transition ${
+                    className={`flex h-5.5 min-w-5.5 items-center justify-center rounded border px-1.5 text-[11px] font-bold transition ${
                       p === safePage ? 'border-[#233D4D] bg-[#233D4D] text-white' : 'border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50'
                     }`}
                   >
