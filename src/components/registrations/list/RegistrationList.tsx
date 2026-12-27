@@ -232,7 +232,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
       await downloadRegistrationsExcel(only ?? (await fetchMatching()), {
         title: [site && !isAll ? site : '', categoryName, STAGE_TITLE[stageSlug]].filter(Boolean).join(' - '),
         subtitle: only ? 'Selected calls' : filterSummary(),
-        fileName: `${higlow ? 'higlow_' : helpNow ? 'helpnow_' : ''}${categorySlug}_${stageSlug}_calls_${todayISO()}`,
+        fileName: `${higlow ? 'higlow_' : helpNow ? 'helpnow_' : ''}${categorySlug}_${stageSlug}_${only ? 'selected_' : ''}calls_${todayISO()}`,
       });
     } catch {
       void Swal.fire({ icon: 'error', title: 'Export failed' });

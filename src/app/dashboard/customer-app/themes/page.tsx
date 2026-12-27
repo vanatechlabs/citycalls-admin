@@ -295,7 +295,7 @@ export default function CustomerAppThemesPage() {
                       className="group overflow-hidden border-2 border-gray-200 text-left transition hover:-translate-y-0.5 hover:border-[#3e8914] hover:shadow-lg">
                       <div className="h-16 px-3 py-2" style={{ background: `linear-gradient(135deg, ${preset.header.join(', ')})`, color: preset.colors.onHeader }}>
                         <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: preset.colors.accent }}>{preset.eyebrow?.replace('{year}', '') ?? 'Everyday'}</div>
-                        <div className="mt-1 flex gap-1">{[preset.colors.accent, preset.colors.tag, preset.colors.panel].map((c) => <span key={c} className="h-3 w-3 rounded-full border border-white/40" style={{ background: c }} />)}</div>
+                        <div className="mt-1 flex gap-1">{[preset.colors.accent, preset.colors.tag, preset.colors.panel].map((c, i) => <span key={i} className="h-3 w-3 rounded-full border border-white/40" style={{ background: c }} />)}</div>
                       </div>
                       <div className="px-3 py-2">
                         <div className="text-sm font-semibold text-gray-900">{preset.name}</div>

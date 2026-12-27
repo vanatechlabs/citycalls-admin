@@ -145,8 +145,8 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], headl
                     <div className="absolute inset-x-0 bottom-0 h-38" style={photo('help')}><div className="h-full" style={{ background: `linear-gradient(180deg, ${colors.surface}, transparent 40%)` }} /></div>
                   </div>
                   {TILES.map((tile) => (
-                    <div key={tile.title} className="relative h-35 overflow-hidden rounded-2xl p-2.5" style={{ background: colors.surface }}>
-                      <div className="text-[12.5px] font-extrabold leading-tight">{tile.title}</div>
+                    <div key={tile.title} className="relative h-35 overflow-hidden rounded-2xl px-2 py-2.5" style={{ background: colors.surface }}>
+                      <div className="whitespace-nowrap text-[12px] font-extrabold leading-tight tracking-[-0.3px]">{tile.title}</div>
                       {tile.price
                         ? <div className="mt-1 text-[11px] font-semibold"><span className="opacity-75">From </span><b className="text-[13px]" style={{ color: colors.accent }}>{tile.price}</b></div>
                         : <span className="mt-1 inline-block rounded-md px-1.5 py-0.5 text-[10px] font-bold" style={{ background: colors.tag, color: colors.onTag }}>{tile.chip}</span>}

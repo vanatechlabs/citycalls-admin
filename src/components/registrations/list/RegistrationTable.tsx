@@ -32,6 +32,8 @@ interface RegistrationTableProps {
 const TH = 'px-3 py-2.5 text-left text-[9.5px] font-bold uppercase tracking-wider text-white';
 // One fact per column, at most two short lines per cell, rows centred.
 const TD = 'px-3 py-2.5 align-middle';
+// Actions stay in view while a narrow screen scrolls the table sideways.
+const STICKY = 'sticky right-0 z-[1] shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.2)]';
 
 // Glassy action buttons, as in the Arogya admin's list.
 const actionButton = (tone: 'blue' | 'amber' | 'green') => {
@@ -72,7 +74,7 @@ function NotesDialog({ row, onClose }: { row: Registration; onClose: () => void 
         </div>
         <div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto p-4">
           {notesOf(row).map((entry, i) => (
-            <div key={`${entry.at}-${i}`} className={`whitespace-pre-wrap break-words rounded-lg border px-3 py-2 ${STATUS_META[entry.to].badge}`}>
+            <div key={`${entry.at}-${i}`} className={`whitespace-pre-wrap wrap-break-word rounded-lg border px-3 py-2 ${STATUS_META[entry.to].badge}`}>
               <p className="text-[10px] font-bold uppercase tracking-wide opacity-80">
                 {entry.from ? `${STATUS_META[entry.from].label} → ` : ''}{entry.partPending ? 'Pending Parts' : STATUS_META[entry.to].label}
               </p>
@@ -121,10 +123,10 @@ export function RegistrationTable({
       )}
 
       <div className="thin-scrollbar overflow-x-auto bg-white">
-        <table className="w-full min-w-[1340px] whitespace-nowrap text-sm">
+        <table className="w-full min-w-335 whitespace-nowrap text-sm">
           <thead className="bg-[#233D4D]">
             <tr>
-              <th className={`${TH} w-[70px]`}>
+              <th className={`${TH} w-17.5`}>
                 <div className="flex items-center gap-2">
                   <input
                     type="checkbox"
@@ -150,7 +152,7 @@ export function RegistrationTable({
               {showStatus && <th className={TH}>Status</th>}
               {showNotes && <th className={TH}>Notes</th>}
               <th className={TH}>Updated By</th>
-              <th className={`${TH} text-right`}>Actions</th>
+              <th className={`${TH} ${STICKY} bg-[#233D4D] text-right`}>Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
@@ -166,7 +168,7 @@ export function RegistrationTable({
                 const noteCount = notesOf(row).length;
                 const issuesExpanded = expandedIssues.includes(row._id);
                 return (
-                <tr key={row._id} className={`transition hover:bg-[#3e8914]/5 ${selectedIds.has(row._id) ? 'bg-[#3e8914]/5' : ''}`}>
+                <tr key={row._id} className={`group transition hover:bg-[#3e8914]/5 ${selectedIds.has(row._id) ? 'bg-[#3e8914]/5' : ''}`}>
                   <td className={TD}>
                     <div className="flex items-center gap-2">
                       <input
@@ -199,7 +201,7 @@ export function RegistrationTable({
                   {/* Mobile number on top, email below */}
                   <td className={TD}>
                     <a href={`tel:+91${row.phone}`} className="block text-[10px] font-medium text-slate-800 hover:text-[#2f6b0f]">+91 {row.phone}</a>
-                    <a href={`mailto:${row.email}`} title={row.email} className="block max-w-[180px] truncate text-[9px] text-sky-700 hover:underline">{row.email}</a>
+                    <a href={`mailto:${row.email}`} title={row.email} className="block max-w-45 truncate text-[9px] text-sky-700 hover:underline">{row.email}</a>
                   </td>
 
                   <td className={TD}>
@@ -208,7 +210,7 @@ export function RegistrationTable({
                   </td>
 
                   <td className={TD}>
-                    <div className="flex max-w-[190px] flex-wrap items-center gap-1 whitespace-normal">
+                    <div className="flex max-w-47.5 flex-wrap items-center gap-1 whitespace-normal">
                       {(issuesExpanded ? row.issues : row.issues.slice(0, 1)).map((issue) => (
                         <span key={issue} className="rounded border border-slate-300 px-1.5 py-0.5 text-[9px] font-medium text-slate-700">{issue}</span>
                       ))}
@@ -317,7 +319,7 @@ export function RegistrationTable({
                     )}
                   </td>
 
-                  <td className={`${TD} text-right`}>
+                  <td className={`${TD} ${STICKY} text-right group-hover:bg-[#f5f9f3] ${selectedIds.has(row._id) ? 'bg-[#f5f9f3]' : 'bg-white'}`}>
                     <div className="flex items-center justify-end gap-1.5">
                       {canMove && (
                         <button

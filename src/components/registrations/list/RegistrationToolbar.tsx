@@ -60,13 +60,13 @@ export function RegistrationFilterControls({ filters, onChange, services, owners
       </select>
 
       {services.length > 0 && (
-        <select value={filters.serviceId} onChange={(e) => onChange({ serviceId: e.target.value })} className={`${FILTER_SELECT} max-w-[190px]`}>
+        <select value={filters.serviceId} onChange={(e) => onChange({ serviceId: e.target.value })} className={`${FILTER_SELECT} max-w-47.5`}>
           <option value="">All Services</option>
           {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       )}
 
-      <select value={filters.ownerId} onChange={(e) => onChange({ ownerId: e.target.value })} className={`${FILTER_SELECT} max-w-[170px]`} aria-label="Call owner">
+      <select value={filters.ownerId} onChange={(e) => onChange({ ownerId: e.target.value })} className={`${FILTER_SELECT} max-w-42.5`} aria-label="Call owner">
         <option value="">All Owners</option>
         <option value="none">No owner yet</option>
         <CallOwnerOptions groups={owners} by="refId" />

@@ -154,8 +154,8 @@ export default function CallEnquiryListPage() {
 
   return (
     <div className="min-h-[calc(100vh-100px)] w-[calc(100%+12px)] -mt-3 -ml-3 bg-white text-[#18233b]">
-      <div className="flex min-h-full flex-col px-[18px] pb-[16px] pt-[14px]">
-        <div className="mb-[14px] flex flex-wrap items-end justify-between gap-3 border-b-[2px] border-[#293681] pb-[8px]">
+      <div className="flex min-h-full flex-col px-4.5 pb-4 pt-3.5">
+        <div className="mb-3.5 flex flex-wrap items-end justify-between gap-3 border-b-2 border-[#293681] pb-2">
           <div>
             <h1 className="text-[19px] font-bold leading-[1.15] tracking-[-0.018em] text-[#23471d]">Call Enquiry List</h1>
             <p className="mt-0.5 text-[12px] font-medium text-[#6c7587]">Phone enquiries — who called, for which service and where they heard about us.</p>
@@ -234,19 +234,19 @@ export default function CallEnquiryListPage() {
           </div>
 
           <div className="thin-scrollbar overflow-x-auto">
-            <table className="w-full min-w-[1180px] border-collapse text-left">
+            <table className="w-full min-w-295 border-collapse text-left">
               <thead>
                 <tr className="bg-[#233D4D] text-[10.5px] font-bold uppercase tracking-wider text-white">
-                  <th className="px-[12px] py-[8px]">S.No</th>
-                  <th className="px-[12px] py-[8px]">Name</th>
-                  <th className="px-[12px] py-[8px]">Mobile</th>
-                  <th className="px-[12px] py-[8px]">Enquiry For</th>
-                  <th className="px-[12px] py-[8px]">Source</th>
-                  <th className="px-[12px] py-[8px]">Remarks</th>
-                  <th className="px-[12px] py-[8px]">Status</th>
-                  <th className="px-[12px] py-[8px]">Received On</th>
-                  <th className="px-[12px] py-[8px]">Added By</th>
-                  <th className="px-[12px] py-[8px] text-right">Actions</th>
+                  <th className="px-3 py-2">S.No</th>
+                  <th className="px-3 py-2">Name</th>
+                  <th className="px-3 py-2">Mobile</th>
+                  <th className="px-3 py-2">Enquiry For</th>
+                  <th className="px-3 py-2">Source</th>
+                  <th className="px-3 py-2">Remarks</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2">Received On</th>
+                  <th className="px-3 py-2">Added By</th>
+                  <th className="px-3 py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -255,24 +255,24 @@ export default function CallEnquiryListPage() {
                 ) : (
                   rows.map((row, index) => (
                     <tr key={row._id} className="align-top transition hover:bg-slate-50/80">
-                      <td className="px-[12px] py-[8px] text-[12px] font-bold text-[#3e8914]">{start + index + 1}</td>
-                      <td className="px-[12px] py-[8px]">
+                      <td className="px-3 py-2 text-[12px] font-bold text-[#3e8914]">{start + index + 1}</td>
+                      <td className="px-3 py-2">
                         <span className="block text-[12px] font-bold text-[#4B1426]">{row.name}</span>
                         <span className="mt-0.5 block text-[10px] font-semibold text-gray-500">{row.enquiryNo}</span>
                       </td>
-                      <td className="px-[12px] py-[8px]">
+                      <td className="px-3 py-2">
                         <a href={`tel:+91${row.phone}`} className="text-[12px] font-bold text-blue-600 hover:underline">+91 {row.phone}</a>
                       </td>
-                      <td className="px-[12px] py-[8px]">
+                      <td className="px-3 py-2">
                         <span className="block text-[12px] font-bold text-[#18233b]">{row.serviceName}</span>
                         {row.serviceCategory && <span className="mt-0.5 block text-[10px] font-semibold text-blue-600">{row.serviceCategory}</span>}
                       </td>
-                      <td className="px-[12px] py-[8px]">
+                      <td className="px-3 py-2">
                         <span className="inline-block rounded-[4px] border border-[#3e8914]/30 bg-[#3e8914]/10 px-2 py-0.5 text-[11px] font-bold text-[#2f6b0f]">{row.source}</span>
                         {row.sourceDetail && <span className="mt-0.5 block text-[10px] text-gray-500">{row.sourceDetail}</span>}
                       </td>
-                      <td className="max-w-[240px] px-[12px] py-[8px] text-[11px] leading-snug text-[#334155]">{row.remarks || '—'}</td>
-                      <td className="px-[12px] py-[8px]">
+                      <td className="max-w-60 px-3 py-2 text-[11px] leading-snug text-[#334155]">{row.remarks || '—'}</td>
+                      <td className="px-3 py-2">
                         {row.status === 'CONVERTED' ? (
                           <>
                             <span className={`inline-block rounded-[4px] border px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE.CONVERTED}`}>Converted</span>
@@ -293,26 +293,26 @@ export default function CallEnquiryListPage() {
                             disabled={!canEdit}
                             onChange={(e) => void changeStatus(row, e.target.value as CallEnquiryStatus)}
                             aria-label={`Status of ${row.enquiryNo}`}
-                            className={`h-[24px] cursor-pointer rounded-[4px] border px-1.5 text-[11px] font-bold outline-none disabled:cursor-not-allowed ${STATUS_STYLE[row.status]}`}
+                            className={`h-6 cursor-pointer rounded-[4px] border px-1.5 text-[11px] font-bold outline-none disabled:cursor-not-allowed ${STATUS_STYLE[row.status]}`}
                           >
                             <option value="OPEN">Open</option>
                             <option value="CLOSED">Closed</option>
                           </select>
                         )}
                       </td>
-                      <td className="px-[12px] py-[8px]">
+                      <td className="px-3 py-2">
                         <span className="block whitespace-nowrap text-[11px] font-bold text-[#18233b]">{formatDate(row.createdAt)}</span>
                         <span className="block text-[10px] font-medium text-blue-500">{formatTime(row.createdAt)}</span>
                       </td>
-                      <td className="px-[12px] py-[8px] text-[11px] font-bold text-[#4B1426]">{row.createdBy?.name ?? '—'}</td>
-                      <td className="px-[12px] py-[8px]">
+                      <td className="px-3 py-2 text-[11px] font-bold text-[#4B1426]">{row.createdBy?.name ?? '—'}</td>
+                      <td className="px-3 py-2">
                         <div className="flex items-center justify-end gap-1.5">
                           {canCreate && row.status !== 'CONVERTED' && (
                             <button
                               type="button"
                               onClick={() => void moveToServiceCall(row)}
                               title="Move to Service Call"
-                              className="flex h-[25px] items-center gap-1 rounded-[6px] border border-[#3e8914]/40 bg-[#3e8914]/10 px-2 text-[10px] font-bold text-[#2f6b0f] transition-all hover:bg-[#3e8914] hover:text-white"
+                              className="flex h-6.25 items-center gap-1 rounded-[6px] border border-[#3e8914]/40 bg-[#3e8914]/10 px-2 text-[10px] font-bold text-[#2f6b0f] transition-all hover:bg-[#3e8914] hover:text-white"
                             >
                               <ArrowRightCircle className="h-3.5 w-3.5" /> Service Call
                             </button>
@@ -325,7 +325,7 @@ export default function CallEnquiryListPage() {
                                 title="Edit"
                                 className={`${ACTION} border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20`}
                               >
-                                <Pencil className="h-[12px] w-[12px]" />
+                                <Pencil className="h-3 w-3" />
                               </button>
                               <button
                                 type="button"
@@ -333,7 +333,7 @@ export default function CallEnquiryListPage() {
                                 title="Delete"
                                 className={`${ACTION} border-red-400/30 bg-red-500/10 text-red-600 hover:bg-red-500/20`}
                               >
-                                <Trash2 className="h-[12px] w-[12px]" />
+                                <Trash2 className="h-3 w-3" />
                               </button>
                             </>
                           )}
@@ -347,17 +347,17 @@ export default function CallEnquiryListPage() {
           </div>
 
           {filtered.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e5df] bg-[#fafafa] px-[12px] py-[6px] text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e5df] bg-[#fafafa] px-3 py-1.5 text-[11px]">
               <span className="font-semibold text-[#2563eb]">
                 Showing <strong>{start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)}</strong> of <strong>{filtered.length}</strong>
               </span>
-              <div className="flex items-center gap-[4px]">
+              <div className="flex items-center gap-1">
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => setPage(p)}
-                    className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-[4px] border px-1.5 text-[11px] font-bold transition ${
+                    className={`flex h-5.5 min-w-5.5 items-center justify-center rounded-[4px] border px-1.5 text-[11px] font-bold transition ${
                       p === safePage ? 'border-[#233D4D] bg-[#233D4D] text-white' : 'border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50'
                     }`}
                   >

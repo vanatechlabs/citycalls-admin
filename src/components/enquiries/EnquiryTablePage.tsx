@@ -338,7 +338,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
       disabled={!canEdit || (updateStatus.isPending && updateStatus.variables?.id === enquiry._id)}
       onChange={(e) => handleStatusChange(enquiry._id, e.target.value as EnquiryStatus)}
       className={`cursor-pointer appearance-none rounded-[4px] font-bold shadow-xs outline-none transition disabled:cursor-not-allowed disabled:opacity-60 bg-no-repeat ${
-        size === 'sm' ? 'h-[24px] px-[8px] pr-[22px] text-[12px] bg-[right_6px_center]' : 'h-[28px] px-[10px] pr-[24px] text-[12px] bg-[right_7px_center]'
+        size === 'sm' ? 'h-6 px-2 pr-5.5 text-[12px] bg-position-[right_6px_center]' : 'h-7 px-2.5 pr-6 text-[12px] bg-position-[right_7px_center]'
       } ${STATUS_STYLES[enquiry.status]}`}
       style={{ backgroundImage: SELECT_ARROW }}
     >
@@ -370,12 +370,12 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
             </div>
           )}
           {isQuick && (
-            <select value={pageFilter} onChange={(e) => { setPageFilter(e.target.value); setPage(1); }} className={`${FILTER_SELECT} max-w-[190px]`}>
+            <select value={pageFilter} onChange={(e) => { setPageFilter(e.target.value); setPage(1); }} className={`${FILTER_SELECT} max-w-47.5`}>
               <option value="">All Pages</option>
               {pageOptions.map((p) => <option key={p} value={p}>{pageLabel(p)}</option>)}
             </select>
           )}
-          <select value={serviceFilter} onChange={(e) => { setServiceFilter(e.target.value); setPage(1); }} className={`${FILTER_SELECT} max-w-[190px]`}>
+          <select value={serviceFilter} onChange={(e) => { setServiceFilter(e.target.value); setPage(1); }} className={`${FILTER_SELECT} max-w-47.5`}>
             <option value="">All Services</option>
             {serviceOptions.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
@@ -384,13 +384,13 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
     >
 
         {/* Stats */}
-        <div className="mb-[12px] grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+        <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
           {statCards.map((item) => {
             const Icon = item.icon;
             return (
               <div
                 key={item.title}
-                className="relative flex h-[86px] flex-col overflow-hidden rounded-[10px] border bg-white p-2 transition-all hover:translate-y-[-1px]"
+                className="relative flex h-21.5 flex-col overflow-hidden rounded-[10px] border bg-white p-2 transition-all hover:-translate-y-px"
                 style={{
                   background: item.gradient,
                   borderColor: item.borderColor,
@@ -398,7 +398,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                 }}
               >
                 <div className="flex items-start gap-1.5">
-                  <div className={`grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full bg-white/80 shadow-xs ring-1 ${toneClass[item.tone]}`}>
+                  <div className={`grid h-6.5 w-6.5 shrink-0 place-items-center rounded-full bg-white/80 shadow-xs ring-1 ${toneClass[item.tone]}`}>
                     <Icon className="h-3.5 w-3.5" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -423,23 +423,23 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
 
         {/* Table card */}
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[7px] border border-[#e8e5df] bg-white">
-          <div className="flex flex-wrap items-center gap-[20px] border-b border-[#e8e5df] px-[16px] pt-[11px]">
+          <div className="flex flex-wrap items-center gap-5 border-b border-[#e8e5df] px-4 pt-2.75">
             {tabs.map((t) => (
               <button
                 key={t.key}
                 type="button"
                 onClick={() => changeTab(t.key)}
-                className={`relative pb-[9px] text-[13px] font-bold transition-colors ${tab === t.key ? 'text-[#166b40]' : 'text-[#6c7587] hover:text-[#18233b]'}`}
+                className={`relative pb-2.25 text-[13px] font-bold transition-colors ${tab === t.key ? 'text-[#166b40]' : 'text-[#6c7587] hover:text-[#18233b]'}`}
               >
                 {t.label} ({counts[t.key]})
-                {tab === t.key && <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[#166b40]" />}
+                {tab === t.key && <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-[#166b40]" />}
               </button>
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-[8px] border-b border-[#f0f0ec] px-[16px] py-[10px]">
-            <div className="relative min-w-[220px] flex-1">
-              <Search className="pointer-events-none absolute left-[9px] top-1/2 h-[14px] w-[14px] -translate-y-1/2 text-[#9aa0aa]" />
+          <div className="flex flex-wrap items-center gap-2 border-b border-[#f0f0ec] px-4 py-2.5">
+            <div className="relative min-w-55 flex-1">
+              <Search className="pointer-events-none absolute left-2.25 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9aa0aa]" />
               <input
                 type="text"
                 value={search}
@@ -448,7 +448,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                   setPage(1);
                 }}
                 placeholder={config.searchPlaceholder}
-                className="h-[34px] w-full rounded-[5px] border border-[#e5e6e2] bg-white pl-[30px] pr-[9px] text-[13px] font-medium text-[#414b5e] outline-none placeholder:text-[#9aa0aa] focus:border-[#8fa98e]"
+                className="h-8.5 w-full rounded-[5px] border border-[#e5e6e2] bg-white pl-7.5 pr-2.25 text-[13px] font-medium text-[#414b5e] outline-none placeholder:text-[#9aa0aa] focus:border-[#8fa98e]"
               />
             </div>
             <button
@@ -456,7 +456,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
               onClick={exportRows}
               disabled={filtered.length === 0}
               title="Export to Excel"
-              className="flex h-[34px] items-center gap-1.5 rounded-[5px] bg-[#16a34a] px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-[#15803d] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-8.5 items-center gap-1.5 rounded-[5px] bg-[#16a34a] px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-[#15803d] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
               Export
@@ -464,13 +464,13 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1080px] border-collapse text-left">
+            <table className="w-full min-w-270 border-collapse text-left">
               <thead>
-                <tr className="h-[36px] border-b border-[#e8e5df] bg-[#233D4D]">
+                <tr className="h-9 border-b border-[#e8e5df] bg-[#233D4D]">
                   {columns.map((col) => (
-                    <th key={col} className="px-[12px] py-[6px] text-[12px] font-bold uppercase tracking-wider text-white">{col}</th>
+                    <th key={col} className="px-3 py-1.5 text-[12px] font-bold uppercase tracking-wider text-white">{col}</th>
                   ))}
-                  <th className="px-[12px] py-[6px] text-right text-[12px] font-bold uppercase tracking-wider text-white">Actions</th>
+                  <th className="px-3 py-1.5 text-right text-[12px] font-bold uppercase tracking-wider text-white">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f0f0ec]">
@@ -483,18 +483,18 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                 ) : (
                   rows.map((enquiry, rowIndex) => (
                     <tr key={enquiry._id} className="transition hover:bg-slate-50/80">
-                      <td className="px-[10px] py-[7px] text-[12px] font-semibold text-[#6c7587]">{startIndex + rowIndex + 1}</td>
-                      <td className="whitespace-nowrap px-[10px] py-[7px] text-[11px] font-bold text-[#134698]">{enquiry.referenceNo}</td>
-                      <td className="px-[10px] py-[7px]">
+                      <td className="px-2.5 py-1.75 text-[12px] font-semibold text-[#6c7587]">{startIndex + rowIndex + 1}</td>
+                      <td className="whitespace-nowrap px-2.5 py-1.75 text-[11px] font-bold text-[#134698]">{enquiry.referenceNo}</td>
+                      <td className="px-2.5 py-1.75">
                         <button type="button" onClick={() => setViewingId(enquiry._id)} className="whitespace-nowrap text-left text-[12px] font-bold text-[#4B1426] hover:underline">
                           {enquiry.name}
                         </button>
                       </td>
-                      {!isQuick && <td className="whitespace-nowrap px-[10px] py-[7px] text-[12px] font-medium text-[#334155]">{enquiry.email || '—'}</td>}
-                      <td className="whitespace-nowrap px-[10px] py-[7px] text-[12px] font-bold text-[#166534]">+91 {enquiry.phone}</td>
+                      {!isQuick && <td className="whitespace-nowrap px-2.5 py-1.75 text-[12px] font-medium text-[#334155]">{enquiry.email || '—'}</td>}
+                      <td className="whitespace-nowrap px-2.5 py-1.75 text-[12px] font-bold text-[#166534]">+91 {enquiry.phone}</td>
                       {isQuick ? (
                         <>
-                          <td className="max-w-[220px] px-[10px] py-[7px]">
+                          <td className="max-w-55 px-2.5 py-1.75">
                             {/* First service, then "+N" — click to list all in the cell (like Registration's issues) */}
                             <div className="flex flex-wrap items-center gap-1">
                               {enquiry.services.length === 0 && <span className="text-[12px] text-[#334155]">—</span>}
@@ -515,27 +515,27 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                               )}
                             </div>
                           </td>
-                          <td className="max-w-[200px] truncate px-[10px] py-[7px] text-[12px] font-medium text-[#334155]" title={enquiry.message}>{enquiry.message || '—'}</td>
+                          <td className="max-w-50 truncate px-2.5 py-1.75 text-[12px] font-medium text-[#334155]" title={enquiry.message}>{enquiry.message || '—'}</td>
                         </>
                       ) : (
-                        <td className="max-w-[180px] truncate px-[10px] py-[7px] text-[12px] font-medium text-[#334155]" title={enquiry.subject}>{enquiry.subject || '—'}</td>
+                        <td className="max-w-45 truncate px-2.5 py-1.75 text-[12px] font-medium text-[#334155]" title={enquiry.subject}>{enquiry.subject || '—'}</td>
                       )}
-                      <td className="px-[10px] py-[7px]">{statusSelect(enquiry, 'sm')}</td>
-                      <td className="whitespace-nowrap px-[10px] py-[7px] text-[11px] font-medium text-[#6c7587]">{formatDateTime(enquiry.createdAt)}</td>
-                      <td className="px-[10px] py-[7px]">
+                      <td className="px-2.5 py-1.75">{statusSelect(enquiry, 'sm')}</td>
+                      <td className="whitespace-nowrap px-2.5 py-1.75 text-[11px] font-medium text-[#6c7587]">{formatDateTime(enquiry.createdAt)}</td>
+                      <td className="px-2.5 py-1.75">
                         <div className="flex items-center justify-end gap-1.5">
                           <button type="button" title="View" onClick={() => setViewingId(enquiry._id)} className={`${ICON_BUTTON} border-orange-400/30 bg-orange-500/10 text-orange-600 hover:bg-orange-500/20`}>
-                            <Eye className="h-[13px] w-[13px]" />
+                            <Eye className="h-3.25 w-3.25" />
                           </button>
                           <button type="button" onClick={() => void callEnquiry(enquiry)} title="Call" className={`${ICON_BUTTON} border-sky-400/30 bg-sky-500/10 text-sky-600 hover:bg-sky-500/20`}>
-                            <Phone className="h-[13px] w-[13px]" />
+                            <Phone className="h-3.25 w-3.25" />
                           </button>
                           <a href={`https://wa.me/${withCountryCode(enquiry.phone)}`} target="_blank" rel="noreferrer" title="Message on WhatsApp" className={`${ICON_BUTTON} border-emerald-400/30 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20`}>
-                            <MessageCircle className="h-[13px] w-[13px]" />
+                            <MessageCircle className="h-3.25 w-3.25" />
                           </a>
                           {canEdit && (
                             <button type="button" title="Delete" onClick={() => void handleDelete(enquiry)} className={`${ICON_BUTTON} border-red-400/30 bg-red-500/10 text-red-600 hover:bg-red-500/20`}>
-                              <Trash2 className="h-[13px] w-[13px]" />
+                              <Trash2 className="h-3.25 w-3.25" />
                             </button>
                           )}
                         </div>
@@ -548,12 +548,12 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
           </div>
 
           {filtered.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e5df] bg-[#fafafa] px-[12px] py-[8px] text-[12px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e5df] bg-[#fafafa] px-3 py-2 text-[12px]">
               <span className="font-semibold text-[#5f6a7c]">
                 Showing {startIndex + 1} to {endIndex} of {filtered.length} {config.nounPlural}
               </span>
-              <div className="flex items-center gap-[4px]">
-                <button type="button" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#d8dce2] bg-white text-[#334155] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
+              <div className="flex items-center gap-1">
+                <button type="button" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="flex h-6.5 w-6.5 items-center justify-center rounded-[4px] border border-[#d8dce2] bg-white text-[#334155] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </button>
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
@@ -561,14 +561,14 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                     key={pageNum}
                     type="button"
                     onClick={() => setPage(pageNum)}
-                    className={`flex h-[26px] min-w-[26px] items-center justify-center rounded-[4px] border px-1.5 text-[12px] font-bold transition ${
+                    className={`flex h-6.5 min-w-6.5 items-center justify-center rounded-[4px] border px-1.5 text-[12px] font-bold transition ${
                       safePage === pageNum ? 'border-[#233D4D] bg-[#233D4D] text-white shadow-xs' : 'border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50'
                     }`}
                   >
                     {pageNum}
                   </button>
                 ))}
-                <button type="button" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#d8dce2] bg-white text-[#334155] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
+                <button type="button" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="flex h-6.5 w-6.5 items-center justify-center rounded-[4px] border border-[#d8dce2] bg-white text-[#334155] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30">
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -578,8 +578,8 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
 
       {/* View modal */}
       {viewing && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]" onClick={() => setViewingId(null)}>
-          <div className="w-full max-w-[560px] overflow-hidden rounded-[8px] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-300 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]" onClick={() => setViewingId(null)}>
+          <div className="w-full max-w-140 overflow-hidden rounded-[8px] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="flex items-center justify-between border-b border-[#e8e5df] px-4 py-3">
               <h2 className="text-[15px] font-bold text-[#18233b]">{isQuick ? 'Quick Booking' : 'Contact Message'} · <span className="text-[#134698]">{viewing.referenceNo}</span></h2>
               <button type="button" onClick={() => setViewingId(null)} className="rounded p-1 text-[#6c7587] hover:bg-slate-100" aria-label="Close">
@@ -615,7 +615,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                         {copiedField === label ? <CheckCircle2 className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
                       </button>
                     </div>
-                    <p className="mt-0.5 break-words text-[13px] font-semibold text-[#1e293b]">{value}</p>
+                    <p className="mt-0.5 wrap-break-word text-[13px] font-semibold text-[#1e293b]">{value}</p>
                   </div>
                 ))}
               </div>
@@ -658,7 +658,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                 <button
                   type="button"
                   onClick={() => void handleDelete(viewing)}
-                  className="inline-flex h-[34px] items-center gap-1.5 rounded-[4px] bg-[#fff1f2] px-[14px] text-[13px] font-semibold text-red-600 transition-all hover:bg-red-100 active:scale-95"
+                  className="inline-flex h-8.5 items-center gap-1.5 rounded-[4px] bg-[#fff1f2] px-3.5 text-[13px] font-semibold text-red-600 transition-all hover:bg-red-100 active:scale-95"
                   style={{ boxShadow: 'rgba(0,0,0,0.02) 0px 1px 3px 0px, rgba(220,38,38,0.15) 0px 0px 0px 1px' }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -668,7 +668,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
               <button
                 type="button"
                 onClick={() => void callEnquiry(viewing)}
-                className="inline-flex h-[34px] items-center gap-1.5 rounded-[4px] bg-[#0284c7] px-[14px] text-[13px] font-semibold text-white transition-all hover:opacity-90 active:scale-95"
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-[4px] bg-[#0284c7] px-3.5 text-[13px] font-semibold text-white transition-all hover:opacity-90 active:scale-95"
               >
                 <Phone className="h-3.5 w-3.5" />
                 Call
@@ -677,7 +677,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                 href={`https://wa.me/${withCountryCode(viewing.phone)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-[34px] items-center gap-1.5 rounded-[4px] bg-[#16a34a] px-[14px] text-[13px] font-semibold text-white transition-all hover:opacity-90 active:scale-95"
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-[4px] bg-[#16a34a] px-3.5 text-[13px] font-semibold text-white transition-all hover:opacity-90 active:scale-95"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 Reply on WhatsApp
