@@ -9,7 +9,7 @@ import {
   CITY_CARDS_MAX, CityCardInput, CityCardsInput, CityCardsSaved, CityPageStatus, useCityCards, useCreateCityPages, useSaveCityCards,
 } from '@/lib/hooks/useCityCards';
 import { WEBSITE_VIEW_ORIGIN } from '@/lib/hooks/useSeoMeta';
-import { formatDate, formatTime, resolveMediaUrl } from '@/lib/registrations/format';
+import { displayCategoryName, formatDate, formatTime, resolveMediaUrl } from '@/lib/registrations/format';
 import { Field } from '@/components/registrations/shared/Field';
 import { FormCard } from '@/components/registrations/shared/FormCard';
 import { PageShell } from '@/components/registrations/shared/PageShell';
@@ -17,7 +17,7 @@ import { CARD, CARD_TITLE, FIELD_INPUT } from '@/components/registrations/shared
 import { ImageField, ItemControls, SaveBar, errorMessage, move, usePickedImages, warn } from '@/components/help-now/HelpNowShared';
 
 // Blog Section → City Cards: the "… in your city" photo cards on the
-// citycalls.in Home Appliance service pages — cities, photos, order and text.
+// citycalls.in service pages — cities, photos, order and text.
 // A card opens the city's location page, so a new city also needs its pages:
 // "Create pages" publishes the missing ones with ready-made text.
 
@@ -41,30 +41,36 @@ const inputOf = (form: CityCardsForm): CityCardsInput => ({
 const photoUrl = (image: string) => (!image ? '' : image.startsWith('/assets/') ? `${WEBSITE_VIEW_ORIGIN}${image}` : resolveMediaUrl(image));
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-// Which Home Appliance services have a page for the city, and the button that
+function PageChip({ serviceName, page }: CityPageStatus) {
+  const style = 'border px-1.5 py-0.5 text-[10px] font-bold';
+  if (!page) return <span className={`${style} border-red-200 bg-red-50 text-red-600`}>{serviceName}: no page</span>;
+  if (page.status !== 'PUBLISHED') return <span className={`${style} border-amber-200 bg-amber-50 text-amber-700`}>{serviceName}: draft</span>;
+  return (
+    <a href={`${WEBSITE_VIEW_ORIGIN}/${page.slug}`} target="_blank" rel="noopener noreferrer" className={`${style} border-[#3e8914]/30 bg-[#3e8914]/5 text-[#3e8914] hover:bg-[#3e8914]/10`}>
+      {serviceName}
+    </a>
+  );
+}
+
+// Which services have a page for the city, menu by menu, and the button that
 // creates the missing ones.
 function CityPages({ pages, busy, blocked, onCreate }: { pages?: CityPageStatus[]; busy: boolean; blocked: boolean; onCreate: () => void }) {
   if (!pages) return <p className="text-[11px] font-medium text-gray-400">Save to see which pages this city has.</p>;
   const missing = pages.filter((p) => !p.page);
   const live = pages.filter((p) => p.page?.status === 'PUBLISHED').length;
+  const menus = [...new Set(pages.map((p) => p.menuName ?? ''))];
   return (
     <div className="space-y-2">
       <p className="text-[11px] font-bold text-gray-600">
         Card shows on {live} of {pages.length} service pages
         {live < pages.length && <span className="font-medium text-gray-400"> — a card needs a published page for that service.</span>}
       </p>
-      <div className="flex flex-wrap gap-1.5">
-        {pages.map(({ serviceName, page }) => {
-          const style = 'border px-1.5 py-0.5 text-[10px] font-bold';
-          if (!page) return <span key={serviceName} className={`${style} border-red-200 bg-red-50 text-red-600`}>{serviceName}: no page</span>;
-          if (page.status !== 'PUBLISHED') return <span key={serviceName} className={`${style} border-amber-200 bg-amber-50 text-amber-700`}>{serviceName}: draft</span>;
-          return (
-            <a key={serviceName} href={`${WEBSITE_VIEW_ORIGIN}/${page.slug}`} target="_blank" rel="noopener noreferrer" className={`${style} border-[#3e8914]/30 bg-[#3e8914]/5 text-[#3e8914] hover:bg-[#3e8914]/10`}>
-              {serviceName}
-            </a>
-          );
-        })}
-      </div>
+      {menus.map((menu) => (
+        <div key={menu} className="flex flex-wrap items-center gap-1.5">
+          {menu && <span className="text-[10px] font-bold text-gray-500">{displayCategoryName(menu)}:</span>}
+          {pages.filter((p) => (p.menuName ?? '') === menu).map((status) => <PageChip key={status.serviceName} {...status} />)}
+        </div>
+      ))}
       {missing.length > 0 && (
         <button
           type="button"
@@ -299,7 +305,7 @@ export default function CityCardsPage() {
       title="City Cards"
       description={
         <>
-          The “in your city” photo cards on every Home Appliance service page. Each card opens that city’s page from{' '}
+          The “in your city” photo cards on every service page: Home Appliance, Home Cleaning and Pest Control. Each card opens that city’s page from{' '}
           <Link href="/dashboard/location-pages/list" className="font-bold text-[#3e8914] hover:underline">Location Page List</Link>.
           {data?.saved && data.updatedBy && data.updatedAt && (
             <> Last updated by <strong className="text-[#4B1426]">{data.updatedBy.name}</strong>, {formatDate(data.updatedAt)}, {formatTime(data.updatedAt)}.</>

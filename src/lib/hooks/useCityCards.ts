@@ -3,7 +3,7 @@ import { AxiosError } from 'axios';
 import { apiClient, ApiSuccessEnvelope, ApiErrorEnvelope } from '../api/client';
 
 // Admin → Blog Section → City Cards: the "… in your city" photo cards on the
-// Home Appliance service pages. Shape mirrors backend
+// service pages. Shape mirrors backend
 // city-calls/city-cards/cityCards.validation.ts.
 export const CITY_CARDS_MAX = 24;
 
@@ -21,6 +21,8 @@ export interface CityCardsInput {
 }
 
 export interface CityPageStatus {
+  // Navbar List menu, e.g. "Home Cleaning" (missing from an older API).
+  menuName?: string;
   serviceName: string;
   // Null when the city has no page for this service, so no card shows there.
   page: { _id: string; slug: string; status: string } | null;
@@ -63,7 +65,7 @@ export function useSaveCityCards() {
   });
 }
 
-// Publishes the city's missing Home Appliance pages (existing ones are kept).
+// Publishes the city's missing service pages (existing ones are kept).
 export function useCreateCityPages() {
   const queryClient = useQueryClient();
   return useMutation<CreateCityPagesResult, AxiosError<ApiErrorEnvelope>, string>({
