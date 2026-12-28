@@ -29,6 +29,8 @@ export interface SectionSpec {
 export type Content = Record<string, unknown>;
 
 export interface HiGlowSection {
+  // The section's record id (uploaded images are filed under it).
+  id: string;
   key: string;
   spec: SectionSpec;
   content: Content;

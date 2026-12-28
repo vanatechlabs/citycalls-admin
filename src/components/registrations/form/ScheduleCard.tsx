@@ -7,6 +7,16 @@ import { FormCard } from '../shared/FormCard';
 import { FIELD_INPUT, FIELD_LABEL } from '../shared/styles';
 import type { RegistrationFormState, UpdateField } from './formState';
 
+// A click anywhere on a date / time box opens its picker (calendar, or hours /
+// minutes / AM-PM), not only on the little icon at its end.
+const openPicker = (e: React.MouseEvent<HTMLInputElement>) => {
+  try {
+    e.currentTarget.showPicker?.();
+  } catch {
+    // (older browsers: typing into the box still works)
+  }
+};
+
 export function ScheduleCard({ form, update, allowPastDate }: { form: RegistrationFormState; update: UpdateField; allowPastDate?: boolean }) {
   return (
     <FormCard icon={CalendarDays} title="Choose Date & Time" hint="Convenient date and time slot for our expert to visit.">
@@ -18,7 +28,8 @@ export function ScheduleCard({ form, update, allowPastDate }: { form: Registrati
             min={allowPastDate ? undefined : todayISO()}
             value={form.preferredDate}
             onChange={(e) => update('preferredDate', e.target.value)}
-            className={FIELD_INPUT}
+            onClick={openPicker}
+            className={`${FIELD_INPUT} cursor-pointer`}
           />
         </Field>
         <div className="md:col-span-2">
@@ -29,7 +40,7 @@ export function ScheduleCard({ form, update, allowPastDate }: { form: Registrati
             </button>
           </div>
           {form.isCustomTime ? (
-            <input required type="time" value={form.customTime} onChange={(e) => update('customTime', e.target.value)} className={FIELD_INPUT} />
+            <input required type="time" value={form.customTime} onChange={(e) => update('customTime', e.target.value)} onClick={openPicker} className={`${FIELD_INPUT} cursor-pointer`} />
           ) : (
             <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
               {TIME_SLOTS.map((slot) => (

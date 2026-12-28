@@ -38,13 +38,11 @@ import {
   Upload,
   Ticket,
   MapPin,
-  MapPinPlus,
   MapPinned,
-  Signpost,
-  ListTree,
   UsersRound,
   Clock,
   Briefcase,
+  CalendarCheck2,
   CalendarDays,
   Store,
   Receipt,
@@ -73,7 +71,6 @@ import {
   Server,
   House,
   UserCog,
-  Info,
   ClipboardPlus,
   PhoneIncoming,
   ListChecks,
@@ -89,7 +86,6 @@ import {
   Zap,
   Mail,
   MessageSquareQuote,
-  FilePenLine,
   Newspaper,
   Bath,
   ChefHat,
@@ -97,7 +93,6 @@ import {
   Home,
   Shirt,
   Utensils,
-  PanelBottom,
   UserPlus,
   ShieldCheck,
   Radar,
@@ -112,6 +107,9 @@ import {
 } from '@/lib/registrations/constants';
 import { displayCategoryName } from '@/lib/registrations/format';
 import { useBeautyMode, type AdminTheme } from '@/lib/hooks/useBeautyMode';
+import { useSidebarEffects, ADMIN_EFFECTS_DEFAULTS } from '@/lib/hooks/useSidebarEffects';
+import { NewYearBanner, SidebarEffectsLayer } from '@/components/layout/SidebarSnow';
+import { useLiquidGlass } from '@/components/layout/useLiquidGlass';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 // module/action values here match citycalls-api's real RBAC vocabulary
@@ -132,7 +130,10 @@ export interface NavItem {
   alwaysVisible?: boolean;
   // A parent item that expands into its own sub-links (e.g. "SEO Manager")
   // instead of navigating anywhere itself — url is unused when this is set.
-  children?: { title: string; url: string; badge?: number; module?: string; action?: string }[];
+  // accessKey: the child's Menu Access name when its title alone would clash
+  // with another menu's in the same section (HiGlow's "Hero Carousel" vs the
+  // CityCalls one).
+  children?: { title: string; url: string; badge?: number; module?: string; action?: string; accessKey?: string }[];
   // Children are separate entries in Menu Access ("<Section>::<Child>")
   // instead of the parent counting as one menu.
   childAccess?: boolean;
@@ -145,14 +146,27 @@ export function menuKey(group: string, title: string) {
   return `${group}::${title}`;
 }
 
+// Key of one sub-menu of a childAccess item.
+export function childMenuKey(group: string, child: { title: string; accessKey?: string }) {
+  return menuKey(group, child.accessKey ?? child.title);
+}
+
 // Menus that moved section keep working for lists saved before the move
 // (Employees / Availability / Vendors left Workforce, Teams left
-// Organization — all now live under Vendor App).
+// Organization — all now live under Vendor App; the Blog Section menus are
+// now the Blogs and Locations dropdowns of Website Section).
 const MOVED_MENUS: Record<string, string> = {
   'Workforce::Employees': 'Vendor App::Employees',
   'Workforce::Availability': 'Vendor App::Availability',
   'Workforce::Vendors': 'Vendor App::Vendors',
   'Organization::Teams': 'Vendor App::Teams',
+  'Blog Section::Add Blog': 'Website Section::Add Blog',
+  'Blog Section::Blog List': 'Website Section::Blog List',
+  'Blog Section::Add Location Page': 'Website Section::Add Location Page',
+  'Blog Section::Location Page List': 'Website Section::Location Page List',
+  'Blog Section::City Cards': 'Website Section::City Cards',
+  'Blog Section::Add Sub Location Page': 'Website Section::Add Sub Location Page',
+  'Blog Section::Sub Location Page List': 'Website Section::Sub Location Page List',
 };
 
 /** A saved Menu Access list as a set, with moved menus under their new key. */
@@ -218,8 +232,7 @@ export const HIGLOW_WEBSITE_MENUS: [string, string][] = [
   ['Sub Location Pages', 'subLocations'],
   ['Gallery', 'gallery'],
   ['About Page', 'aboutPage'],
-  ['SEO & Meta Tags', 'seo'],
-  ['Site Settings', 'settings'],
+  ['Footer', 'settings'],
 ];
 export const higlowSectionPath = (key: string) => `/dashboard/website/higlow/${key}`;
 
@@ -234,7 +247,9 @@ export const navItems: { group: string; items: NavItem[] }[] = [
     group: 'Website Section',
     items: [
       {
-        title: 'Home Page',
+        // citycalls.in: the home page sections, the About page and the footer.
+        // (Each keeps its Menu Access name from when they were separate menus.)
+        title: 'CityCalls Web',
         icon: House,
         module: 'marketing',
         childAccess: true,
@@ -249,24 +264,17 @@ export const navItems: { group: string; items: NavItem[] }[] = [
           { title: 'How It Works', url: '/dashboard/website/how-it-works', module: 'marketing' },
           { title: 'Why Choose Us', url: '/dashboard/website/key-features', module: 'marketing' },
           { title: 'FAQ', url: '/dashboard/website/faq', module: 'marketing' },
-        ],
-      },
-      {
-        title: 'About Page',
-        icon: Info,
-        module: 'marketing',
-        childAccess: true,
-        children: [
           { title: 'About Hero', url: '/dashboard/website/about-page/hero', module: 'marketing' },
           { title: 'Our Story', url: '/dashboard/website/about-page/story', module: 'marketing' },
           { title: 'Our Values', url: '/dashboard/website/about-page/values', module: 'marketing' },
           { title: 'Parallax Image', url: '/dashboard/website/about-page/parallax', module: 'marketing' },
           { title: 'Our Journey', url: '/dashboard/website/about-page/journey', module: 'marketing' },
+          { title: 'Footer', url: '/dashboard/website/footer', module: 'marketing' },
         ],
       },
-      { title: 'Footer', url: '/dashboard/website/footer', icon: PanelBottom, module: 'marketing' },
       {
-        title: 'Help Now',
+        // The Help Now site (helpnow.citycalls.in), now called ClapPro.
+        title: 'ClapPro',
         icon: HelpCircle,
         module: 'marketing',
         childAccess: true,
@@ -280,6 +288,7 @@ export const navItems: { group: string; items: NavItem[] }[] = [
           { title: 'Popular Services', url: '/dashboard/website/help-now/popular-services', module: 'marketing' },
           { title: 'Booking Steps', url: '/dashboard/website/help-now/booking-steps', module: 'marketing' },
           { title: 'Pricing Section', url: '/dashboard/website/help-now/pricing', module: 'marketing' },
+          { title: 'Footer', url: '/dashboard/website/help-now/footer', module: 'marketing', accessKey: 'ClapPro › Footer' },
         ],
       },
       {
@@ -288,7 +297,33 @@ export const navItems: { group: string; items: NavItem[] }[] = [
         icon: Sparkles,
         module: 'marketing',
         childAccess: true,
-        children: HIGLOW_WEBSITE_MENUS.map(([title, key]) => ({ title, url: higlowSectionPath(key), module: 'marketing' })),
+        children: HIGLOW_WEBSITE_MENUS.map(([title, key]) => ({ title, url: higlowSectionPath(key), module: 'marketing', accessKey: `HiGlow › ${title}` })),
+      },
+      {
+        // citycalls.in/blogs.
+        title: 'Blogs',
+        icon: Newspaper,
+        module: 'marketing',
+        childAccess: true,
+        children: [
+          { title: 'Add Blog', url: '/dashboard/blogs/add', module: 'marketing' },
+          { title: 'Blog List', url: '/dashboard/blogs/list', module: 'marketing' },
+        ],
+      },
+      {
+        // citycalls.in location pages, and the areas inside a location page's
+        // city (citycalls.in/<location page>/<area>).
+        title: 'Locations',
+        icon: MapPinned,
+        module: 'marketing',
+        childAccess: true,
+        children: [
+          { title: 'Add Location Page', url: '/dashboard/location-pages/add', module: 'marketing' },
+          { title: 'Location Page List', url: '/dashboard/location-pages/list', module: 'marketing' },
+          { title: 'City Cards', url: '/dashboard/location-pages/city-cards', module: 'marketing' },
+          { title: 'Add Sub Location Page', url: '/dashboard/sub-location-pages/add', module: 'marketing' },
+          { title: 'Sub Location Page List', url: '/dashboard/sub-location-pages/list', module: 'marketing' },
+        ],
       },
     ],
   },
@@ -321,19 +356,6 @@ export const navItems: { group: string; items: NavItem[] }[] = [
       { title: 'Payouts', url: '/dashboard/vendor-app/payouts', icon: Wallet, module: 'vendors', action: 'viewFinancial' },
       { title: 'App Themes', url: '/dashboard/vendor-app/themes', icon: Palette, module: 'vendors', action: 'edit' },
       { title: 'App Settings', url: '/dashboard/vendor-app/settings', icon: SlidersHorizontal, module: 'vendors', action: 'edit' },
-    ],
-  },
-  {
-    group: 'Blog Section',
-    items: [
-      { title: 'Add Blog', url: '/dashboard/blogs/add', icon: FilePenLine, module: 'marketing' },
-      { title: 'Blog List', url: '/dashboard/blogs/list', icon: Newspaper, module: 'marketing' },
-      { title: 'Add Location Page', url: '/dashboard/location-pages/add', icon: MapPinPlus, module: 'marketing' },
-      { title: 'Location Page List', url: '/dashboard/location-pages/list', icon: MapPinned, module: 'marketing' },
-      { title: 'City Cards', url: '/dashboard/location-pages/city-cards', icon: Images, module: 'marketing' },
-      // Areas inside a location page's city (citycalls.in/<location page>/<area>).
-      { title: 'Add Sub Location Page', url: '/dashboard/sub-location-pages/add', icon: Signpost, module: 'marketing' },
-      { title: 'Sub Location Page List', url: '/dashboard/sub-location-pages/list', icon: ListTree, module: 'marketing' },
     ],
   },
   {
@@ -414,6 +436,8 @@ export const navItems: { group: string; items: NavItem[] }[] = [
       { title: 'Contact Enquiry', url: '/dashboard/enquiries/contact', icon: Mail, module: 'leads' },
       { title: 'Help Now Booking', url: '/dashboard/enquiries/helpnow-booking', icon: HelpCircle, module: 'leads' },
       { title: 'HiGlow Quick Booking', url: '/dashboard/enquiries/higlow-quick-booking', icon: Sparkles, module: 'leads' },
+      // The HiGlow website's "Book an appointment" form (each booking is also a HiGlow Call).
+      { title: 'HiGlow Book Appointment', url: '/dashboard/enquiries/higlow-book-appointment', icon: CalendarCheck2, module: 'leads' },
     ],
   },
   {
@@ -656,6 +680,17 @@ const SIDEBAR_THEMES: Record<AdminTheme, {
       '--sg-active': 'linear-gradient(90deg, rgba(62,137,20,0.22) 0%, rgba(62,137,20,0.12) 60%, rgba(62,137,20,0.06) 100%)',
       '--sg-active-line': 'rgba(62,137,20,0.45)',
       '--sg-marker': '#3e8914',
+      '--sg-edge-a': 'rgba(62,137,20,0.30)',
+      '--sg-edge-b': 'rgba(140,198,63,0.30)',
+      '--sg-glow': 'rgba(62,137,20,0.18)',
+      '--sg-rim': 'rgba(62,137,20,0.55)',
+      '--sg-rim-dim': 'rgba(62,137,20,0.10)',
+      '--sg-sheen-band': 'rgba(255,255,255,0.85)',
+      '--sg-ripple': 'rgba(62,137,20,0.28)',
+      '--sg-shine-a': '#3e8914',
+      '--sg-shine-mid': '#8cc63f',
+      '--sg-shine-b': '#2f6b0f',
+      '--sg-underline': 'linear-gradient(90deg, #3e8914, #8cc63f 60%, rgba(140,198,63,0))',
     },
     text: '#1f2937',
     activeText: '#1f2937',
@@ -684,6 +719,17 @@ const SIDEBAR_THEMES: Record<AdminTheme, {
       '--sg-active': 'linear-gradient(90deg, rgba(110,190,38,0.42) 0%, rgba(110,190,38,0.24) 60%, rgba(110,190,38,0.12) 100%)',
       '--sg-active-line': 'rgba(150,220,90,0.45)',
       '--sg-marker': '#6ebe26',
+      '--sg-edge-a': 'rgba(150,220,90,0.28)',
+      '--sg-edge-b': 'rgba(255,255,255,0.14)',
+      '--sg-glow': 'rgba(110,190,38,0.30)',
+      '--sg-rim': 'rgba(255,255,255,0.75)',
+      '--sg-rim-dim': 'rgba(255,255,255,0.12)',
+      '--sg-sheen-band': 'rgba(255,255,255,0.32)',
+      '--sg-ripple': 'rgba(255,255,255,0.40)',
+      '--sg-shine-a': '#b6f07a',
+      '--sg-shine-mid': '#ffffff',
+      '--sg-shine-b': '#6ebe26',
+      '--sg-underline': 'linear-gradient(90deg, #6ebe26, #b6f07a 60%, rgba(182,240,122,0))',
     },
     text: '#e6ede7',
     activeText: '#ffffff',
@@ -711,6 +757,17 @@ const SIDEBAR_THEMES: Record<AdminTheme, {
       '--sg-active': 'linear-gradient(90deg, rgba(212,169,74,0.50) 0%, rgba(212,169,74,0.28) 60%, rgba(212,169,74,0.14) 100%)',
       '--sg-active-line': 'rgba(240,200,101,0.55)',
       '--sg-marker': '#e6b84f',
+      '--sg-edge-a': 'rgba(255,214,140,0.30)',
+      '--sg-edge-b': 'rgba(240,138,138,0.26)',
+      '--sg-glow': 'rgba(212,169,74,0.30)',
+      '--sg-rim': 'rgba(255,240,210,0.78)',
+      '--sg-rim-dim': 'rgba(255,240,210,0.12)',
+      '--sg-sheen-band': 'rgba(255,245,225,0.34)',
+      '--sg-ripple': 'rgba(255,235,190,0.42)',
+      '--sg-shine-a': '#f0c865',
+      '--sg-shine-mid': '#fff7e6',
+      '--sg-shine-b': '#ffb3b3',
+      '--sg-underline': 'linear-gradient(90deg, #f08a8a, #e6b84f 60%, rgba(230,184,79,0))',
     },
     text: '#f3ead8',
     activeText: '#fff7e6',
@@ -804,7 +861,7 @@ function AdminSidebarContent() {
       items: group.items
         .map((item) =>
           item.childAccess && allowedMenus
-            ? { ...item, children: item.children?.filter((child) => allowedMenus.has(menuKey(group.group, child.title))) }
+            ? { ...item, children: item.children?.filter((child) => allowedMenus.has(childMenuKey(group.group, child))) }
             : item
         )
         // Dashboard and Notifications too: a menu list shows exactly the menus on it.
@@ -824,44 +881,12 @@ function AdminSidebarContent() {
   const isSubmenuOpen = (item: NavItem) =>
     submenuOverrides[item.title] ?? !!item.children?.some((c) => currentUrl === c.url);
 
-  // Liquid glass under the mouse (as in the Moksha Voyage admin): one frosted
-  // pill glides to the menu item being pointed at, its light following the
-  // pointer. Moved by hand — no re-render per mouse move.
+  // Liquid glass under the mouse (as in the Moksha Voyage admin), see useLiquidGlass.
   const navRef = React.useRef<HTMLDivElement>(null);
-  const glassRef = React.useRef<HTMLDivElement>(null);
-  const glassOn = React.useRef<HTMLElement | null>(null);
-  const glassTo = (e: React.PointerEvent) => {
-    const nav = navRef.current;
-    const glass = glassRef.current;
-    if (!nav || !glass || e.pointerType === 'touch') return;
-    const item = (e.target as HTMLElement).closest<HTMLElement>('[data-glass]');
-    if (!item || !nav.contains(item) || item === glassOn.current) return;
-    const n = nav.getBoundingClientRect();
-    const r = item.getBoundingClientRect();
-    const appearing = !glassOn.current;
-    glassOn.current = item;
-    // From nothing it appears where the mouse is; from one item to the next it flows.
-    if (appearing) glass.style.transition = 'none';
-    glass.style.transform = `translate3d(${r.left - n.left + nav.scrollLeft}px, ${r.top - n.top + nav.scrollTop}px, 0)`;
-    glass.style.width = `${r.width}px`;
-    glass.style.height = `${r.height}px`;
-    if (appearing) {
-      void glass.offsetWidth;
-      glass.style.transition = '';
-    }
-    glass.style.opacity = '1';
-  };
-  const glassLight = (e: React.PointerEvent) => {
-    const glass = glassRef.current;
-    if (!glass || !glassOn.current) return;
-    const g = glass.getBoundingClientRect();
-    glass.style.setProperty('--mx', `${e.clientX - g.left}px`);
-    glass.style.setProperty('--my', `${e.clientY - g.top}px`);
-  };
-  const glassAway = () => {
-    glassOn.current = null;
-    if (glassRef.current) glassRef.current.style.opacity = '0';
-  };
+  const { glassRef, handlers: glassHandlers } = useLiquidGlass(navRef);
+  // Snow, the New Year banner, rockets and sky shots (Admin Section → Settings → Sidebar Effects).
+  const { data: sidebarEffects } = useSidebarEffects();
+  const effects = sidebarEffects ?? ADMIN_EFFECTS_DEFAULTS;
 
   const handleLogout = async () => {
     const result = await Swal.fire({
@@ -907,15 +932,24 @@ function AdminSidebarContent() {
           <ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`} />
         </button>
       </SidebarHeader>
+      {/* "Happy New Year 2027" under the logo, in the New Year's days */}
+      <div className="flex shrink-0 justify-center pt-1 pb-1.5 group-data-[collapsible=icon]:hidden empty:hidden">
+        <NewYearBanner effects={effects} />
+      </div>
       <SidebarContent
         ref={navRef}
-        onPointerOver={glassTo}
-        onPointerMove={glassLight}
-        onPointerLeave={glassAway}
+        {...glassHandlers}
         className={`relative [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full ${t.content}`}
         style={{ scrollbarWidth: 'thin', scrollbarColor: `${t.scrollbar} transparent`, ...t.glass }}
       >
-        <div ref={glassRef} className="sidebar-liquid-glass" aria-hidden />
+        {/* Snow falling behind the menu, and the New Year's fireworks */}
+        <SidebarEffectsLayer scroller={navRef} effects={effects} light={theme !== 'black'} />
+        {/* The frosted drop that flows to the item under the mouse, its shine sweeping across as it lands */}
+        <div ref={glassRef} className="sidebar-liquid-glass" aria-hidden>
+          <div className="glass-body">
+            <span className="glass-sheen" />
+          </div>
+        </div>
         {groups.map((group) => {
           return (
           <Collapsible key={group.group} defaultOpen className="group/collapsible">
@@ -953,7 +987,7 @@ function AdminSidebarContent() {
                                 }
                               >
                                 <item.icon className={t.icon} />
-                                <span>{item.label ?? item.title}</span>
+                                <span className="nav-text min-w-0 truncate"><span className="nav-label">{item.label ?? item.title}</span></span>
                                 <CountBadge count={item.badge} className="ml-auto" />
                                 <ChevronDown className={`${item.badge ? 'ml-1' : 'ml-auto'} h-3.5 w-3.5 shrink-0 transition-transform ${isSubmenuOpen(item) ? 'rotate-180' : ''}`} />
                               </CollapsibleTrigger>
@@ -973,7 +1007,7 @@ function AdminSidebarContent() {
                                       className={`${MENU_BUTTON} ${t.menu}`}
                                       style={{ color: currentUrl === child.url ? t.activeText : t.text }}
                                     >
-                                      <span>{child.title}</span>
+                                      <span className="nav-text min-w-0 truncate"><span className="nav-label">{child.title}</span></span>
                                       <CountBadge count={child.badge} className="ml-auto" />
                                     </SidebarMenuButton>
                                   </SidebarMenuItem>
@@ -995,7 +1029,7 @@ function AdminSidebarContent() {
                               style={{ color: currentUrl === item.url ? t.activeText : t.text }}
                             >
                               <item.icon className={t.icon} />
-                              <span>{item.label ?? item.title}</span>
+                              <span className="nav-text min-w-0 truncate"><span className="nav-label">{item.label ?? item.title}</span></span>
                               <CountBadge count={item.badge} className="ml-auto" />
                             </SidebarMenuButton>
                           </SidebarMenuItem>

@@ -13,7 +13,14 @@ export type StepIcon = (typeof STEP_ICONS)[number];
 export const PERK_ICONS = ['BadgeCheck', 'Wallet', 'BadgePercent', 'CalendarClock', 'ShieldCheck', 'Clock', 'Sparkles', 'Star'] as const;
 export type PerkIcon = (typeof PERK_ICONS)[number];
 
-export const HELP_NOW_HOME_LIMITS = { heroSlides: 6, marqueeItems: 12, aboutPoints: 10, aboutCards: 4, serviceCards: 6, faqItems: 20, steps: 6, pricingPerks: 4 } as const;
+export const HELP_NOW_HOME_LIMITS = {
+  heroSlides: 6, marqueeItems: 12, aboutPoints: 10, aboutCards: 4, serviceCards: 6, faqItems: 20, steps: 6, pricingPerks: 4,
+  footerLinks: 12, footerAddresses: 4, footerBottomLinks: 6,
+} as const;
+
+export interface FooterLink { label: string; href: string }
+export const FOOTER_SOCIALS = ['facebook', 'instagram', 'twitter', 'youtube', 'linkedin'] as const;
+export type FooterSocial = (typeof FOOTER_SOCIALS)[number];
 
 // Help Now services (backend help-now/bookings/helpNowPricing.ts) with their
 // default hourly rates; a Popular Services card can set its service's real rate.
@@ -91,6 +98,30 @@ export interface HelpNowHomeInputs {
     perks: { icon: PerkIcon; title: string; text: string }[];
     note: string;
     status: HelpNowSectionStatus;
+  };
+  // The footer on every page of the Help Now site.
+  footer: {
+    brandName: string;
+    brandBadge: string;
+    description: string;
+    socials: Record<FooterSocial, string>;
+    helpTitle: string;
+    phone: string;
+    hours: string;
+    quickLinksHeading: string;
+    quickLinks: FooterLink[];
+    servicesHeading: string;
+    services: FooterLink[];
+    contactHeading: string;
+    email: string;
+    addresses: { address: string }[];
+    showApps: boolean;
+    appsHeading: string;
+    playStoreUrl: string;
+    appStoreUrl: string;
+    wordmark: string;
+    copyright: string;
+    bottomLinks: FooterLink[];
   };
 }
 

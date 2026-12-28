@@ -7,7 +7,7 @@ import { Lock } from 'lucide-react';
 import { useMe } from '@/lib/hooks/useAuth';
 import type { MeResponse } from '@/lib/types/auth';
 import { can, itemPermitted } from '@/lib/menuPermissions';
-import { menuAccessSet, menuKey, navItems, useHiGlowCallItems, useRegistrationCategoryItems, type NavItem } from './AdminSidebar';
+import { childMenuKey, menuAccessSet, menuKey, navItems, useHiGlowCallItems, useRegistrationCategoryItems, type NavItem } from './AdminSidebar';
 
 const REDIRECT_DELAY_MS = 2500;
 const DASHBOARD = '/dashboard';
@@ -42,7 +42,7 @@ function firstMenu(groups: { group: string; items: NavItem[] }[], allowed: Set<s
       if (!itemPermitted(permissions, item)) continue;
       const children = (item.children ?? []).filter((child) => !child.module || can(permissions, child.module, child.action));
       if (item.childAccess) {
-        const child = children.find((c) => allowed.has(menuKey(group.group, c.title)));
+        const child = children.find((c) => allowed.has(childMenuKey(group.group, c)));
         if (child) return { title: child.title, url: child.url };
       } else if (allowed.has(menuKey(group.group, item.title))) {
         const url = item.url ?? children[0]?.url;
@@ -78,7 +78,7 @@ function Guard({ children }: { children: ReactNode }) {
         const keys = [menuKey(group.group, item.title)];
         if (item.url) routes.push(toRoute(item.url, keys, item.url === DASHBOARD));
         item.children?.forEach((child) =>
-          routes.push(toRoute(child.url, item.childAccess ? [menuKey(group.group, child.title)] : keys))
+          routes.push(toRoute(child.url, item.childAccess ? [childMenuKey(group.group, child)] : keys))
         );
       }
     }

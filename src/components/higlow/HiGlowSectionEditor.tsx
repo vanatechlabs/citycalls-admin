@@ -48,6 +48,7 @@ function itemTitle(field: Extract<FieldSpec, { type: 'list' }>, item: Content, i
   return label || `${field.itemLabel} ${index + 1}`;
 }
 
+// sectionKey here is the section's record id: an upload must be filed under a real record.
 function ImageInput({ value, onChange, sectionKey, label }: { value: string; onChange: (v: string) => void; sectionKey: string; label: string }) {
   const input = useRef<HTMLInputElement>(null);
   const upload = useUploadFile('HIGLOW_WEBSITE', sectionKey, { skipGlobalToast: true });
@@ -62,8 +63,9 @@ function ImageInput({ value, onChange, sectionKey, label }: { value: string; onC
     try {
       const uploaded = await upload.upload(file, 'WEBSITE_HIGLOW_IMAGE');
       onChange(uploaded.url);
-    } catch {
-      void Swal.fire({ icon: 'error', title: 'Upload failed', text: 'Please try again.', confirmButtonColor: '#3e8914' });
+    } catch (error) {
+      const envelope = (error as AxiosError<ApiErrorEnvelope>)?.response?.data;
+      void Swal.fire({ icon: 'error', title: 'Upload failed', text: envelope?.errors?.[0]?.message || envelope?.message || 'Please try again.', confirmButtonColor: '#3e8914' });
     } finally {
       setBusy(false);
     }
@@ -364,7 +366,7 @@ export function HiGlowSectionEditor({ section }: { section: HiGlowSection }) {
         </div>
       )}
       <div className={CARD}>
-        <Fields fields={section.spec.fields} value={content} onChange={setContent} sectionKey={section.key} refs={refs} depth={0} />
+        <Fields fields={section.spec.fields} value={content} onChange={setContent} sectionKey={section.id} refs={refs} depth={0} />
       </div>
       <div className="sticky bottom-0 z-10 flex items-center gap-2 border-t-2 border-gray-200 bg-white/95 py-3 backdrop-blur">
         <span className={`text-[11px] font-bold ${dirty ? 'text-amber-600' : 'text-gray-400'}`}>{dirty ? 'Unsaved changes' : 'All changes saved'}</span>

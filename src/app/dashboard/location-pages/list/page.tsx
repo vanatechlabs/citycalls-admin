@@ -6,6 +6,7 @@ import { ExternalLink, MapPin, MapPinned, Pencil, Plus, Search, Trash2 } from 'l
 import Swal from 'sweetalert2';
 
 import { PageShell } from '@/components/registrations/shared/PageShell';
+import { PermissionGate } from '@/components/ui/PermissionGate';
 import { usePermission } from '@/lib/hooks/useAuth';
 import { LocationPageListItem, LocationPageStatus, useDeleteLocationPage, useLocationPageList, useSaveLocationPage } from '@/lib/hooks/useLocationPages';
 import { WEBSITE_VIEW_ORIGIN } from '@/lib/hooks/useSeoMeta';
@@ -88,7 +89,8 @@ export default function LocationPageListPage() {
       title="Location Page List"
       description="City pages on citycalls.in for SEO — publish, edit or remove them."
       actions={
-        canEdit && (
+        // (PermissionGate renders after hydration, so the server HTML matches)
+        <PermissionGate module="marketing" action="edit">
           <button
             type="button"
             onClick={() => router.push('/dashboard/location-pages/add')}
@@ -96,7 +98,7 @@ export default function LocationPageListPage() {
           >
             <Plus className="h-3.5 w-3.5" /> Add Location Page
           </button>
-        )
+        </PermissionGate>
       }
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden border border-[#e8e5df] bg-white">

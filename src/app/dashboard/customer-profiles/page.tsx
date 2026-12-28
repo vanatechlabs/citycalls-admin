@@ -13,7 +13,7 @@ import { PageShell } from '@/components/registrations/shared/PageShell';
 import { PermissionGate } from '@/components/ui/PermissionGate';
 import { usePermission } from '@/lib/hooks/useAuth';
 import {
-  CUSTOMER_KIND_META, CUSTOMER_STATUS_META, CustomerDateField, CustomerRow, CustomerSort, CustomerStatus, CustomerStatusMove,
+  CUSTOMER_KIND_META, CUSTOMER_STATUS_META, CUSTOMER_WEBSITES, CustomerDateField, CustomerRow, CustomerSort, CustomerStatus, CustomerStatusMove, CustomerWebsite,
   customerProfilePath, customerStatusMoves, downloadCustomersExcel, useCustomerList, useCustomerStatusCounts, useDebouncedValue,
   useDeleteCustomer, useSetCustomerStatus,
 } from '@/lib/hooks/useCustomerProfiles';
@@ -38,6 +38,12 @@ const SOURCE_STYLE: Record<NonNullable<CustomerRow['source']>['kind'], string> =
   CALL_ENQUIRY: 'border-teal-200 bg-teal-50 text-teal-700',
 };
 
+// The Status filter: every status, New as "New Enquiry".
+const STATUS_FILTERS = (Object.keys(CUSTOMER_STATUS_META) as CustomerStatus[]).map((s) => ({
+  value: s,
+  label: s === 'NEW' ? 'New Enquiry' : CUSTOMER_STATUS_META[s].label,
+}));
+
 const statusLabel = (row: Pick<CustomerRow, 'status' | 'latestCall'>) =>
   row.status === 'NEW' && !row.latestCall ? 'New Enquiry' : CUSTOMER_STATUS_META[row.status].label;
 
@@ -58,6 +64,9 @@ function AllCustomersInner() {
   const [sort, setSort] = useState<CustomerSort>((params.get('sort') as CustomerSort) || 'recent');
   const [page, setPage] = useState(Math.max(1, Number(params.get('page')) || 1));
   const [status, setStatusFilter] = useState<CustomerStatus | ''>((params.get('status') as CustomerStatus) || '');
+  const [website, setWebsite] = useState<CustomerWebsite | ''>(
+    CUSTOMER_WEBSITES.find((w) => w.value === params.get('site'))?.value ?? ''
+  );
   // Custom date range, on last activity or "customer since".
   const [from, setFrom] = useState(params.get('from') ?? '');
   const [to, setTo] = useState(params.get('to') ?? '');
@@ -71,6 +80,7 @@ function AllCustomersInner() {
     const next = new URLSearchParams();
     if (q) next.set('q', q);
     if (status) next.set('status', status);
+    if (website) next.set('site', website);
     if (sort !== 'recent') next.set('sort', sort);
     if (page > 1) next.set('page', String(page));
     if (from) next.set('from', from);
@@ -78,14 +88,20 @@ function AllCustomersInner() {
     if ((from || to) && dateField === 'firstSeenAt') next.set('by', 'since');
     const query = next.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  }, [q, status, sort, page, from, to, dateField, pathname, router]);
+  }, [q, status, website, sort, page, from, to, dateField, pathname, router]);
 
-  const filters = { q: q || undefined, ...(hasRange ? { from: from || undefined, to: to || undefined, dateField } : {}) };
+  const filters = {
+    q: q || undefined,
+    website: website || undefined,
+    ...(hasRange ? { from: from || undefined, to: to || undefined, dateField } : {}),
+  };
   const { data: counts } = useCustomerStatusCounts(filters);
   const { data, isLoading, isFetching, isError } = useCustomerList({ ...filters, page, limit: PAGE_SIZE, sort, status: status || undefined });
 
   const clearDates = () => { setFrom(''); setTo(''); setPage(1); };
   const showStatus = (next: CustomerStatus | '') => { setStatusFilter(next); setPage(1); };
+  const showWebsite = (next: CustomerWebsite | '') => { setWebsite(next); setPage(1); };
+  const websiteLabel = CUSTOMER_WEBSITES.find((w) => w.value === website)?.label;
   const items = data?.items ?? [];
   const meta = data?.meta;
   const totalPages = meta?.totalPages ?? 1;
@@ -159,7 +175,24 @@ function AllCustomersInner() {
       title="All Customers"
       description="Every customer who booked a service or enquired — open a profile to see their full history."
       actions={
-        // PermissionGate waits for hydration, so the server HTML always matches.
+        <div className="flex flex-wrap items-center gap-2">
+        {/* Which website's customers: anyone with a call or enquiry from it */}
+        <div role="group" aria-label="Website" className="flex h-[30px] items-center rounded-[7px] border border-[#d8dce2] bg-white p-[2px] shadow-xs">
+          {[{ value: '' as const, label: 'All' }, ...CUSTOMER_WEBSITES].map((w) => (
+            <button
+              key={w.value || 'all'}
+              type="button"
+              onClick={() => showWebsite(w.value)}
+              aria-pressed={website === w.value}
+              className={`h-full rounded-[5px] px-3 text-[11px] font-bold transition-colors ${
+                website === w.value ? 'bg-[#233D4D] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              {w.label}
+            </button>
+          ))}
+        </div>
+        {/* PermissionGate waits for hydration, so the server HTML always matches. */}
         <PermissionGate module="customers" action="create">
           <Link
             href="/dashboard/call-enquiries/add"
@@ -168,6 +201,7 @@ function AllCustomersInner() {
             <UserRoundPlus className="h-3.5 w-3.5" /> New Customer Enquiry
           </Link>
         </PermissionGate>
+        </div>
       }
     >
       <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
@@ -213,7 +247,7 @@ function AllCustomersInner() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-[#233D4D] px-4 py-1.5">
           <div>
             <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-white">
-              <UsersRound className="h-4 w-4 text-[#88be1e]" /> Customers
+              <UsersRound className="h-4 w-4 text-[#88be1e]" /> {websiteLabel ? `${websiteLabel} Customers` : 'Customers'}
               {status && (
                 <span className="flex items-center gap-1 rounded bg-white/15 px-1.5 py-px text-[10px] font-bold">
                   {status === 'NEW' ? 'New Enquiry' : CUSTOMER_STATUS_META[status].label}
@@ -229,6 +263,20 @@ function AllCustomersInner() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {/* Status: All / New Enquiry / Active / Pending / Pending Parts / Reopened / Closed / Cancelled */}
+            <select
+              value={status}
+              onChange={(e) => showStatus(e.target.value as CustomerStatus | '')}
+              className="h-7 border-2 border-gray-300 bg-white px-1.5 text-[11px] font-bold text-gray-800 outline-none"
+              aria-label="Status"
+            >
+              <option value="">All statuses</option>
+              {STATUS_FILTERS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}{counts ? ` (${counts[s.value].toLocaleString('en-IN')})` : ''}
+                </option>
+              ))}
+            </select>
             {/* Custom date range */}
             <div className={`flex h-7 items-center gap-1 border-2 bg-white px-1.5 ${rangeValid ? 'border-gray-300' : 'border-red-400'}`} title={rangeValid ? undefined : 'From date must be before the To date'}>
               <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#3e8914]" />
@@ -296,7 +344,7 @@ function AllCustomersInner() {
               {items.length === 0 ? (
                 <tr>
                   <td colSpan={15} className="py-10 text-center text-[11.5px] text-[#6c7587]">
-                    {isLoading ? 'Loading customers...' : isError ? 'Could not load customers — please refresh.' : q || hasRange || status ? 'No customer matches these filters.' : 'No customers yet.'}
+                    {isLoading ? 'Loading customers...' : isError ? 'Could not load customers — please refresh.' : q || hasRange || status || website ? 'No customer matches these filters.' : 'No customers yet.'}
                   </td>
                 </tr>
               ) : (

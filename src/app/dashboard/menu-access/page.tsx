@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { CheckSquare, Info, ListChecks, Save, Search, ShieldCheck, Square, UserRound } from 'lucide-react';
 import Swal from 'sweetalert2';
 
-import { menuAccessSet, menuKey, navItems, useHiGlowCallItems, useRegistrationCategoryItems } from '@/components/layout/AdminSidebar';
+import { childMenuKey, menuAccessSet, menuKey, navItems, useHiGlowCallItems, useRegistrationCategoryItems } from '@/components/layout/AdminSidebar';
 import { useMe } from '@/lib/hooks/useAuth';
 import { User, useUpdateMenuAccess, useUsers } from '@/lib/hooks/useUsers';
 
@@ -173,7 +173,7 @@ export default function MenuAccessPage() {
         // A dropdown like "Manage Admin User" lists each of its sub-menus separately.
         items: [...(group.group === 'HiGlow Call Section' ? higlowCallItems : []), ...group.items, ...(group.group === 'Service Call Section' ? registrationCategoryItems : [])].flatMap((item) =>
           item.childAccess
-            ? (item.children ?? []).map((child) => ({ key: menuKey(group.group, child.title), title: child.title }))
+            ? (item.children ?? []).map((child) => ({ key: childMenuKey(group.group, child), title: child.accessKey ?? child.title }))
             : [{ key: menuKey(group.group, item.title), title: item.title, label: item.label }]
         ),
       })),

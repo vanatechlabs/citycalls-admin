@@ -10,6 +10,8 @@ import { useBeautyMode, type AdminTheme } from '@/lib/hooks/useBeautyMode';
 import { useNotifications, useUnreadCount, useMarkNotificationRead } from '@/lib/hooks/useNotifications';
 import { ServerExpiryChip } from '@/components/server-assets/ServerExpiryChip';
 import { CustomerSearch } from '@/components/customer-profiles/CustomerSearch';
+import SidebarSnow from '@/components/layout/SidebarSnow';
+import { ADMIN_EFFECTS_DEFAULTS, useSidebarEffects } from '@/lib/hooks/useSidebarEffects';
 
 const THEME_OPTIONS: { value: AdminTheme; label: string; icon: typeof Sun; activeClass: string }[] = [
   { value: 'white', label: 'White', icon: Sun, activeClass: 'bg-white text-slate-800 shadow-sm ring-1 ring-slate-200' },
@@ -42,6 +44,11 @@ function notificationTarget(n: { triggerKey: string; serviceRequestId?: string }
 export function AdminNavbar() {
   const { data: me } = useMe();
   const { theme, setTheme, isBeautyMode } = useBeautyMode();
+  // White and Black themes: a CityCalls-green top bar with white text (Beauty keeps its dark gold).
+  const green = !isBeautyMode;
+  // The sidebar's snow falls here too (Settings → Sidebar Effects → Snow); no snowballs or fireworks.
+  const { data: sidebarEffects } = useSidebarEffects();
+  const barEffects = { ...(sidebarEffects ?? ADMIN_EFFECTS_DEFAULTS), snowballs: false, rockets: false, skyshots: false };
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [activeTitle, setActiveTitle] = useState<string | null>(null);
@@ -83,8 +90,8 @@ export function AdminNavbar() {
 
   const iconBtnClass = isBeautyMode
     ? 'p-2 rounded-lg hover:bg-[#d4a94a]/10 transition-all duration-200 hover:scale-105'
-    : 'p-2 rounded-lg hover:bg-[#3e8914]/10 transition-all duration-200 hover:scale-105';
-  const iconColorClass = isBeautyMode ? 'text-[#d4a94a]' : 'text-black';
+    : 'p-2 rounded-lg hover:bg-white/15 transition-all duration-200 hover:scale-105';
+  const iconColorClass = isBeautyMode ? 'text-[#d4a94a]' : 'text-white';
   const bellBadgeCount = unreadCount ?? 0;
 
   return (
@@ -92,16 +99,21 @@ export function AdminNavbar() {
       className={`relative z-30 flex h-15.5 shrink-0 items-center gap-4 px-4 sm:px-6 border-b transition-colors ${
         isBeautyMode
           ? 'beauty-chrome bg-[#16120c]! border-[#3a3020] text-[#f3ead8]'
-          : 'bg-white/90 backdrop-blur-xl border-slate-200/80 text-slate-800 shadow-xs'
+          : 'bg-linear-to-r from-[#2f6b0f] via-[#3e8914] to-[#5aa521] border-[#2a5f0d] text-white shadow-[0_4px_14px_-6px_rgba(47,107,15,0.55)]'
       }`}
     >
+      {/* Snow, behind everything in the bar (as in the sidebar) */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <SidebarSnow bar count={70} effects={barEffects} />
+      </div>
+
       {/* Mobile only — on desktop the sidebar has its own collapse button by the logo */}
-      <SidebarTrigger className={`md:hidden ${isBeautyMode ? 'text-[#f3ead8] hover:bg-[#d4a94a]/10' : 'text-slate-600 hover:bg-slate-900/5'}`} />
+      <SidebarTrigger className={`md:hidden ${isBeautyMode ? 'text-[#f3ead8] hover:bg-[#d4a94a]/10' : 'text-white hover:bg-white/15'}`} />
 
       {/* Greeting card — time-of-day + the logged-in user's real name/role from useMe() */}
       <div
         className={`hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-colors ${
-          isBeautyMode ? 'bg-[#d4a94a]/[0.07] border-[#3a3020]' : 'bg-slate-50/70 border-slate-200/70'
+          isBeautyMode ? 'bg-[#d4a94a]/[0.07] border-[#3a3020]' : 'bg-white/10 border-white/25'
         }`}
       >
         <div className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-xs ${isBeautyMode ? 'bg-white border-[#3a3020]' : 'bg-white border-slate-100'}`}>
@@ -109,15 +121,15 @@ export function AdminNavbar() {
         </div>
         <div className="flex flex-col leading-tight">
           <div className="flex items-center gap-1">
-            <span className="text-[11px] font-medium text-slate-500">{greeting.text},</span>
-            <span className={`text-[11px] font-bold ${isBeautyMode ? 'text-[#f3ead8]' : 'text-[#3e8914]'}`}>{displayName}</span>
+            <span className={`text-[11px] font-medium ${green ? 'text-white/75' : 'text-slate-500'}`}>{greeting.text},</span>
+            <span className={`text-[11px] font-bold ${isBeautyMode ? 'text-[#f3ead8]' : 'text-white'}`}>{displayName}</span>
           </div>
           <div className="mt-0.5 flex items-center gap-1.5">
             <span className="relative flex h-1.5 w-1.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
             </span>
-            <span className={`text-[9px] font-bold uppercase tracking-widest ${isBeautyMode ? 'text-[#d4a94a]' : 'text-[#4B1426]'}`}>
+            <span className={`text-[9px] font-bold uppercase tracking-widest ${isBeautyMode ? 'text-[#d4a94a]' : 'text-[#e3f5c8]'}`}>
               {displayRole}
             </span>
           </div>

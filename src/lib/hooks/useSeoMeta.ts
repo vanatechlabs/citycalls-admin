@@ -16,9 +16,17 @@ export const WEBSITE_VIEW_ORIGIN = (process.env.NEXT_PUBLIC_CITYCALLS_WEBSITE_UR
 export const HELP_NOW_SEO_PREFIX = '/helpnow-site';
 const HELP_NOW_ORIGIN = (process.env.NEXT_PUBLIC_HELPNOW_WEBSITE_URL ?? 'https://helpnow.citycalls.in').replace(/\/$/, '');
 
+// HiGlow's pages too (backend higlow/seo/higlowSeo.pages.ts): "/higlow-site/services/gold-facial"
+// is www.higlow.in/services/gold-facial.
+export const HIGLOW_SEO_PREFIX = '/higlow-site';
+const HIGLOW_ORIGIN = (process.env.NEXT_PUBLIC_HIGLOW_CANONICAL_URL ?? 'https://www.higlow.in').replace(/\/$/, '');
+
 function seoPageLocation(pagePath: string) {
   if (pagePath === HELP_NOW_SEO_PREFIX || pagePath.startsWith(`${HELP_NOW_SEO_PREFIX}/`)) {
     return { origin: HELP_NOW_ORIGIN, path: pagePath.slice(HELP_NOW_SEO_PREFIX.length) || '/' };
+  }
+  if (pagePath === HIGLOW_SEO_PREFIX || pagePath.startsWith(`${HIGLOW_SEO_PREFIX}/`)) {
+    return { origin: HIGLOW_ORIGIN, path: pagePath.slice(HIGLOW_SEO_PREFIX.length) || '/' };
   }
   return { origin: WEBSITE_ORIGIN, path: pagePath };
 }
@@ -30,7 +38,7 @@ export function seoPageUrl(pagePath: string) {
 }
 
 // How a page's path is shown in admin: City Calls paths as they are, Help Now
-// ones with their domain ("helpnow.citycalls.in/services/dish-washing").
+// and HiGlow ones with their domain ("helpnow.citycalls.in/services/dish-washing").
 export function seoDisplayPath(pagePath: string) {
   const { origin, path } = seoPageLocation(pagePath);
   return origin === WEBSITE_ORIGIN ? path : `${origin.replace(/^https?:\/\//, '')}${path}`;

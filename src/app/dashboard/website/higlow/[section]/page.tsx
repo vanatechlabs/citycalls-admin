@@ -27,19 +27,20 @@ export default function HiGlowSectionPage({ params }: { params: Promise<{ sectio
     <PageShell
       title={<><span className="mr-1 text-[#3c3127]">HiGlow ·</span>{data?.spec.label ?? 'Website'}</>}
       description={
-        <>
+        // (capped so a long description wraps and leaves room for the button)
+        <span className="block max-w-[920px]">
           {data?.spec.description}
           {data?.updatedBy && data.updatedAt && (
             <> Last updated by <strong className="text-[#4B1426]">{data.updatedBy.name}</strong>, {formatDate(data.updatedAt)}, {formatTime(data.updatedAt)}.</>
           )}
-        </>
+        </span>
       }
       actions={
         <a
           href={`${HIGLOW_ORIGIN}${PAGE_OF[section] ?? '/'}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1.5 border-2 border-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-50"
+          className="flex shrink-0 items-center gap-1.5 whitespace-nowrap border-2 border-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-50"
         >
           <ExternalLink className="h-3.5 w-3.5" /> View on website
         </a>

@@ -6,6 +6,7 @@ import { ExternalLink, Newspaper, Pencil, Plus, Search, Star, Trash2 } from 'luc
 import Swal from 'sweetalert2';
 
 import { PageShell } from '@/components/registrations/shared/PageShell';
+import { PermissionGate } from '@/components/ui/PermissionGate';
 import { BlogListItem, BlogStatus, useBlogList, useDeleteBlog, useSaveBlog } from '@/lib/hooks/useBlogs';
 import { usePermission } from '@/lib/hooks/useAuth';
 import { WEBSITE_ORIGIN } from '@/lib/hooks/useSeoMeta';
@@ -89,7 +90,8 @@ export default function BlogListPage() {
       title="Blogs List"
       description="Articles on citycalls.in/blogs — publish, feature, edit or remove them."
       actions={
-        canEdit && (
+        // (PermissionGate renders after hydration, so the server HTML matches)
+        <PermissionGate module="marketing" action="edit">
           <button
             type="button"
             onClick={() => router.push('/dashboard/blogs/add')}
@@ -97,7 +99,7 @@ export default function BlogListPage() {
           >
             <Plus className="h-3.5 w-3.5" /> Add Blog
           </button>
-        )
+        </PermissionGate>
       }
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden border border-[#e8e5df] bg-white">

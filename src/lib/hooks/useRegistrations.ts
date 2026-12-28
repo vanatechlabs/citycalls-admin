@@ -113,6 +113,8 @@ export interface Registration extends Omit<RegistrationInput, 'callOwner'> {
   // Service-specific answers from the website form (e.g. "Outdoor unit accessible?").
   extraDetails?: { label: string; value: string }[];
   payment?: RegistrationPayment;
+  // HiGlow calls: the menu category the service is in.
+  serviceGroup?: string;
   // Unset until first opened in admin (unread badge / popup).
   viewedAt?: string;
   viewedBy?: RegistrationActor;
@@ -132,6 +134,8 @@ export interface RegistrationFilters {
   serviceGroup?: string;
   // CITY_CALLS leaves Help Now and HiGlow calls out; HELP_NOW / HIGLOW shows only that site's.
   website?: 'CITY_CALLS' | 'HELP_NOW' | 'HIGLOW';
+  // Website bookings by payment: paid online, to collect after the service, pending or failed.
+  paymentStatus?: PaymentStatus;
   serviceId?: string;
   // A call owner's id, or "none" for calls without one.
   ownerId?: string;

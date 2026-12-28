@@ -187,6 +187,14 @@ export function useCustomerSearch(q: string, enabled = true) {
 }
 
 export type CustomerDateField = 'lastSeenAt' | 'firstSeenAt';
+
+// All Customers → which website's customers (anyone with a call or enquiry from it).
+export type CustomerWebsite = 'CITY_CALLS' | 'HIGLOW' | 'HELP_NOW';
+export const CUSTOMER_WEBSITES: { value: CustomerWebsite; label: string }[] = [
+  { value: 'CITY_CALLS', label: 'CityCalls' },
+  { value: 'HIGLOW', label: 'HiGlow' },
+  { value: 'HELP_NOW', label: 'ClapPro' },
+];
 export type CustomerSort = 'recent' | 'oldest' | 'name';
 
 // Search + dates, shared by the list, the cards and the Excel download.
@@ -196,6 +204,7 @@ export interface CustomerFilters {
   from?: string;
   to?: string;
   dateField?: CustomerDateField;
+  website?: CustomerWebsite;
 }
 
 export function useCustomerList(params: CustomerFilters & { page: number; limit: number; sort: CustomerSort; status?: CustomerStatus }) {

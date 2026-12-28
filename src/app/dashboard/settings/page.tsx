@@ -20,6 +20,7 @@ import {
 import Swal from 'sweetalert2';
 import { RegistrationNumberCard } from '@/components/settings/RegistrationNumberCard';
 import { NavbarStyleCard } from '@/components/settings/NavbarStyleCard';
+import { SidebarEffectsCard } from '@/components/settings/SidebarEffectsCard';
 
 interface EmailEntry {
   id: string;
@@ -318,6 +319,9 @@ export default function SettingsPage() {
 
             {/* Website navbar: black / transparent — saved on its own (has a backend) */}
             <NavbarStyleCard />
+
+            {/* Sidebar snow / Happy New Year / rockets / sky shots — saved on its own (has a backend) */}
+            <SidebarEffectsCard />
 
             {/* Office Locations */}
             <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
