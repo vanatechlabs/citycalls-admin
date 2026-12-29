@@ -4,7 +4,7 @@ import { sceneYear, type ThemeGraphics } from './graphics';
 import type { SceneLook } from './uniforms';
 
 /** A theme's scene: its own colours, or its preset's where it leaves one out. */
-export function themeLook(theme: Partial<Pick<StoreThemeDoc, 'base' | 'header' | 'colors' | 'endsAt'>>, graphics: ThemeGraphics): SceneLook {
+export function themeLook(theme: Partial<Pick<StoreThemeDoc, 'base' | 'header' | 'colors'>> & { endsAt?: string | null }, graphics: ThemeGraphics): SceneLook {
   const base = theme.base ?? 'classic';
   const preset = presetFor(base);
   return {
