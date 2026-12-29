@@ -788,3 +788,114 @@
 @media (prefers-reduced-motion: reduce) {
   .ny-text, .ny-star { animation: none; }
 }
+
+/* Top bar, White / Black themes: white liquid glass — a frosted white bar with
+   soft green and sky tints drifting slowly under it, a shine sweeping across
+   now and then, a light that follows the mouse (--mx / --my / --lo, set in
+   AdminNavbar), a bright rim on top and a thin green-to-sky line below. */
+.topbar-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 252, 248, 0.9) 100%);
+  border-bottom-color: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 rgba(15, 40, 20, 0.05),
+    0 10px 28px -18px rgba(20, 60, 20, 0.4);
+}
+.topbar-glass::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(62, 137, 20, 0.35) 30%, rgba(56, 189, 248, 0.3) 70%, transparent);
+}
+.topbar-liquid .tb-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(26px);
+  will-change: transform;
+}
+.topbar-liquid .tb-blob-a {
+  left: 6%;
+  top: -46px;
+  width: 360px;
+  height: 120px;
+  background: radial-gradient(closest-side, rgba(140, 198, 63, 0.5), transparent);
+  animation: tb-drift-a 22s ease-in-out infinite alternate;
+}
+.topbar-liquid .tb-blob-b {
+  left: 44%;
+  top: 8px;
+  width: 320px;
+  height: 110px;
+  background: radial-gradient(closest-side, rgba(56, 189, 248, 0.3), transparent);
+  animation: tb-drift-b 27s ease-in-out infinite alternate;
+}
+.topbar-liquid .tb-blob-c {
+  right: 3%;
+  top: -40px;
+  width: 280px;
+  height: 110px;
+  background: radial-gradient(closest-side, rgba(62, 137, 20, 0.3), transparent);
+  animation: tb-drift-c 31s ease-in-out infinite alternate;
+}
+/* the frost: a white veil over the tints, so the bar reads white */
+.topbar-liquid .tb-frost {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.42));
+}
+.topbar-liquid .tb-light {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(62, 137, 20, 0.13), rgba(56, 189, 248, 0.07) 45%, transparent 72%);
+  opacity: var(--lo, 0);
+  transition: opacity 0.35s ease;
+}
+.topbar-liquid .tb-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.85) 50%, transparent 58%);
+  background-size: 260% 100%;
+  animation: tb-sheen 11s ease-in-out infinite;
+}
+/* the bar's chips and buttons: small panes of the same glass */
+.tb-pane {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.58));
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 rgba(15, 40, 20, 0.05),
+    0 4px 14px -8px rgba(20, 60, 20, 0.35);
+  backdrop-filter: blur(8px) saturate(1.4);
+}
+.tb-icon {
+  border: 1px solid transparent;
+  transition: background-color 0.2s, box-shadow 0.2s, transform 0.2s, border-color 0.2s;
+}
+.tb-icon:hover {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(255, 255, 255, 1);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 16px -8px rgba(20, 60, 20, 0.4);
+  transform: translateY(-1px);
+}
+@keyframes tb-drift-a {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(140px, 18px, 0) scale(1.15); }
+}
+@keyframes tb-drift-b {
+  from { transform: translate3d(0, 0, 0) scale(1.1); }
+  to { transform: translate3d(-180px, -12px, 0) scale(0.9); }
+}
+@keyframes tb-drift-c {
+  from { transform: translate3d(0, 0, 0) scale(0.95); }
+  to { transform: translate3d(-120px, 20px, 0) scale(1.2); }
+}
+@keyframes tb-sheen {
+  0%, 62% { background-position: 130% 0; }
+  100% { background-position: -30% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topbar-liquid .tb-blob, .topbar-liquid .tb-sheen { animation: none; }
+  .tb-icon:hover { transform: none; }
+}

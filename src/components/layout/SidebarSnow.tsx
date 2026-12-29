@@ -15,7 +15,9 @@ import { ADMIN_EFFECTS_DEFAULTS, AdminEffects, newYear, newYearShows } from '@/l
  *     · rockets rising from the snow on a wavering, zig-zag path, a glowing tail and falling sparks behind
  *       them, that burst as a peony, a drooping golden willow, a ring, a crossette (its stars burst again),
  *       a twinkling strobe or a palm;
- *     · sky shots — a cake firing six to nine small shells one after another in a fan;
+ *     · sky shots — a cake firing small shells one after another in a fan;
+ *    how many rockets and sky shots go up at a time, how often, how big a rocket's burst and how many
+ *    shells in a sky shot are set there too, as is how much snow falls;
  *    each burst flashes on the menu and tints the snow near it.
  * One canvas behind the menu (never over its words); still while the tab is hidden; none for reduced motion.
  * `light`: the White / Beauty sidebars (a white menu) — the snow is a soft blue-grey and the fireworks are
@@ -83,9 +85,26 @@ const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
 // bar: the top bar's strip of snow — short, so flakes fall slower and fade only
 // at its very bottom edge, and nothing piles up.
-export default function SidebarSnow({ count = 120, effects = ADMIN_EFFECTS_DEFAULTS, light = false, bar = false }: { count?: number; effects?: AdminEffects; light?: boolean; bar?: boolean }) {
+// count: how many flakes (else Settings → Sidebar Effects → Snowflakes).
+// fire: Settings' live preview — each time a number goes up, its rockets (or
+// sky shots) go up at once instead of waiting for their time.
+export default function SidebarSnow({ count, effects = ADMIN_EFFECTS_DEFAULTS, light = false, bar = false, fire }: {
+  count?: number;
+  effects?: AdminEffects;
+  light?: boolean;
+  bar?: boolean;
+  fire?: { rocket: number; skyshot: number };
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { snow, snowballs: snowballsOn, snowballEverySec, rockets: rocketsOn, skyshots: skyshotsOn, rocketEverySec, skyshotEverySec } = effects;
+  const fireRef = useRef(fire);
+  useEffect(() => {
+    fireRef.current = fire;
+  }, [fire]);
+  const {
+    snow, snowballs: snowballsOn, snowballEverySec, rockets: rocketsOn, skyshots: skyshotsOn, rocketEverySec, skyshotEverySec,
+    rocketCount, rocketBurstPct, skyshotCount, skyshotShells,
+  } = effects;
+  const flakeCount = count ?? effects.snowCount;
   const festive = newYearShows(effects);
 
   useEffect(() => {
@@ -176,7 +195,7 @@ export default function SidebarSnow({ count = 120, effects = ADMIN_EFFECTS_DEFAU
         turn: (Math.random() - 0.5) * 1.2,
       };
     };
-    const flakes = snow ? Array.from({ length: count }, () => make(false)) : [];
+    const flakes = snow ? Array.from({ length: flakeCount }, () => make(false)) : [];
 
     const drawCrystal = (f: Flake, alpha: number, tint: RGB | null, tintAlpha: number) => {
       ctx.save();
@@ -259,7 +278,11 @@ export default function SidebarSnow({ count = 120, effects = ADMIN_EFFECTS_DEFAU
     let rocketAt = performance.now() + 1200;
     let cakeAt = performance.now() + 1200 + every(skyshotEverySec) / 2;
     // (a sky shot's shells still to fire: when, from where, which way)
-    const queued: { at: number; x: number; vx: number; color: RGB }[] = [];
+    // (the preview's 'now': presses already seen)
+    let firedRocket = fireRef.current?.rocket ?? 0;
+    let firedSkyshot = fireRef.current?.skyshot ?? 0;
+    // (and the rockets of one go, a moment apart: big)
+    const queued: { at: number; x: number; vx: number; color: RGB; big?: boolean }[] = [];
 
     const addStar = (s: Partial<Star> & { x: number; y: number; vx: number; vy: number; color: RGB }) => {
       if (stars.length >= MOST_STARS) return;
@@ -290,7 +313,10 @@ export default function SidebarSnow({ count = 120, effects = ADMIN_EFFECTS_DEFAU
     const burst = (r: Rocket) => {
       const second = Math.random() < 0.5 ? pick(palette) : r.color;
       const at = { x: r.x, y: r.y };
-      const round = (n: number, speed: () => number, extra: Partial<Star> = {}) => {
+      // (a rocket's burst as big as Settings say — a sky shot's small shells as they are)
+      const size = r.small ? 1 : rocketBurstPct / 100;
+      const round = (count: number, speed: () => number, extra: Partial<Star> = {}) => {
+        const n = Math.max(3, Math.round(count * size));
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2 + Math.random() * 0.15;
           const v = speed();
@@ -351,23 +377,40 @@ export default function SidebarSnow({ count = 120, effects = ADMIN_EFFECTS_DEFAU
 
       /* Fireworks first — far away, behind the snow */
       if (fireworksOn) {
-        // a rocket every rocketEverySec (now and then two together); a sky shot every skyshotEverySec
+        // rocketCount rockets every rocketEverySec, each in its own part of the sky, a moment apart;
+        // skyshotCount sky shots every skyshotEverySec
+        const lane = (i: number, n: number, edge: number) => edge + ((i + 0.15 + Math.random() * 0.7) / n) * Math.max(10, w - edge * 2);
+        // (the preview's 'Rockets now' / 'Sky shots now': up at once)
+        const asked = fireRef.current;
+        if (asked && asked.rocket !== firedRocket) {
+          firedRocket = asked.rocket;
+          rocketAt = 0;
+        }
+        if (asked && asked.skyshot !== firedSkyshot) {
+          firedSkyshot = asked.skyshot;
+          cakeAt = 0;
+        }
         if (rocketsNow && now > rocketAt) {
-          rocket({ x: 22 + Math.random() * Math.max(10, w - 44) });
-          if (Math.random() < 0.28) rocket({ x: 22 + Math.random() * Math.max(10, w - 44) });
+          for (let i = 0; i < rocketCount; i++) queued.push({ at: now + i * (160 + Math.random() * 180), x: lane(i, rocketCount, 22), vx: 0, color: pick(palette), big: true });
           rocketAt = now + every(rocketEverySec);
         }
         if (skyshotsNow && now > cakeAt) {
-          const x = 30 + Math.random() * Math.max(10, w - 60);
-          const n = 6 + Math.floor(Math.random() * 4);
-          const color = pick(palette);
-          for (let i = 0; i < n; i++) queued.push({ at: now + i * (110 + Math.random() * 60), x, vx: -70 + (140 * i) / Math.max(1, n - 1) + (Math.random() - 0.5) * 14, color: Math.random() < 0.6 ? color : pick(palette) });
+          for (let c = 0; c < skyshotCount; c++) {
+            const x = lane(c, skyshotCount, 30);
+            const start = now + c * (380 + Math.random() * 220);
+            // (up to skyshotShells shells, as many as three fewer: 6–9 by default)
+            const fewest = Math.max(1, skyshotShells - 3);
+            const n = fewest + Math.floor(Math.random() * (skyshotShells - fewest + 1));
+            const color = pick(palette);
+            for (let i = 0; i < n; i++) queued.push({ at: start + i * (110 + Math.random() * 60), x, vx: -70 + (140 * i) / Math.max(1, n - 1) + (Math.random() - 0.5) * 14, color: Math.random() < 0.6 ? color : pick(palette) });
+          }
           cakeAt = now + every(skyshotEverySec);
         }
         for (let i = queued.length - 1; i >= 0; i--)
           if (now >= queued[i].at) {
             const q = queued.splice(i, 1)[0];
-            rocket({ x: q.x, vx: q.vx, small: true, color: q.color });
+            if (q.big) rocket({ x: q.x });
+            else rocket({ x: q.x, vx: q.vx, small: true, color: q.color });
           }
 
         ctx.globalCompositeOperation = glow;
@@ -621,7 +664,7 @@ export default function SidebarSnow({ count = 120, effects = ADMIN_EFFECTS_DEFAU
       document.removeEventListener('visibilitychange', onVisible);
       watch?.disconnect();
     };
-  }, [count, snow, snowballsOn, snowballEverySec, rocketsOn, skyshotsOn, rocketEverySec, skyshotEverySec, festive, light, bar]);
+  }, [flakeCount, snow, snowballsOn, snowballEverySec, rocketsOn, skyshotsOn, rocketEverySec, skyshotEverySec, rocketCount, rocketBurstPct, skyshotCount, skyshotShells, festive, light, bar]);
 
   return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />;
 }

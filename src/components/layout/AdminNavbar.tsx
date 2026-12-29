@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -44,8 +44,19 @@ function notificationTarget(n: { triggerKey: string; serviceRequestId?: string }
 export function AdminNavbar() {
   const { data: me } = useMe();
   const { theme, setTheme, isBeautyMode } = useBeautyMode();
-  // White and Black themes: a CityCalls-green top bar with white text (Beauty keeps its dark gold).
-  const green = !isBeautyMode;
+  // White and Black themes: a white liquid-glass top bar (Beauty keeps its dark gold).
+  const glass = !isBeautyMode;
+  // The glass's light follows the mouse: CSS variables set directly, no re-render per move.
+  const barRef = useRef<HTMLElement>(null);
+  const moveLight = (e: React.PointerEvent) => {
+    const bar = barRef.current;
+    if (!bar || e.pointerType === 'touch') return;
+    const box = bar.getBoundingClientRect();
+    bar.style.setProperty('--mx', `${e.clientX - box.left}px`);
+    bar.style.setProperty('--my', `${e.clientY - box.top}px`);
+    bar.style.setProperty('--lo', '1');
+  };
+  const hideLight = () => barRef.current?.style.setProperty('--lo', '0');
   // The sidebar's snow falls here too (Settings → Sidebar Effects → Snow); no snowballs or fireworks.
   const { data: sidebarEffects } = useSidebarEffects();
   const barEffects = { ...(sidebarEffects ?? ADMIN_EFFECTS_DEFAULTS), snowballs: false, rockets: false, skyshots: false };
@@ -90,30 +101,46 @@ export function AdminNavbar() {
 
   const iconBtnClass = isBeautyMode
     ? 'p-2 rounded-lg hover:bg-[#d4a94a]/10 transition-all duration-200 hover:scale-105'
-    : 'p-2 rounded-lg hover:bg-white/15 transition-all duration-200 hover:scale-105';
-  const iconColorClass = isBeautyMode ? 'text-[#d4a94a]' : 'text-white';
+    : 'tb-icon p-2 rounded-xl';
+  const iconColorClass = isBeautyMode ? 'text-[#d4a94a]' : 'text-slate-600';
   const bellBadgeCount = unreadCount ?? 0;
 
   return (
     <header
+      ref={barRef}
+      onPointerMove={glass ? moveLight : undefined}
+      onPointerLeave={glass ? hideLight : undefined}
       className={`relative z-30 flex h-15.5 shrink-0 items-center gap-4 px-4 sm:px-6 border-b transition-colors ${
-        isBeautyMode
-          ? 'beauty-chrome bg-[#16120c]! border-[#3a3020] text-[#f3ead8]'
-          : 'bg-linear-to-r from-[#2f6b0f] via-[#3e8914] to-[#5aa521] border-[#2a5f0d] text-white shadow-[0_4px_14px_-6px_rgba(47,107,15,0.55)]'
+        isBeautyMode ? 'beauty-chrome bg-[#16120c]! border-[#3a3020] text-[#f3ead8]' : 'topbar-glass text-slate-800'
       }`}
     >
-      {/* Snow, behind everything in the bar (as in the sidebar) */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <SidebarSnow bar count={70} effects={barEffects} />
+      {/* Behind everything in the bar: the glass (tints drifting under a white frost, a sweeping
+          shine, the light under the mouse) and the snow — a soft blue-grey on white */}
+      <div aria-hidden className={`pointer-events-none absolute inset-0 -z-10 overflow-hidden ${glass ? 'topbar-liquid' : ''}`}>
+        {glass && (
+          <>
+            <span className="tb-blob tb-blob-a" />
+            <span className="tb-blob tb-blob-b" />
+            <span className="tb-blob tb-blob-c" />
+            <span className="tb-frost" />
+          </>
+        )}
+        <SidebarSnow bar light={glass} count={70} effects={barEffects} />
+        {glass && (
+          <>
+            <span className="tb-light" />
+            <span className="tb-sheen" />
+          </>
+        )}
       </div>
 
       {/* Mobile only — on desktop the sidebar has its own collapse button by the logo */}
-      <SidebarTrigger className={`md:hidden ${isBeautyMode ? 'text-[#f3ead8] hover:bg-[#d4a94a]/10' : 'text-white hover:bg-white/15'}`} />
+      <SidebarTrigger className={`md:hidden ${isBeautyMode ? 'text-[#f3ead8] hover:bg-[#d4a94a]/10' : 'text-slate-700 hover:bg-white/70'}`} />
 
       {/* Greeting card — time-of-day + the logged-in user's real name/role from useMe() */}
       <div
         className={`hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-colors ${
-          isBeautyMode ? 'bg-[#d4a94a]/[0.07] border-[#3a3020]' : 'bg-white/10 border-white/25'
+          isBeautyMode ? 'bg-[#d4a94a]/[0.07] border-[#3a3020]' : 'tb-pane'
         }`}
       >
         <div className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-xs ${isBeautyMode ? 'bg-white border-[#3a3020]' : 'bg-white border-slate-100'}`}>
@@ -121,15 +148,15 @@ export function AdminNavbar() {
         </div>
         <div className="flex flex-col leading-tight">
           <div className="flex items-center gap-1">
-            <span className={`text-[11px] font-medium ${green ? 'text-white/75' : 'text-slate-500'}`}>{greeting.text},</span>
-            <span className={`text-[11px] font-bold ${isBeautyMode ? 'text-[#f3ead8]' : 'text-white'}`}>{displayName}</span>
+            <span className="text-[11px] font-medium text-slate-500">{greeting.text},</span>
+            <span className={`text-[11px] font-bold ${isBeautyMode ? 'text-[#f3ead8]' : 'text-slate-800'}`}>{displayName}</span>
           </div>
           <div className="mt-0.5 flex items-center gap-1.5">
             <span className="relative flex h-1.5 w-1.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
             </span>
-            <span className={`text-[9px] font-bold uppercase tracking-widest ${isBeautyMode ? 'text-[#d4a94a]' : 'text-[#e3f5c8]'}`}>
+            <span className={`text-[9px] font-bold uppercase tracking-widest ${isBeautyMode ? 'text-[#d4a94a]' : 'text-[#3e8914]'}`}>
               {displayRole}
             </span>
           </div>
@@ -140,7 +167,7 @@ export function AdminNavbar() {
       <div
         role="group"
         aria-label="Admin theme"
-        className={`flex shrink-0 items-center gap-0.5 rounded-full p-0.5 ${isBeautyMode ? 'bg-[#d4a94a]/[0.07] ring-1 ring-[#3a3020]' : 'bg-[#EFF6FF]'}`}
+        className={`flex shrink-0 items-center gap-0.5 rounded-full p-0.5 ${isBeautyMode ? 'bg-[#d4a94a]/[0.07] ring-1 ring-[#3a3020]' : 'tb-pane'}`}
       >
         {THEME_OPTIONS.map(({ value, label, icon: Icon, activeClass }) => (
           <button
@@ -152,7 +179,7 @@ export function AdminNavbar() {
             className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
               theme === value
                 ? activeClass
-                : isBeautyMode ? 'text-[#f3ead8]/70! hover:text-[#f3ead8]! hover:bg-[#d4a94a]/10' : 'text-[#0F2854] hover:bg-[#DBEAFE]'
+                : isBeautyMode ? 'text-[#f3ead8]/70! hover:text-[#f3ead8]! hover:bg-[#d4a94a]/10' : 'text-slate-600 hover:bg-white/90 hover:text-slate-900'
             }`}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -287,7 +314,7 @@ export function AdminNavbar() {
             className={`relative flex items-center gap-2 p-1 sm:pr-3 rounded-full transition-all duration-200 ${
               isBeautyMode
                 ? 'bg-white border-2 border-[#3a3020] hover:bg-[#d4a94a]/10'
-                : 'bg-white border-2 border-slate-300 shadow-xs hover:bg-slate-50'
+                : 'tb-pane hover:bg-white'
             }`}
           >
             {/* Avatar */}

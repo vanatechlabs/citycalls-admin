@@ -320,9 +320,6 @@ export default function SettingsPage() {
             {/* Website navbar: black / transparent — saved on its own (has a backend) */}
             <NavbarStyleCard />
 
-            {/* Sidebar snow / Happy New Year / rockets / sky shots — saved on its own (has a backend) */}
-            <SidebarEffectsCard />
-
             {/* Office Locations */}
             <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
               <div className="flex items-center justify-between border-b bg-[#233D4D] px-4 py-2.5">
@@ -424,6 +421,12 @@ export default function SettingsPage() {
               </p>
             </div>
           </div>
+        </div>
+
+        {/* Sidebar snow / snowballs / Happy New Year / rockets / sky shots, with a live preview —
+            full width, saved on its own (has a backend) */}
+        <div className="mt-5">
+          <SidebarEffectsCard />
         </div>
       </div>
     </div>

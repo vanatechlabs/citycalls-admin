@@ -41,6 +41,13 @@ function blankItem(fields: FieldSpec[]): Content {
   }));
 }
 
+// A list item's price chip: its service's price and time (packages, featured services…).
+function itemMeta(field: Extract<FieldSpec, { type: 'list' }>, item: Content, refs: RefOptions) {
+  const titleField = field.fields.find((f) => f.key === field.titleKey);
+  if (titleField?.type !== 'ref') return undefined;
+  return refs[titleField.source].find((o) => o.value === String(item[titleField.key] ?? ''))?.meta;
+}
+
 function itemTitle(field: Extract<FieldSpec, { type: 'list' }>, item: Content, index: number, refs: RefOptions) {
   const titleField = field.fields.find((f) => f.key === field.titleKey);
   const raw = field.titleKey ? String(item[field.titleKey] ?? '') : '';
@@ -211,6 +218,9 @@ function ListInput({ field, value, onChange, sectionKey, refs, depth }: {
               {open.has(i) ? <ChevronDown className="h-4 w-4 shrink-0 text-[#3e8914]" /> : <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />}
               <span className="shrink-0 text-[10px] font-bold text-gray-400">#{i + 1}</span>
               <span className="truncate text-xs font-bold text-gray-800">{itemTitle(field, item, i, refs)}</span>
+              {itemMeta(field, item, refs) && (
+                <span className="shrink-0 border border-[#3e8914]/30 bg-[#3e8914]/10 px-1.5 py-px text-[10px] font-bold text-[#2f6b0f]">{itemMeta(field, item, refs)}</span>
+              )}
               {item.active === false && <span className="shrink-0 border border-gray-300 bg-gray-100 px-1.5 text-[9px] font-bold uppercase text-gray-500">Inactive</span>}
             </button>
             <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className={button} aria-label="Move up"><ArrowUp className="h-3.5 w-3.5" /></button>
@@ -290,12 +300,20 @@ function FieldInput({ field, value, onChange, sectionKey, refs, depth }: {
     case 'ref': {
       const options = refs[field.source];
       const current = String(value ?? '');
+      const meta = options.find((o) => o.value === current)?.meta;
       return (
-        <select value={current} onChange={(e) => onChange(e.target.value)} className={`${FIELD_INPUT} cursor-pointer`}>
-          <option value="">{field.optional ? '— None —' : `Choose ${field.label.toLowerCase()}…`}</option>
-          {current && !options.some((o) => o.value === current) && <option value={current}>{current} (not found)</option>}
-          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <>
+          <select value={current} onChange={(e) => onChange(e.target.value)} className={`${FIELD_INPUT} cursor-pointer`}>
+            <option value="">{field.optional ? '— None —' : `Choose ${field.label.toLowerCase()}…`}</option>
+            {current && !options.some((o) => o.value === current) && <option value={current}>{current} (not found)</option>}
+            {options.map((o) => <option key={o.value} value={o.value}>{o.meta ? `${o.label} — ${o.meta}` : o.label}</option>)}
+          </select>
+          {meta && (
+            <p className="mt-1 text-[11px] font-semibold text-[#2f6b0f]">
+              {meta} <span className="font-medium text-gray-400">— price and time from Services &amp; Prices</span>
+            </p>
+          )}
+        </>
       );
     }
     case 'strings':
