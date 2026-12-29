@@ -37,7 +37,10 @@ export default function ThemeScene3D(props: Props) {
   const scene = sceneFor(graphics, base);
   const party = celebrationIndex(graphics, base);
   const latest = useRef(uniformsFor(props));
-  const [state, setState] = useState<'loading' | 'ready' | 'unsupported'>('loading');
+  // Kept with the scene it is about, so a newly picked one shows as loading.
+  const look = `${scene}-${party}`;
+  const [result, setResult] = useState<{ look: string; ok: boolean } | null>(null);
+  const state = result?.look !== look ? 'loading' : result.ok ? 'ready' : 'unsupported';
   const sharp = graphics.quality === 'battery' ? 0.8 : graphics.quality === 'high' ? 2 : 1.5;
 
   useEffect(() => {
@@ -48,7 +51,7 @@ export default function ThemeScene3D(props: Props) {
     const canvas = canvasRef.current;
     const gl = canvas?.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
     if (!canvas || !gl) {
-      setState('unsupported');
+      setResult({ look, ok: false });
       return;
     }
     // Compiling takes a second or two on Windows; with this extension the
@@ -65,7 +68,7 @@ export default function ThemeScene3D(props: Props) {
     const setup = () => {
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
         if (!gl.isContextLost()) console.warn('Theme scene could not start:', gl.getProgramInfoLog(program));
-        setState('unsupported');
+        setResult({ look, ok: false });
         return false;
       }
       gl.useProgram(program);
@@ -73,7 +76,7 @@ export default function ThemeScene3D(props: Props) {
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      setState('ready');
+      setResult({ look, ok: true });
       return true;
     };
     const draw = (time: number) => {
@@ -115,11 +118,11 @@ export default function ThemeScene3D(props: Props) {
       gl.deleteProgram(program);
       gl.deleteBuffer(buffer);
     };
-  }, [scene, party, sharp]);
+  }, [scene, party, look, sharp]);
 
   return (
     <div className={`relative ${className ?? ''}`}>
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full transition-opacity duration-500" style={{ opacity: state === 'ready' ? 1 : 0 }} aria-hidden />
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full transition-opacity duration-500" style={{ opacity: state === 'ready' ? 1 : state === 'loading' && result?.ok ? 0.35 : 0 }} aria-hidden />
       {state !== 'ready' && (
         <span className="absolute inset-0 flex items-center justify-center text-[13px] font-semibold opacity-70">
           {state === 'loading' ? 'Loading 3D scene…' : 'This browser cannot show the 3D scene'}
