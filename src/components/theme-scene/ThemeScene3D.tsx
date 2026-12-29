@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { fragmentShader, VERTEX_SHADER } from '@/lib/themeScene/shader';
 import { sceneFor } from '@/lib/themeScene/graphics';
+import { compileScene, drawScene, startScene } from '@/lib/themeScene/renderer';
 import { celebrationIndex, uniformsFor, type SceneLook } from '@/lib/themeScene/uniforms';
 
 interface Props extends SceneLook {
@@ -12,20 +12,6 @@ interface Props extends SceneLook {
 
 const FRAME_MS = 1000 / 30;
 const MAX_WIDTH = 760;
-
-function compile(gl: WebGL2RenderingContext, ...look: Parameters<typeof fragmentShader>) {
-  const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX_SHADER], [gl.FRAGMENT_SHADER, fragmentShader(...look)]] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
-  }
-  gl.bindAttribLocation(program, 0, 'a');
-  gl.linkProgram(program);
-  return program;
-}
 
 /**
  * The theme's 3D festival scene. Draws at most 30 frames a second and only
@@ -54,10 +40,7 @@ export default function ThemeScene3D(props: Props) {
       setResult({ look, ok: false });
       return;
     }
-    // Compiling takes a second or two on Windows; with this extension the
-    // browser does it in the background and the page stays responsive.
-    const parallel = gl.getExtension('KHR_parallel_shader_compile');
-    const program = compile(gl, scene, party);
+    const { program, compiled } = compileScene(gl, scene, party);
     const buffer = gl.createBuffer();
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let ready = false;
@@ -65,20 +48,6 @@ export default function ThemeScene3D(props: Props) {
     let last = 0;
     let frame = 0;
 
-    const setup = () => {
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        if (!gl.isContextLost()) console.warn('Theme scene could not start:', gl.getProgramInfoLog(program));
-        setResult({ look, ok: false });
-        return false;
-      }
-      gl.useProgram(program);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      setResult({ look, ok: true });
-      return true;
-    };
     const draw = (time: number) => {
       const width = Math.min(MAX_WIDTH, Math.round(canvas.clientWidth * sharp));
       const height = Math.round((width * canvas.clientHeight) / Math.max(1, canvas.clientWidth));
@@ -86,22 +55,15 @@ export default function ThemeScene3D(props: Props) {
         canvas.width = width;
         canvas.height = height;
       }
-      gl.viewport(0, 0, width, height);
-      gl.uniform2f(gl.getUniformLocation(program, 'uRes'), width, height);
-      gl.uniform1f(gl.getUniformLocation(program, 'uTime'), still ? 2.3 : time / 1000);
-      for (const [name, value] of Object.entries(latest.current)) {
-        const at = gl.getUniformLocation(program, name);
-        if (value.length === 4) gl.uniform4fv(at, value);
-        else gl.uniform3fv(at, value);
-      }
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      drawScene(gl, program, latest.current, still ? 2.3 : time / 1000);
     };
     const tick = (time: number) => {
       frame = requestAnimationFrame(tick);
       if (gl.isContextLost()) return;
       if (!ready) {
-        if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return;
-        ready = setup();
+        if (!compiled()) return;
+        ready = startScene(gl, program, buffer);
+        setResult({ look, ok: ready });
         if (!ready) cancelAnimationFrame(frame);
         return;
       }

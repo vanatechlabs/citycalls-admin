@@ -1,4 +1,4 @@
-import { celebrationFor, CELEBRATIONS, gradeValues, PBR_MATERIALS, sceneYear, type ThemeGraphics } from './graphics';
+import { celebrationFor, CELEBRATIONS, gradeValues, PBR_MATERIALS, sceneFor, sceneYear, type ThemeGraphics } from './graphics';
 
 /** What a scene is drawn from: the 3D look and the theme's own colours. */
 export interface SceneLook {
@@ -35,6 +35,6 @@ export function uniformsFor({ graphics: g, base, header, accent, tag, year }: Sc
     uGrade: [g.grading.on ? 1 : 0, grade.exposure, grade.contrast, grade.saturation],
     uShadowTint: grade.shadow,
     uHighTint: grade.high,
-    uParty: [celebrationIndex(g, base), g.celebration.strength / 100, year ?? sceneYear(), 0],
+    uParty: [celebrationIndex(g, base), g.celebration.strength / 100, sceneFor(g, base) === 'midnight' ? year ?? sceneYear() : 0, 0],
   };
 }
