@@ -212,6 +212,37 @@ const CONFIG_BY_SLUG: Record<string, IssueConfig> = {
     issues: ['Hard Water Stains', 'Grout Blackening', 'Bad Odour', 'Descaling Fittings', 'Full Sanitisation', 'Others'],
     placeholder: 'E.g. Two bathrooms with hard water stains on tiles and taps.',
   }),
+  // Same options as the website's booking form (nextfrontend configs/propertyCleaning.ts).
+  'commercial-cleaning': service({
+    subject: 'Property',
+    typeLabel: 'Property Type',
+    typeOptions: ['Office', 'Shop / Showroom', 'Clinic / Hospital', 'Co-working Space', 'Warehouse', 'Other'],
+    sizeLabel: 'Area (sq. ft.)',
+    sizeOptions: ['Up to 1,000', '1,000 – 2,500', '2,500 – 5,000', '5,000 – 10,000', '10,000+'],
+    issueLabel: 'What do you need cleaned?',
+    issues: ['Full Deep Cleaning', 'Workstations & Cabins', 'Washrooms & Pantry', 'Floor Scrubbing & Polish', 'Glass & Partitions', 'Post-renovation', 'Others'],
+    placeholder: 'E.g. 3,000 sq. ft. office with 40 workstations, 2 washrooms and a pantry — need Sunday cleaning.',
+  }),
+  'restaurant-cleaning': service({
+    subject: 'Outlet',
+    typeLabel: 'Outlet Type',
+    typeOptions: ['Restaurant', 'Cafe', 'Cloud Kitchen', 'Bar / Lounge', 'Hotel Kitchen', 'Bakery / Sweet Shop'],
+    sizeLabel: 'Seating Capacity',
+    sizeOptions: ['Kitchen only', 'Up to 30', '30 – 60', '60 – 120', '120+'],
+    issueLabel: 'What needs cleaning?',
+    issues: ['Kitchen Degreasing', 'Exhaust Hood & Ducts', 'Dining Area Deep Clean', 'Floors & Drains', 'Washroom Sanitisation', 'Others'],
+    placeholder: 'E.g. 60-seat restaurant, heavy grease on the hood and ranges — need cleaning after 11 PM.',
+  }),
+  'villa-cleaning': service({
+    subject: 'Villa',
+    typeLabel: 'Property Type',
+    typeOptions: ['3 BHK Villa', '4 BHK Villa', '5 BHK+ Villa', 'Independent House', 'Farmhouse'],
+    sizeLabel: 'Number of Floors',
+    sizeOptions: ['1 Floor', '2 Floors', '3 Floors', '4+ Floors'],
+    issueLabel: 'What kind of cleaning do you need?',
+    issues: ['Full Villa Deep Clean', 'Move-in / Move-out', 'Post-renovation', 'Pre-festival / Event', 'Terrace & Lawn Areas', 'Others'],
+    placeholder: 'E.g. 5 BHK villa on 3 floors with a terrace, deep cleaning before a family function.',
+  }),
 
   // ─── Beauty & Salon ────────────────────────────────────────────────────────
   'beauty-salon-services': service({
@@ -270,6 +301,9 @@ const KEYWORD_FALLBACKS: { match: RegExp; slug: string }[] = [
   { match: /sofa/i, slug: 'sofa-shampooing' },
   { match: /carpet|rug/i, slug: 'carpet-cleaning' },
   { match: /mattress/i, slug: 'mattress-cleaning' },
+  { match: /restaurant|\bcafe\b|cloud ?kitchen|hotel ?kitchen/i, slug: 'restaurant-cleaning' },
+  { match: /commercial|office ?clean/i, slug: 'commercial-cleaning' },
+  { match: /\bvilla|bungalow|farm ?house/i, slug: 'villa-cleaning' },
   { match: /kitchen/i, slug: 'kitchen-cleaning' },
   { match: /bathroom/i, slug: 'bathroom-cleaning' },
   { match: /clean/i, slug: 'home-cleaning' },
