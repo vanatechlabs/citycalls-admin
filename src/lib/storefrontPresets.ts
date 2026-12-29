@@ -1,10 +1,13 @@
 import type { StoreEffect, ThemeColors } from './hooks/useStorefront';
+import type { GraphicsHint } from './themeScene/graphics';
 
 // Mirrors the customer app's built-in looks (customer-mobile
 // lib/storefront/store_theme.dart). A new admin theme starts from one, and the
 // app falls back to its base for anything the admin leaves out.
 export interface ThemePreset {
   base: string;
+  /** Set for looks that are not built into the app (MORE_FESTIVAL_PRESETS). */
+  id?: string;
   name: string;
   header: string[];
   colors: ThemeColors;
@@ -13,6 +16,8 @@ export interface ThemePreset {
   festive: boolean;
   /** Next yearly window [month, day] → [month, day]; lunar festivals have none. */
   window?: [[number, number], [number, number]];
+  /** Scene and celebration picked for the 3D look; it still starts switched off. */
+  graphics?: GraphicsHint;
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
@@ -82,6 +87,48 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
 ];
 
+// Festivals the app has no built-in look for. They stand on the everyday
+// "classic" base with every colour set here: phones already installed know that
+// base, and the automatic festival pushes don't take them for another festival.
+export const MORE_FESTIVAL_PRESETS: ThemePreset[] = [
+  {
+    id: 'lohri', base: 'classic', name: 'Lohri', header: ['#5A1A06', '#2B0B02'], eyebrow: 'Happy Lohri', effects: ['sparkles', 'garland'], festive: true, graphics: { scene: 'bonfire', celebration: 'sparkles', look: 'warm' },
+    colors: { onHeader: '#FFFFFF', accent: '#FFB02E', onAccent: '#3A1000', surface: '#74270C', onSurface: '#FFFFFF', tag: '#C8401A', onTag: '#FFFFFF', panel: '#FFF3E3', panelBorder: '#E8912D', panelTitle: '#5A1A06', page: '#FFFFFF', pinnedBar: '#FFF7EE' },
+  },
+  {
+    id: 'pongal', base: 'classic', name: 'Pongal', header: ['#0B6E4F', '#084C3A'], eyebrow: 'Happy Pongal', effects: ['petals', 'garland'], festive: true, graphics: { scene: 'pongal', celebration: 'petals', material: 'brass' },
+    colors: { onHeader: '#FFFFFF', accent: '#FFC83D', onAccent: '#0A3A2B', surface: '#0E7F5C', onSurface: '#FFFFFF', tag: '#C8401A', onTag: '#FFFFFF', panel: '#F0FAF5', panelBorder: '#FFC83D', panelTitle: '#084C3A', page: '#FFFFFF', pinnedBar: '#F4FBF8' },
+  },
+  {
+    id: 'mahashivratri', base: 'classic', name: 'Maha Shivratri', header: ['#10264F', '#0B1733'], eyebrow: 'Happy Maha Shivratri', effects: ['stars', 'sparkles'], festive: true, graphics: { scene: 'trishul', celebration: 'sparkles', material: 'silver', look: 'cool' },
+    colors: { onHeader: '#FFFFFF', accent: '#9CC9F5', onAccent: '#0B1733', surface: '#1B3566', onSurface: '#FFFFFF', tag: '#F2A33A', onTag: '#2A1600', panel: '#EEF4FC', panelBorder: '#7FA8DB', panelTitle: '#10264F', page: '#FFFFFF', pinnedBar: '#F3F7FD' },
+  },
+  {
+    id: 'baisakhi', base: 'classic', name: 'Baisakhi', header: ['#B5500B', '#8A3606'], eyebrow: 'Happy Baisakhi', effects: ['garland', 'confetti'], festive: true, graphics: { scene: 'dhol', celebration: 'confetti', look: 'warm' },
+    colors: { onHeader: '#FFFFFF', accent: '#FFD54A', onAccent: '#4A2000', surface: '#9C430A', onSurface: '#FFFFFF', tag: '#2E7D32', onTag: '#FFFFFF', panel: '#FFF8E3', panelBorder: '#F0B429', panelTitle: '#8A3606', page: '#FFFFFF', pinnedBar: '#FFFAEC' },
+  },
+  {
+    id: 'durgapuja', base: 'classic', name: 'Durga Puja', header: ['#8E0E1E', '#5C0712'], eyebrow: 'Happy Durga Puja', effects: ['petals', 'garland'], festive: true, graphics: { scene: 'dhunuchi', celebration: 'petals', material: 'brass' },
+    colors: { onHeader: '#FFFFFF', accent: '#FFC845', onAccent: '#4A0610', surface: '#7A0C1A', onSurface: '#FFFFFF', tag: '#FFFFFF', onTag: '#8E0E1E', panel: '#FFF5F0', panelBorder: '#D9A441', panelTitle: '#8E0E1E', page: '#FFFFFF', pinnedBar: '#FFF7F3' },
+  },
+  {
+    id: 'karwachauth', base: 'classic', name: 'Karwa Chauth', header: ['#2A0B3D', '#6B0F3A'], eyebrow: 'Happy Karwa Chauth', effects: ['stars', 'hearts'], festive: true, graphics: { scene: 'sieve', celebration: 'sparkles', look: 'royal' },
+    colors: { onHeader: '#FFFFFF', accent: '#F7C65B', onAccent: '#3A0A24', surface: '#4A0E3C', onSurface: '#FFFFFF', tag: '#D01745', onTag: '#FFFFFF', panel: '#FDF1F6', panelBorder: '#D98BA6', panelTitle: '#6B0F3A', page: '#FFFFFF', pinnedBar: '#FEF5F9' },
+  },
+  {
+    id: 'bhaidooj', base: 'classic', name: 'Bhai Dooj', header: ['#8C2A14', '#B5440F'], eyebrow: 'Happy Bhai Dooj', effects: ['sparkles', 'petals'], festive: true, graphics: { scene: 'thali', celebration: 'petals' },
+    colors: { onHeader: '#FFFFFF', accent: '#FFD54F', onAccent: '#5A1A08', surface: '#7A2411', onSurface: '#FFFFFF', tag: '#FFD54F', onTag: '#5A1A08', panel: '#FFF4EC', panelBorder: '#F0965A', panelTitle: '#8C2A14', page: '#FFFFFF', pinnedBar: '#FFF7F1' },
+  },
+  {
+    id: 'chhath', base: 'classic', name: 'Chhath Puja', header: ['#3B1B5A', '#B4461B'], eyebrow: 'Happy Chhath Puja', effects: ['diyas', 'sparkles'], festive: true, graphics: { scene: 'ghat', celebration: 'sparkles', look: 'warm' },
+    colors: { onHeader: '#FFFFFF', accent: '#FFC04A', onAccent: '#3B1405', surface: '#5A2350', onSurface: '#FFFFFF', tag: '#FFC04A', onTag: '#3B1405', panel: '#FFF4EA', panelBorder: '#EE9A4D', panelTitle: '#7A2E12', page: '#FFFFFF', pinnedBar: '#FFF7F0' },
+  },
+  {
+    id: 'gurpurab', base: 'classic', name: 'Gurpurab', header: ['#0C2A5B', '#123F73'], eyebrow: 'Happy Gurpurab', effects: ['stars', 'fairyLights'], festive: true, graphics: { scene: 'pavilion', celebration: 'lanterns', look: 'warm' },
+    colors: { onHeader: '#FFFFFF', accent: '#F4B83F', onAccent: '#0C2A5B', surface: '#17477F', onSurface: '#FFFFFF', tag: '#F28C1B', onTag: '#2A1400', panel: '#EFF5FC', panelBorder: '#E0A93A', panelTitle: '#0C2A5B', page: '#FFFFFF', pinnedBar: '#F3F8FD' },
+  },
+];
+
 export function presetFor(base: string) {
   return THEME_PRESETS.find((preset) => preset.base === base) ?? THEME_PRESETS[0];
 }
@@ -113,19 +160,24 @@ export interface FestivalDate {
   /** The day itself, shown in the calendar. */
   day: string;
   moon?: boolean;
+  /** Its look, when it is one of MORE_FESTIVAL_PRESETS. */
+  look?: string;
+  /** A 3D scene of its own, when it shares its base with another festival. */
+  graphics?: GraphicsHint;
 }
 
 export const LUNAR_FESTIVALS: FestivalDate[] = [
   { base: 'eid', name: 'Eid ul-Fitr', eyebrow: 'Eid Mubarak', day: '2027-03-10', start: '2027-03-08', end: '2027-03-12', moon: true },
   { base: 'holi', name: 'Holi', eyebrow: 'Happy Holi', day: '2027-03-22', start: '2027-03-19', end: '2027-03-23' },
-  { base: 'eid', name: 'Bakrid (Eid al-Adha)', eyebrow: 'Eid al-Adha Mubarak', day: '2027-05-17', start: '2027-05-15', end: '2027-05-18', moon: true },
+  { base: 'eid', name: 'Bakrid (Eid al-Adha)', eyebrow: 'Eid al-Adha Mubarak', day: '2027-05-17', start: '2027-05-15', end: '2027-05-18', moon: true, graphics: { scene: 'crescent' } },
   { base: 'rakhi', name: 'Raksha Bandhan', day: '2027-08-17', start: '2027-08-16', end: '2027-08-18' },
   { base: 'janmashtami', name: 'Janmashtami', day: '2027-08-25', start: '2027-08-23', end: '2027-08-26' },
   { base: 'ganesh', name: 'Ganesh Chaturthi', day: '2027-09-04', start: '2027-09-02', end: '2027-09-08' },
   { base: 'onam', name: 'Onam', day: '2027-09-12', start: '2027-09-09', end: '2027-09-13' },
   { base: 'navratri', name: 'Navratri', eyebrow: 'Happy Navratri', day: '2027-09-30', start: '2027-09-29', end: '2027-10-08' },
-  { base: 'navratri', name: 'Dussehra', eyebrow: 'Happy Dussehra', day: '2027-10-09', start: '2027-10-09', end: '2027-10-10' },
+  { base: 'navratri', name: 'Dussehra', eyebrow: 'Happy Dussehra', day: '2027-10-09', start: '2027-10-09', end: '2027-10-10', graphics: { scene: 'bow' } },
   { base: 'diwali', name: 'Diwali', eyebrow: 'Happy Diwali', day: '2027-10-29', start: '2027-10-26', end: '2027-11-01' },
+  { base: 'classic', look: 'gurpurab', name: 'Gurpurab', day: '2027-11-14', start: '2027-11-12', end: '2027-11-14' },
 ];
 
 export interface UpcomingFestival {
@@ -136,6 +188,7 @@ export interface UpcomingFestival {
   end: Date;
   day: Date;
   moon: boolean;
+  graphics?: GraphicsHint;
 }
 
 function localDay(iso: string, endOfDay = false) {
@@ -161,7 +214,8 @@ export function upcomingFestivals(today = new Date()): UpcomingFestival[] {
     const end = localDay(row.end, true);
     const start = localDay(row.start);
     if (end <= today || start > horizon) continue;
-    list.push({ preset: presetFor(row.base), name: row.name, eyebrow: row.eyebrow ?? presetFor(row.base).eyebrow, start, end, day: localDay(row.day), moon: Boolean(row.moon) });
+    const preset = MORE_FESTIVAL_PRESETS.find((more) => more.id === row.look) ?? presetFor(row.base);
+    list.push({ preset, name: row.name, eyebrow: row.eyebrow ?? preset.eyebrow, start, end, day: localDay(row.day), moon: Boolean(row.moon), graphics: row.graphics });
   }
   return list.sort((a, b) => a.start.getTime() - b.start.getTime());
 }

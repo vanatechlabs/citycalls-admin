@@ -8,7 +8,9 @@ import {
   apiErrorMessage, STORE_EFFECTS, StoreEffect, StoreThemeDoc, StoreThemeInput, THEME_COLOR_KEYS, ThemeColors, ThemeItem,
   useDeleteStoreTheme, useSaveStoreTheme, useStoreThemes,
 } from '@/lib/hooks/useStorefront';
-import { COLOR_LABELS, EFFECT_HINTS, EFFECT_LABELS, nextWindow, presetFor, THEME_PRESETS, ThemePreset, upcomingFestivals, UpcomingFestival } from '@/lib/storefrontPresets';
+import { COLOR_LABELS, EFFECT_HINTS, EFFECT_LABELS, MORE_FESTIVAL_PRESETS, nextWindow, presetFor, THEME_PRESETS, ThemePreset, upcomingFestivals, UpcomingFestival } from '@/lib/storefrontPresets';
+import { graphicsFor, sceneYear, ThemeGraphics, withGraphicsDefaults } from '@/lib/themeScene/graphics';
+import GraphicsEditor from '@/components/theme-scene/GraphicsEditor';
 import ThemeItemsEditor from './ThemeItemsEditor';
 import ThemePhonePreview from './ThemePhonePreview';
 
@@ -29,6 +31,7 @@ interface FormState {
   eyebrow: string;
   effects: StoreEffect[];
   items: ThemeItem[];
+  graphics: ThemeGraphics;
   festive: boolean;
   isDefault: boolean;
   active: boolean;
@@ -54,9 +57,9 @@ function slugify(text: string) {
 
 function formFromPreset(preset: ThemePreset): FormState {
   const window = nextWindow(preset);
-  const year = (window?.start ?? new Date()).getFullYear();
+  const year = preset.id ? sceneYear() : (window?.start ?? new Date()).getFullYear();
   return {
-    key: slugify(`${preset.base}-${preset.festive ? year : 'look'}`),
+    key: slugify(`${preset.id ?? preset.base}-${preset.festive ? year : 'look'}`),
     name: preset.festive ? `${preset.name} ${year}` : preset.name,
     base: preset.base,
     header: [...preset.header],
@@ -64,6 +67,7 @@ function formFromPreset(preset: ThemePreset): FormState {
     eyebrow: preset.eyebrow ?? '',
     effects: [...preset.effects],
     items: [],
+    graphics: graphicsFor(preset.graphics),
     festive: preset.festive,
     isDefault: false,
     active: true,
@@ -88,6 +92,7 @@ function formFromFestival(festival: UpcomingFestival): FormState {
     startsAt: toLocalInput(festival.start),
     endsAt: toLocalInput(festival.end),
     priority: festival.preset.window ? 0 : 1,
+    graphics: graphicsFor(festival.graphics ?? festival.preset.graphics),
   };
 }
 
@@ -101,6 +106,7 @@ function inputFromForm(form: FormState): StoreThemeInput {
     eyebrow: form.eyebrow.trim() || undefined,
     effects: form.effects,
     items: form.items,
+    graphics: form.graphics,
     festive: form.festive,
     isDefault: form.isDefault,
     active: form.isDefault ? true : form.active,
@@ -112,7 +118,7 @@ function inputFromForm(form: FormState): StoreThemeInput {
 
 // The saved theme already covering this festival's dates, if any.
 function scheduledFor(festival: UpcomingFestival, themes: StoreThemeDoc[]) {
-  return themes.find((theme) => theme.base === festival.preset.base && theme.startsAt && theme.endsAt
+  return themes.find((theme) => theme.base === festival.preset.base && (!festival.preset.id || theme.key.startsWith(festival.preset.id)) && theme.startsAt && theme.endsAt
     && new Date(theme.startsAt) <= festival.end && new Date(theme.endsAt) >= festival.start);
 }
 
@@ -134,6 +140,7 @@ function formFromTheme(theme: StoreThemeDoc): FormState {
     eyebrow: theme.eyebrow ?? '',
     effects: [...(theme.effects ?? [])],
     items: (theme.items ?? []).map(({ image, spot, motion, size }) => ({ image, spot, motion, size })),
+    graphics: withGraphicsDefaults(theme.graphics),
     festive: theme.festive,
     isDefault: theme.isDefault,
     active: theme.active,
@@ -275,7 +282,7 @@ export default function CustomerAppThemesPage() {
             <div className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#233D4D]"><Sparkles className="h-4 w-4" /> Showing in the app now</div>
             {showing ? (
               <>
-                <ThemePhonePreview header={showing.header?.length ? showing.header : presetFor(showing.base).header} colors={{ ...presetFor(showing.base).colors, ...showing.colors }} eyebrow={showing.eyebrow} effects={showing.effects} items={showing.items} />
+                <ThemePhonePreview header={showing.header?.length ? showing.header : presetFor(showing.base).header} colors={{ ...presetFor(showing.base).colors, ...showing.colors }} eyebrow={showing.eyebrow} effects={showing.effects} items={showing.items} base={showing.base} graphics={showing.graphics} />
                 <p className="mt-3 text-center text-sm font-semibold text-gray-800">{showing.name}</p>
                 <p className="text-center text-xs text-gray-500">{showing.isDefault ? 'Everyday theme' : `Until ${formatWhen(showing.endsAt)}`}</p>
               </>
@@ -288,10 +295,10 @@ export default function CustomerAppThemesPage() {
             <div className="border-2 border-gray-200 bg-white p-4 shadow-lg">
               <div className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#233D4D]"><Plus className="h-4 w-4" /> Start a new theme from</div>
               <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-5 gap-3">
-                {THEME_PRESETS.map((preset) => {
+                {[...THEME_PRESETS, ...MORE_FESTIVAL_PRESETS].map((preset) => {
                   const window = nextWindow(preset);
                   return (
-                    <button key={preset.base} type="button" onClick={() => openPreset(preset)}
+                    <button key={preset.id ?? preset.base} type="button" onClick={() => openPreset(preset)}
                       className="group overflow-hidden border-2 border-gray-200 text-left transition hover:-translate-y-0.5 hover:border-[#3e8914] hover:shadow-lg">
                       <div className="h-16 px-3 py-2" style={{ background: `linear-gradient(135deg, ${preset.header.join(', ')})`, color: preset.colors.onHeader }}>
                         <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: preset.colors.accent }}>{preset.eyebrow?.replace('{year}', '') ?? 'Everyday'}</div>
@@ -299,7 +306,7 @@ export default function CustomerAppThemesPage() {
                       </div>
                       <div className="px-3 py-2">
                         <div className="text-sm font-semibold text-gray-900">{preset.name}</div>
-                        <div className="text-[11px] text-gray-500">{window ? `${window.start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} – ${window.end.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : preset.festive ? 'Pick dates (lunar calendar)' : 'All year'}</div>
+                        <div className="text-[11px] text-gray-500">{window ? `${window.start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} – ${window.end.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : preset.id ? 'Pick the dates' : preset.festive ? 'Pick dates (lunar calendar)' : 'All year'}</div>
                       </div>
                     </button>
                   );
@@ -524,6 +531,8 @@ export default function CustomerAppThemesPage() {
                   </div>
                 </div>
 
+                <GraphicsEditor base={form.base} value={form.graphics} onChange={(graphics) => set('graphics', graphics)} />
+
                 <ThemeItemsEditor items={form.items} onError={(message) => showToast('error', message)}
                   onChange={(update) => setForm((current) => (current ? { ...current, items: update(current.items) } : current))} />
               </div>
@@ -531,7 +540,7 @@ export default function CustomerAppThemesPage() {
               <div className="border-l-2 border-gray-100 bg-[#f8fafc] p-5">
                 <div className="sticky top-0">
                   <div className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-gray-500">Live preview</div>
-                  <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} items={form.items} />
+                  <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} items={form.items} base={form.base} graphics={form.graphics} />
                   <div className="mt-5 flex gap-2">
                     <button type="button" onClick={() => setForm(null)} disabled={saveTheme.isPending} className="flex-1 bg-gray-500 px-4 py-3 text-sm font-bold uppercase tracking-wider text-white disabled:opacity-50">Cancel</button>
                     <button type="submit" disabled={saveTheme.isPending} className="flex flex-1 items-center justify-center gap-2 bg-[#3e8914] px-4 py-3 text-sm font-bold uppercase tracking-wider text-white hover:bg-[#347311] disabled:opacity-50">

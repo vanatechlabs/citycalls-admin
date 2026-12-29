@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { apiClient, ApiSuccessEnvelope, ApiErrorEnvelope } from '../api/client';
 import type { UploadedFile } from './useFiles';
+import type { ThemeGraphics } from '@/lib/themeScene/graphics';
 
 // Admin → Vendor App: partner requests, KYC, live technicians, coverage,
 // dispatch suggestions and partner-app settings (backend src/modules/vendor-app).
@@ -284,10 +285,14 @@ export interface VendorAppSettings {
   /** Festival look: the customer app's festivals as they are, picked ones only, or none. */
   themeMode?: VendorThemeMode;
   themeKeys?: string[];
+  /** 3D look on festival days: each theme's own, one just for this app, or none. */
+  graphicsMode?: VendorGraphicsMode;
+  graphics?: ThemeGraphics;
   updatedAt?: string;
 }
 
 export type VendorThemeMode = 'SAME_AS_CUSTOMER' | 'PICK' | 'OFF';
+export type VendorGraphicsMode = 'SAME_AS_THEME' | 'CUSTOM' | 'OFF';
 
 export function useVendorAppSettings() {
   return useQuery({

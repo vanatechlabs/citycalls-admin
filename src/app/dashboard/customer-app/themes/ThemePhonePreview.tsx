@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, type CSSProperties, type ReactNode } from 'react';
+import { memo, useMemo, type CSSProperties, type ReactNode } from 'react';
 import {
   BadgeCheck, BatteryFull, Bell, ChevronRight, Clock, Headphones, House, LayoutGrid, Mic, ReceiptText, Search, Signal,
   Snowflake, Tag, UserRound, Wifi, Wrench,
@@ -8,6 +8,8 @@ import {
 
 import type { StoreEffect, ThemeColors, ThemeItem, ThemeItemSpot } from '@/lib/hooks/useStorefront';
 import { resolveMediaUrl } from '@/lib/registrations/format';
+import { gradeFilter, type ThemeGraphics, withGraphicsDefaults } from '@/lib/themeScene/graphics';
+import ThemeScene3D from '@/components/theme-scene/ThemeScene3D';
 import css from './ThemePhonePreview.module.css';
 
 // The customer app's home page as the admin's theme will make it look: same
@@ -19,6 +21,9 @@ interface Props {
   eyebrow?: string;
   effects: StoreEffect[];
   items?: ThemeItem[];
+  /** The preset the theme starts from; picks its 3D scene. */
+  base?: string;
+  graphics?: ThemeGraphics;
   headline?: string;
 }
 
@@ -66,10 +71,13 @@ const NAV = [
 ];
 const photo = (name: string): CSSProperties => ({ backgroundImage: `url(/app-preview/${name}.webp)`, backgroundSize: 'cover', backgroundPosition: 'center' });
 
-function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], headline = 'Experts at your door' }: Props) {
+function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base = 'classic', graphics: saved, headline = 'Experts at your door' }: Props) {
   const top = header[0] ?? '#0B0B0B';
   const bottom = header[header.length - 1] ?? top;
   const has = (effect: StoreEffect) => effects.includes(effect);
+  const graphics = useMemo(() => withGraphicsDefaults(saved), [saved]);
+  const graded: CSSProperties = { filter: gradeFilter(graphics) };
+  const scene = graphics.enabled && <ThemeScene3D graphics={graphics} base={base} header={header} accent={colors.accent} tag={colors.tag} className="h-42" />;
 
   return (
     <div className="relative mx-auto" style={{ width: PHONE_WIDTH }} role="img" aria-label="Preview of the app's home page">
@@ -116,7 +124,8 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], headl
 
               {/* Header zone: banner, chips, offer tiles, then the strips */}
               <div className="relative overflow-hidden pt-1.5" style={{ background: `linear-gradient(180deg, ${top}, ${bottom})`, color: colors.onHeader }}>
-                <div className="relative mx-4 h-42 overflow-hidden rounded-[18px] border" style={{ ...photo('hero'), borderColor: colors.accent }}>
+                {graphics.place === 'top' && scene}
+                <div className="relative mx-4 h-42 overflow-hidden rounded-[18px] border" style={{ ...photo('hero'), ...graded, borderColor: colors.accent }}>
                   <div className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${colors.surface} 32%, color-mix(in srgb, ${colors.surface} 55%, transparent) 55%, transparent 78%)` }} />
                   <div className="relative p-4" style={{ color: colors.onSurface }}>
                     <span className="rounded-full border px-2.5 py-0.5 text-[9.5px] font-bold tracking-wide" style={{ borderColor: colors.accent, color: colors.accent }}>TRUSTED PROFESSIONALS</span>
@@ -137,7 +146,7 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], headl
                   })}
                 </div>
 
-                <div className="mt-3.5 grid grid-cols-3 grid-rows-2 gap-2.5 px-4" style={{ color: colors.onSurface }}>
+                <div className="mt-3.5 grid grid-cols-3 grid-rows-2 gap-2.5 px-4" style={{ ...graded, color: colors.onSurface }}>
                   <div className="relative row-span-2 overflow-hidden rounded-2xl p-2.5" style={{ background: colors.surface }}>
                     <div className="text-[16px] font-extrabold leading-tight">House help<br />by the hour</div>
                     <div className="mt-1 text-[11.5px] font-semibold opacity-75">Cleaning · cooking · chores</div>
@@ -156,6 +165,7 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], headl
                 </div>
 
                 <Strips has={has} />
+                {graphics.place === 'stage' && scene}
                 <Items items={items} spot="stage" />
                 <div className="h-4.5" />
               </div>

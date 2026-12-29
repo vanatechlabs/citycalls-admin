@@ -99,6 +99,7 @@ import {
   Map as MapIcon,
   Wallet,
   SlidersHorizontal,
+  CloudDownload,
 } from 'lucide-react';
 import { useHiGlowServices, useRegistrationServices, useUnreadRegistrations } from '@/lib/hooks/useRegistrations';
 import { useEnquiryPendingCounts, type EnquiryType } from '@/lib/hooks/useEnquiries';
@@ -332,6 +333,7 @@ export const navItems: { group: string; items: NavItem[] }[] = [
     items: [
       { title: 'App Themes', url: '/dashboard/customer-app/themes', icon: Palette, module: 'marketing' },
       { title: 'App Storefront', url: '/dashboard/customer-app/storefront', icon: LayoutTemplate, module: 'marketing' },
+      { title: 'App Updates', url: '/dashboard/customer-app/updates', icon: CloudDownload, module: 'config', action: 'manageSettings' },
       { title: 'App Payments', url: '/dashboard/customer-app/payments', icon: CreditCard, module: 'finance' },
       { title: 'Home Banner', url: '/dashboard/customer-app/home-banner', icon: Smartphone, module: 'marketing' },
       { title: 'HiGlow Banner', url: '/dashboard/customer-app/salon-banner', icon: Sparkles, module: 'marketing' },
@@ -355,6 +357,7 @@ export const navItems: { group: string; items: NavItem[] }[] = [
       { title: 'Coverage Map', url: '/dashboard/vendor-app/coverage', icon: MapIcon, module: 'vendors' },
       { title: 'Payouts', url: '/dashboard/vendor-app/payouts', icon: Wallet, module: 'vendors', action: 'viewFinancial' },
       { title: 'App Themes', url: '/dashboard/vendor-app/themes', icon: Palette, module: 'vendors', action: 'edit' },
+      { title: 'App Updates', url: '/dashboard/vendor-app/updates', icon: CloudDownload, module: 'config', action: 'manageSettings' },
       { title: 'App Settings', url: '/dashboard/vendor-app/settings', icon: SlidersHorizontal, module: 'vendors', action: 'edit' },
     ],
   },

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { apiClient, ApiErrorEnvelope, ApiSuccessEnvelope } from '../api/client';
+import type { ThemeGraphics } from '../themeScene/graphics';
 
 const BASE = '/customer-app/storefront';
 
@@ -46,6 +47,7 @@ export interface StoreThemeDoc {
   eyebrow?: string;
   effects: StoreEffect[];
   items?: ThemeItem[];
+  graphics?: ThemeGraphics;
   festive: boolean;
   isDefault: boolean;
   active: boolean;
@@ -66,6 +68,7 @@ export interface StoreThemeInput {
   eyebrow?: string;
   effects?: StoreEffect[];
   items?: ThemeItem[];
+  graphics?: ThemeGraphics;
   festive?: boolean;
   isDefault?: boolean;
   active?: boolean;
