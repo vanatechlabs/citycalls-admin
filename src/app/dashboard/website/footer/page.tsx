@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Download, Info, LayoutGrid, Link2, List, MapPin, Phone, Plus, Trash2, Type } from 'lucide-react';
+import { Download, Info, LayoutGrid, Link2, List, MapPin, Phone, Type } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 import { FOOTER_LIMITS, FooterInput, FooterLink, FooterSaved, useCityCallsFooter, useSaveCityCallsFooter } from '@/lib/hooks/useCityCallsFooter';
@@ -10,13 +10,13 @@ import { Field } from '@/components/registrations/shared/Field';
 import { FormCard } from '@/components/registrations/shared/FormCard';
 import { PageShell } from '@/components/registrations/shared/PageShell';
 import { CARD, CARD_TITLE, FIELD_INPUT } from '@/components/registrations/shared/styles';
-import { ItemControls, SaveBar, errorMessage, move, warn } from '@/components/help-now/HelpNowShared';
+import { SaveBar, errorMessage, warn } from '@/components/help-now/HelpNowShared';
+import { AddressEditor, LINK_OK, LinkEditor } from '@/components/website/FooterFields';
 
 // Website Section → Footer: everything in the citycalls.in footer — tagline,
 // "Need Help?" box, Quick Links, Popular Services, Get In Touch, app badges
 // and the bottom bar. (Logo: fixed; social icons: SEO Section → Social Media.)
 
-const LINK_OK = (href: string) => href.startsWith('/') || href.startsWith('#') || /^https?:\/\//i.test(href);
 const inputOf = (saved: FooterSaved): FooterInput => ({
   tagline: saved.tagline,
   helpTitle: saved.helpTitle,
@@ -38,60 +38,6 @@ const inputOf = (saved: FooterSaved): FooterInput => ({
 });
 
 type LinkListKey = 'quickLinks' | 'services' | 'bottomLinks';
-
-// Label + URL rows with reorder / remove, and "Add Link".
-function LinkEditor({ links, max, onChange, labelPlaceholder, hrefPlaceholder }: {
-  links: FooterLink[];
-  max: number;
-  onChange: (links: FooterLink[]) => void;
-  labelPlaceholder: string;
-  hrefPlaceholder: string;
-}) {
-  const update = (index: number, patch: Partial<FooterLink>) => onChange(links.map((l, i) => (i === index ? { ...l, ...patch } : l)));
-  return (
-    <div className="space-y-2">
-      <div className="hidden grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 px-0.5 text-[10px] font-bold uppercase tracking-wider text-gray-400 sm:grid">
-        <span />
-        <span>Label</span>
-        <span>URL / Path</span>
-        <span className="w-[92px]" />
-      </div>
-      {links.map((link, index) => {
-        const badHref = !!link.href && !LINK_OK(link.href);
-        return (
-          <div key={index} className="grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)_auto]">
-            <span className="text-center text-[11px] font-bold text-gray-400">{index + 1}</span>
-            <input value={link.label} maxLength={60} onChange={(e) => update(index, { label: e.target.value })} placeholder={labelPlaceholder} className={FIELD_INPUT} aria-label={`Link ${index + 1} label`} />
-            <input
-              value={link.href}
-              maxLength={500}
-              onChange={(e) => update(index, { href: e.target.value.trim() })}
-              placeholder={hrefPlaceholder}
-              className={`${FIELD_INPUT} col-span-3 row-start-2 font-mono sm:col-span-1 sm:row-start-auto ${badHref ? 'border-red-400' : ''}`}
-              aria-label={`Link ${index + 1} URL`}
-            />
-            <ItemControls
-              index={index}
-              count={links.length}
-              label={`link ${index + 1}`}
-              onMove={(by) => onChange(move(links, index, by))}
-              onRemove={() => onChange(links.filter((_, i) => i !== index))}
-            />
-          </div>
-        );
-      })}
-      {links.length < max && (
-        <button
-          type="button"
-          onClick={() => onChange([...links, { label: '', href: '' }])}
-          className="flex items-center gap-1.5 border-2 border-dashed border-[#3e8914]/40 px-3 py-1.5 text-[11px] font-bold text-[#3e8914] hover:bg-[#3e8914]/5"
-        >
-          <Plus className="h-3.5 w-3.5" /> Add Link
-        </button>
-      )}
-    </div>
-  );
-}
 
 function FooterForm({ saved }: { saved: FooterSaved }) {
   const [initial, setInitial] = useState(() => inputOf(saved));
@@ -174,39 +120,7 @@ function FooterForm({ saved }: { saved: FooterSaved }) {
                 <input type="email" value={form.email} maxLength={120} onChange={(e) => set('email', e.target.value.trim())} placeholder="support@citycalls.in" className={FIELD_INPUT} />
               </Field>
             </div>
-            <div className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Addresses (up to {FOOTER_LIMITS.addresses})</p>
-              {form.addresses.map((address, index) => (
-                <div key={index} className="flex items-start gap-2">
-                  <MapPin className="mt-2 h-4 w-4 shrink-0 text-[#3e8914]" />
-                  <textarea
-                    rows={2}
-                    value={address}
-                    maxLength={200}
-                    onChange={(e) => set('addresses', form.addresses.map((a, i) => (i === index ? e.target.value : a)))}
-                    className={`${FIELD_INPUT} resize-none`}
-                    aria-label={`Address ${index + 1}`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => set('addresses', form.addresses.filter((_, i) => i !== index))}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
-                    aria-label={`Remove address ${index + 1}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-              {form.addresses.length < FOOTER_LIMITS.addresses && (
-                <button
-                  type="button"
-                  onClick={() => set('addresses', [...form.addresses, ''])}
-                  className="flex items-center gap-1.5 border-2 border-dashed border-[#3e8914]/40 px-3 py-1.5 text-[11px] font-bold text-[#3e8914] hover:bg-[#3e8914]/5"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add Address
-                </button>
-              )}
-            </div>
+            <AddressEditor addresses={form.addresses} max={FOOTER_LIMITS.addresses} onChange={(v) => set('addresses', v)} />
           </div>
         </FormCard>
 

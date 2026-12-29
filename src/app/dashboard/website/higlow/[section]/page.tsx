@@ -6,6 +6,7 @@ import { useHiGlowSection } from '@/lib/hooks/useHiGlowContent';
 import { formatDate, formatTime } from '@/lib/registrations/format';
 import { PageShell } from '@/components/registrations/shared/PageShell';
 import { HIGLOW_ORIGIN, HiGlowSectionEditor } from '@/components/higlow/HiGlowSectionEditor';
+import { HiGlowFooterEditor } from '@/components/higlow/HiGlowFooterEditor';
 
 // Where a section shows on the HiGlow website ("View on website").
 const PAGE_OF: Record<string, string> = {
@@ -23,7 +24,7 @@ const PAGE_OF: Record<string, string> = {
   galleryHero: '/gallery',
   contactHero: '/contact',
   blogsHero: '/blogs',
-  settings: '/contact',
+  settings: '/#footer',
 };
 
 // /dashboard/website/higlow/[section] — one HiGlow website section, its form
@@ -59,6 +60,9 @@ export default function HiGlowSectionPage({ params }: { params: Promise<{ sectio
         <div className="flex min-h-[40vh] items-center justify-center"><Info className="h-6 w-6 animate-pulse text-gray-300" /></div>
       ) : isError || !data ? (
         <div className="flex min-h-[40vh] items-center justify-center text-sm font-bold text-red-600">Could not load this section.</div>
+      ) : section === 'settings' ? (
+        // Footer: laid out like CityCalls Web → Footer
+        <HiGlowFooterEditor key={data.updatedAt ?? 'new'} section={data} />
       ) : (
         // keyed by updatedAt: a save remounts the form with the saved content
         <HiGlowSectionEditor key={data.updatedAt ?? 'new'} section={data} />
