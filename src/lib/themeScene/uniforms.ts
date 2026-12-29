@@ -8,6 +8,8 @@ export interface SceneLook {
   header: string[];
   accent: string;
   tag: string;
+  /** For the New Year scene, when the theme's dates say which; else sceneYear(). */
+  year?: number;
 }
 
 const linear = (hex: string) => [1, 3, 5].map((i) => {
@@ -19,7 +21,7 @@ const linear = (hex: string) => [1, 3, 5].map((i) => {
 export const celebrationIndex = (g: ThemeGraphics, base: string) => (g.celebration.on ? CELEBRATIONS.indexOf(celebrationFor(g, base)) : 0);
 
 /** Everything the shader reads, from the theme's settings. */
-export function uniformsFor({ graphics: g, base, header, accent, tag }: SceneLook) {
+export function uniformsFor({ graphics: g, base, header, accent, tag, year }: SceneLook) {
   const level = (effect: { on: boolean; strength: number }) => (effect.on ? effect.strength / 100 : 0);
   const grade = gradeValues(g.grading);
   const top = header[0] ?? '#0B0B0B';
@@ -33,6 +35,6 @@ export function uniformsFor({ graphics: g, base, header, accent, tag }: SceneLoo
     uGrade: [g.grading.on ? 1 : 0, grade.exposure, grade.contrast, grade.saturation],
     uShadowTint: grade.shadow,
     uHighTint: grade.high,
-    uParty: [celebrationIndex(g, base), g.celebration.strength / 100, sceneYear(), 0],
+    uParty: [celebrationIndex(g, base), g.celebration.strength / 100, year ?? sceneYear(), 0],
   };
 }

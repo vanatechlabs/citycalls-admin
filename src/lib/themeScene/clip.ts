@@ -105,7 +105,7 @@ export async function filmScene(look: SceneLook, onProgress?: (done: number) => 
       pen.globalCompositeOperation = 'lighter';
       if (weight > 0) add(i, weight);
       if (weight < 1) add(i + count, 1 - weight);
-      const blob = await new Promise<Blob | null>((resolve) => film.toBlob(resolve, 'image/webp', 0.78));
+      const blob = await new Promise<Blob | null>((resolve) => film.toBlob(resolve, 'image/webp', 0.7));
       if (blob?.type !== 'image/webp') throw new Error('This browser cannot save the 3D clip. Use Chrome or Edge on a computer.');
       if (gl.isContextLost()) throw new Error('The graphics card stopped while making the 3D clip. Save again.');
       frames.push(new Uint8Array(await blob.arrayBuffer()));

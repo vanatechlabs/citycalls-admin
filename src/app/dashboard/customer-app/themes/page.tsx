@@ -298,7 +298,7 @@ export default function CustomerAppThemesPage() {
             <div className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#233D4D]"><Sparkles className="h-4 w-4" /> Showing in the app now</div>
             {showing ? (
               <>
-                <ThemePhonePreview header={showing.header?.length ? showing.header : presetFor(showing.base).header} colors={{ ...presetFor(showing.base).colors, ...showing.colors }} eyebrow={showing.eyebrow} effects={showing.effects} items={showing.items} base={showing.base} graphics={showing.graphics} />
+                <ThemePhonePreview header={showing.header?.length ? showing.header : presetFor(showing.base).header} colors={{ ...presetFor(showing.base).colors, ...showing.colors }} eyebrow={showing.eyebrow} effects={showing.effects} items={showing.items} base={showing.base} graphics={showing.graphics} endsAt={showing.endsAt} />
                 <p className="mt-3 text-center text-sm font-semibold text-gray-800">{showing.name}</p>
                 <p className="text-center text-xs text-gray-500">{showing.isDefault ? 'Everyday theme' : `Until ${formatWhen(showing.endsAt)}`}</p>
               </>
@@ -556,7 +556,7 @@ export default function CustomerAppThemesPage() {
               <div className="border-l-2 border-gray-100 bg-[#f8fafc] p-5">
                 <div className="sticky top-0">
                   <div className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-gray-500">Live preview</div>
-                  <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} items={form.items} base={form.base} graphics={form.graphics} />
+                  <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} items={form.items} base={form.base} graphics={form.graphics} endsAt={form.scheduled ? form.endsAt : undefined} />
                   <div className="mt-5 flex gap-2">
                     <button type="button" onClick={() => setForm(null)} disabled={saving} className="flex-1 bg-gray-500 px-4 py-3 text-sm font-bold uppercase tracking-wider text-white disabled:opacity-50">Cancel</button>
                     <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 bg-[#3e8914] px-4 py-3 text-sm font-bold uppercase tracking-wider text-white hover:bg-[#347311] disabled:opacity-50">

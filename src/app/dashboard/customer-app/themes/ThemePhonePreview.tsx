@@ -8,7 +8,7 @@ import {
 
 import type { StoreEffect, ThemeColors, ThemeItem, ThemeItemSpot } from '@/lib/hooks/useStorefront';
 import { resolveMediaUrl } from '@/lib/registrations/format';
-import { gradeFilter, type ThemeGraphics, withGraphicsDefaults } from '@/lib/themeScene/graphics';
+import { gradeFilter, sceneYear, type ThemeGraphics, withGraphicsDefaults } from '@/lib/themeScene/graphics';
 import ThemeScene3D from '@/components/theme-scene/ThemeScene3D';
 import css from './ThemePhonePreview.module.css';
 
@@ -24,6 +24,8 @@ interface Props {
   /** The preset the theme starts from; picks its 3D scene. */
   base?: string;
   graphics?: ThemeGraphics;
+  /** When the theme ends: a New Year scene shows the year that starts then. */
+  endsAt?: string;
   headline?: string;
 }
 
@@ -71,13 +73,13 @@ const NAV = [
 ];
 const photo = (name: string): CSSProperties => ({ backgroundImage: `url(/app-preview/${name}.webp)`, backgroundSize: 'cover', backgroundPosition: 'center' });
 
-function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base = 'classic', graphics: saved, headline = 'Experts at your door' }: Props) {
+function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base = 'classic', graphics: saved, endsAt, headline = 'Experts at your door' }: Props) {
   const top = header[0] ?? '#0B0B0B';
   const bottom = header[header.length - 1] ?? top;
   const has = (effect: StoreEffect) => effects.includes(effect);
   const graphics = useMemo(() => withGraphicsDefaults(saved), [saved]);
   const graded: CSSProperties = { filter: gradeFilter(graphics) };
-  const scene = graphics.enabled && <ThemeScene3D graphics={graphics} base={base} header={header} accent={colors.accent} tag={colors.tag} className="h-42" />;
+  const scene = graphics.enabled && <ThemeScene3D graphics={graphics} base={base} header={header} accent={colors.accent} tag={colors.tag} year={endsAt ? sceneYear(new Date(endsAt)) : undefined} className="h-42" />;
 
   return (
     <div className="relative mx-auto" style={{ width: PHONE_WIDTH }} role="img" aria-label="Preview of the app's home page">

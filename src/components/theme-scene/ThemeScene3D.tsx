@@ -32,7 +32,7 @@ function compile(gl: WebGL2RenderingContext, ...look: Parameters<typeof fragment
  * while it is on screen; the top and bottom edges fade into the header behind.
  */
 export default function ThemeScene3D(props: Props) {
-  const { graphics, base, header, accent, tag, className } = props;
+  const { graphics, base, header, accent, tag, year, className } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scene = sceneFor(graphics, base);
   const party = celebrationIndex(graphics, base);
@@ -44,8 +44,8 @@ export default function ThemeScene3D(props: Props) {
   const sharp = graphics.quality === 'battery' ? 0.8 : graphics.quality === 'high' ? 2 : 1.5;
 
   useEffect(() => {
-    latest.current = uniformsFor({ graphics, base, header, accent, tag });
-  }, [graphics, base, header, accent, tag]);
+    latest.current = uniformsFor({ graphics, base, header, accent, tag, year });
+  }, [graphics, base, header, accent, tag, year]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
