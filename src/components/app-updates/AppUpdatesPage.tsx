@@ -129,7 +129,7 @@ function ReleaseCard({ release, list, app }: { release: AppRelease; list: AppRel
       toast.success(`Version ${release.versionName} is live. Phones offer it the next time the app opens.`);
     } catch (error) {
       if (releaseErrorCode(error) === 'SIGNING_KEY_CHANGED') {
-        if (await confirm('Signed with a different key', 'Android will not install this over the app people have now. Everyone would have to uninstall the old app first. Publish it anyway?', 'Publish anyway', '#dc2626')) await goLive(true);
+        if (await confirm('Signed with a different key', `Android will not install this over the app people have now. Everyone would have to uninstall the old app first.${mandatory ? ' Because “Everyone must update” is on, nobody could use the app until they do, and work not yet sent from the phone would be lost.' : ''} Publish it anyway?`, 'Publish anyway', '#dc2626')) await goLive(true);
       } else fail(error);
     }
   };

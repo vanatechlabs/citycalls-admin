@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { CalendarClock, CalendarHeart, Check, Edit, Moon, Palette, Plus, Sparkles, Star, Trash2, X } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import Swal from 'sweetalert2';
 
 import {
@@ -9,7 +10,9 @@ import {
   useDeleteStoreTheme, useSaveStoreTheme, useStoreThemes,
 } from '@/lib/hooks/useStorefront';
 import { COLOR_LABELS, EFFECT_HINTS, EFFECT_LABELS, MORE_FESTIVAL_PRESETS, nextWindow, presetFor, THEME_PRESETS, ThemePreset, upcomingFestivals, UpcomingFestival } from '@/lib/storefrontPresets';
+import { useSceneClips } from '@/lib/hooks/useSceneClips';
 import { graphicsFor, sceneYear, ThemeGraphics, withGraphicsDefaults } from '@/lib/themeScene/graphics';
+import { themeLook } from '@/lib/themeScene/themeLook';
 import GraphicsEditor from '@/components/theme-scene/GraphicsEditor';
 import ThemeItemsEditor from './ThemeItemsEditor';
 import ThemePhonePreview from './ThemePhonePreview';
@@ -50,6 +53,10 @@ function toLocalInput(date?: Date | string) {
 }
 function formatWhen(value?: string) {
   return value ? new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+}
+// A problem while filming the 3D look has its own words; the rest is the server's.
+function saveError(error: unknown, fallback: string) {
+  return error instanceof Error && !isAxiosError(error) ? error.message : apiErrorMessage(error, fallback);
 }
 function slugify(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -177,11 +184,20 @@ export default function CustomerAppThemesPage() {
   const festivals = useMemo(() => upcomingFestivals(), []);
   const unscheduled = festivals.filter((festival) => !scheduledFor(festival, themes ?? []));
   const [bulkSaving, setBulkSaving] = useState(false);
+  const { clipFor, progress: clipProgress } = useSceneClips();
+  const saving = saveTheme.isPending || clipProgress !== null;
 
   function openFestival(festival: UpcomingFestival) {
     setEditingId(null);
     setKeyTouched(true);
     setForm(formFromFestival(festival));
+  }
+
+  // Phones play a clip of the 3D look, so it is filmed before the theme is saved.
+  async function withClip(input: StoreThemeInput): Promise<StoreThemeInput> {
+    if (!input.graphics?.enabled) return input;
+    const look = themeLook(input, input.graphics);
+    return { ...input, graphicsClip: await clipFor(look, themes?.find((theme) => theme._id === editingId)?.graphicsClip) };
   }
 
   async function scheduleAll() {
@@ -197,10 +213,10 @@ export default function CustomerAppThemesPage() {
     const failed: string[] = [];
     for (const festival of unscheduled) {
       try {
-        await saveTheme.mutateAsync(inputFromForm(formFromFestival(festival)));
+        await saveTheme.mutateAsync(await withClip(inputFromForm(formFromFestival(festival))));
         done += 1;
       } catch (error) {
-        failed.push(`${festival.name}: ${apiErrorMessage(error, 'could not save')}`);
+        failed.push(`${festival.name}: ${saveError(error, 'could not save')}`);
       }
     }
     setBulkSaving(false);
@@ -232,14 +248,14 @@ export default function CustomerAppThemesPage() {
       showToast('warning', 'Pick a start and an end, with the end after the start');
       return;
     }
-    const input = inputFromForm(form);
     savingRef.current = true;
     try {
+      const input = await withClip(inputFromForm(form));
       await saveTheme.mutateAsync(editingId ? { id: editingId, ...input } : input);
       showToast('success', editingId ? 'Theme saved' : 'Theme created');
       setForm(null);
     } catch (error) {
-      showToast('error', apiErrorMessage(error, 'Could not save the theme'));
+      showToast('error', saveError(error, 'Could not save the theme'));
     } finally {
       savingRef.current = false;
     }
@@ -437,7 +453,7 @@ export default function CustomerAppThemesPage() {
                 <div className="p-2 bg-[#3e8914]/10"><Palette className="w-4 h-4 text-[#3e8914]" /></div>
                 <h2 id="theme-editor-title" className="text-lg font-semibold text-gray-900">{editingId ? `Edit ${form.name}` : 'New theme'}</h2>
               </div>
-              <button type="button" onClick={() => setForm(null)} disabled={saveTheme.isPending} aria-label="Close" className="p-1 text-gray-500 hover:text-gray-900 disabled:opacity-40"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => setForm(null)} disabled={saving} aria-label="Close" className="p-1 text-gray-500 hover:text-gray-900 disabled:opacity-40"><X className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleSave} className="grid flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[1fr_300px]">
               <div className="space-y-5 p-6">
@@ -542,9 +558,9 @@ export default function CustomerAppThemesPage() {
                   <div className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-gray-500">Live preview</div>
                   <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} items={form.items} base={form.base} graphics={form.graphics} />
                   <div className="mt-5 flex gap-2">
-                    <button type="button" onClick={() => setForm(null)} disabled={saveTheme.isPending} className="flex-1 bg-gray-500 px-4 py-3 text-sm font-bold uppercase tracking-wider text-white disabled:opacity-50">Cancel</button>
-                    <button type="submit" disabled={saveTheme.isPending} className="flex flex-1 items-center justify-center gap-2 bg-[#3e8914] px-4 py-3 text-sm font-bold uppercase tracking-wider text-white hover:bg-[#347311] disabled:opacity-50">
-                      {saveTheme.isPending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Check className="h-4 w-4" />} Save
+                    <button type="button" onClick={() => setForm(null)} disabled={saving} className="flex-1 bg-gray-500 px-4 py-3 text-sm font-bold uppercase tracking-wider text-white disabled:opacity-50">Cancel</button>
+                    <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 bg-[#3e8914] px-4 py-3 text-sm font-bold uppercase tracking-wider text-white hover:bg-[#347311] disabled:opacity-50">
+                      {saving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Check className="h-4 w-4" />} {clipProgress === null ? 'Save' : `Making 3D ${Math.round(clipProgress * 100)}%`}
                     </button>
                   </div>
                   <p className="mt-3 text-center text-[11px] text-gray-500">Phones pick up changes within a minute of opening the app.</p>

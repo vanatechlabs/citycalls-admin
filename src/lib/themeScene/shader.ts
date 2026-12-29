@@ -599,7 +599,7 @@ vec4 party(vec3 ro,vec3 rd,float dist,float t){
   float cell=0.36+0.1*petal+0.62*lamp+0.95*gulal-0.04*snow;float fall=0.34-0.16*snow-0.12*petal-0.43*lamp-0.36*still-0.34*gulal;
   float many=mix(0.16,0.8,amt)*(1.0-0.25*lamp-0.35*still);
   for(int i=ZERO;i<8;i++){
-    float f=float(i);float z=mix(mix(1.7,0.2,max(lamp,gulal)),-2.1,f/7.0);float s=(z-ro.z)/rd.z;
+    float f=float(i);float z=mix(1.7-1.5*gulal-2.1*lamp,-2.1,f/7.0);float s=(z-ro.z)/rd.z;
     if(s>dist||acc.a>0.97)break;
     vec2 p=(ro+rd*s).xy;vec2 g=p/cell+vec2(f*3.71+0.25*sin(t*0.35+f*1.9),t*fall/cell+f*5.33);
     vec2 id=floor(g);vec2 q=fract(g)-0.5;

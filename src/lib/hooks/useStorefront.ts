@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { apiClient, ApiErrorEnvelope, ApiSuccessEnvelope } from '../api/client';
+import type { SceneClip } from '../themeScene/clip';
 import type { ThemeGraphics } from '../themeScene/graphics';
 
 const BASE = '/customer-app/storefront';
@@ -48,6 +49,8 @@ export interface StoreThemeDoc {
   effects: StoreEffect[];
   items?: ThemeItem[];
   graphics?: ThemeGraphics;
+  /** The 3D look filmed for phones; made again when the look changes. */
+  graphicsClip?: SceneClip;
   festive: boolean;
   isDefault: boolean;
   active: boolean;
@@ -69,6 +72,8 @@ export interface StoreThemeInput {
   effects?: StoreEffect[];
   items?: ThemeItem[];
   graphics?: ThemeGraphics;
+  /** The 3D look filmed for phones; made again when the look changes. */
+  graphicsClip?: SceneClip;
   festive?: boolean;
   isDefault?: boolean;
   active?: boolean;
