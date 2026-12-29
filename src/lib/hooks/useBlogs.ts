@@ -1,8 +1,61 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { apiClient, ApiSuccessEnvelope, ApiErrorEnvelope } from '../api/client';
+import { resolveMediaUrl } from '../registrations/format';
+import { WEBSITE_ORIGIN } from './useSeoMeta';
 
-const BASE_PATH = '/websites/city-calls/blogs';
+// Which website's blog: CityCalls (citycalls.in/blogs) or HiGlow (the salon
+// site's /blogs). Same form and list, different API, links and defaults.
+export type BlogSite = 'citycalls' | 'higlow';
+
+const HIGLOW_WEBSITE_ORIGIN = (process.env.NEXT_PUBLIC_HIGLOW_WEBSITE_URL ?? 'https://salon.citycalls.in').replace(/\/$/, '');
+
+export interface BlogSiteConfig {
+  name: string;
+  apiPath: string;
+  queryKey: string;
+  origin: string;
+  domain: string;
+  listUrl: string;
+  addUrl: string;
+  author: string;
+  categoryPlaceholder: string;
+  uploadEntity: string;
+}
+
+export const BLOG_SITES: Record<BlogSite, BlogSiteConfig> = {
+  citycalls: {
+    name: 'CityCalls',
+    apiPath: '/websites/city-calls/blogs',
+    queryKey: 'blogs',
+    origin: WEBSITE_ORIGIN,
+    domain: WEBSITE_ORIGIN.replace(/^https?:\/\//, ''),
+    listUrl: '/dashboard/blogs/list',
+    addUrl: '/dashboard/blogs/add',
+    author: 'CityCalls Team',
+    categoryPlaceholder: 'e.g. Home Appliance',
+    uploadEntity: 'CITYCALLS_BLOG',
+  },
+  higlow: {
+    name: 'HiGlow',
+    apiPath: '/websites/higlow/blogs',
+    queryKey: 'higlow-blogs',
+    origin: HIGLOW_WEBSITE_ORIGIN,
+    domain: HIGLOW_WEBSITE_ORIGIN.replace(/^https?:\/\//, ''),
+    listUrl: '/dashboard/website/higlow/blogs/list',
+    addUrl: '/dashboard/website/higlow/blogs/add',
+    author: 'HiGlow Team',
+    categoryPlaceholder: 'e.g. Bridal',
+    uploadEntity: 'HIGLOW_BLOG',
+  },
+};
+
+// An image for preview: uploads come from the API; HiGlow's bundled images
+// (/assets/…) live on the HiGlow website.
+export function blogImageUrl(site: BlogSite, image: string) {
+  if (site === 'higlow' && image.startsWith('/assets/')) return `${BLOG_SITES.higlow.origin}${image}`;
+  return resolveMediaUrl(image);
+}
 
 // Admin → Blog Section: articles for citycalls.in/blogs.
 export const BLOG_STATUSES = ['PUBLISHED', 'DRAFT', 'ARCHIVED'] as const;
@@ -46,53 +99,55 @@ export type BlogListItem = Pick<
   '_id' | 'title' | 'h1Title' | 'slug' | 'excerpt' | 'author' | 'category' | 'image' | 'imageAlt' | 'status' | 'featured' | 'publishedAt' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'
 >;
 
-const LIST_KEY = ['blogs'];
-
-export function useBlogList() {
+export function useBlogList(site: BlogSite = 'citycalls') {
+  const { apiPath, queryKey } = BLOG_SITES[site];
   return useQuery({
-    queryKey: LIST_KEY,
+    queryKey: [queryKey],
     queryFn: async () => {
       // First open copies the website's original blogs in, so the list starts filled.
-      const res = await apiClient.get<ApiSuccessEnvelope<BlogListItem[]>>(BASE_PATH, { skipGlobalToast: true });
+      const res = await apiClient.get<ApiSuccessEnvelope<BlogListItem[]>>(apiPath, { skipGlobalToast: true });
       return res.data.data;
     },
   });
 }
 
-export function useBlog(id: string | null) {
+export function useBlog(id: string | null, site: BlogSite = 'citycalls') {
+  const { apiPath, queryKey } = BLOG_SITES[site];
   return useQuery({
-    queryKey: ['blogs', id],
+    queryKey: [queryKey, id],
     queryFn: async () => {
-      const res = await apiClient.get<ApiSuccessEnvelope<Blog>>(`${BASE_PATH}/${id}`, { skipGlobalToast: true });
+      const res = await apiClient.get<ApiSuccessEnvelope<Blog>>(`${apiPath}/${id}`, { skipGlobalToast: true });
       return res.data.data;
     },
     enabled: !!id,
   });
 }
 
-export function useSaveBlog() {
+export function useSaveBlog(site: BlogSite = 'citycalls') {
   const queryClient = useQueryClient();
+  const { apiPath, queryKey } = BLOG_SITES[site];
   return useMutation<Blog, AxiosError<ApiErrorEnvelope>, { id?: string } & Partial<BlogInput>>({
     mutationFn: async ({ id, ...input }) => {
       const res = id
-        ? await apiClient.patch<ApiSuccessEnvelope<Blog>>(`${BASE_PATH}/${id}`, input, { skipGlobalToast: true })
-        : await apiClient.post<ApiSuccessEnvelope<Blog>>(BASE_PATH, input, { skipGlobalToast: true });
+        ? await apiClient.patch<ApiSuccessEnvelope<Blog>>(`${apiPath}/${id}`, input, { skipGlobalToast: true })
+        : await apiClient.post<ApiSuccessEnvelope<Blog>>(apiPath, input, { skipGlobalToast: true });
       return res.data.data;
     },
     onSuccess: (blog) => {
-      void queryClient.invalidateQueries({ queryKey: LIST_KEY });
-      queryClient.setQueryData(['blogs', blog._id], blog);
+      void queryClient.invalidateQueries({ queryKey: [queryKey] });
+      queryClient.setQueryData([queryKey, blog._id], blog);
     },
   });
 }
 
-export function useDeleteBlog() {
+export function useDeleteBlog(site: BlogSite = 'citycalls') {
   const queryClient = useQueryClient();
+  const { apiPath, queryKey } = BLOG_SITES[site];
   return useMutation<void, AxiosError<ApiErrorEnvelope>, string>({
     mutationFn: async (id) => {
-      await apiClient.delete(`${BASE_PATH}/${id}`, { skipGlobalToast: true });
+      await apiClient.delete(`${apiPath}/${id}`, { skipGlobalToast: true });
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: [queryKey] }),
   });
 }
 

@@ -7,10 +7,8 @@ import { Check, Code, ExternalLink, FileText, Globe, Image as ImageIcon, Save, S
 import Swal from 'sweetalert2';
 
 import type { ApiErrorEnvelope } from '@/lib/api/client';
-import { Blog, BlogInput, BlogStatus, slugify, useBlogList, useSaveBlog } from '@/lib/hooks/useBlogs';
+import { BLOG_SITES, Blog, BlogInput, BlogSite, BlogStatus, blogImageUrl, slugify, useBlogList, useSaveBlog } from '@/lib/hooks/useBlogs';
 import { useUploadFile } from '@/lib/hooks/useFiles';
-import { WEBSITE_ORIGIN } from '@/lib/hooks/useSeoMeta';
-import { resolveMediaUrl } from '@/lib/registrations/format';
 import { Field } from '@/components/registrations/shared/Field';
 import { FormCard } from '@/components/registrations/shared/FormCard';
 import { FIELD_INPUT, FIELD_LABEL } from '@/components/registrations/shared/styles';
@@ -51,24 +49,25 @@ const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g
 
 type Picked = { file: File; preview: string } | null;
 
-export function BlogForm({ existing }: { existing?: Blog }) {
+export function BlogForm({ existing, site = 'citycalls' }: { existing?: Blog; site?: BlogSite }) {
   const router = useRouter();
+  const cfg = BLOG_SITES[site];
   const isEdit = !!existing;
-  const [form, setForm] = useState<BlogInput>(existing ? fromBlog(existing) : EMPTY);
+  const [form, setForm] = useState<BlogInput>(existing ? fromBlog(existing) : { ...EMPTY, author: cfg.author });
   // The slug follows the title until someone edits it by hand.
   const [slugTouched, setSlugTouched] = useState(isEdit);
   const [image, setImage] = useState<Picked>(null);
   const [ogImage, setOgImage] = useState<Picked>(null);
 
-  const saveBlog = useSaveBlog();
-  const uploader = useUploadFile('CITYCALLS_BLOG', existing?._id ?? 'new', { skipGlobalToast: true });
+  const saveBlog = useSaveBlog(site);
+  const uploader = useUploadFile(cfg.uploadEntity, existing?._id ?? 'new', { skipGlobalToast: true });
   const saving = saveBlog.isPending || uploader.isPending;
-  const { data: allBlogs = [] } = useBlogList();
+  const { data: allBlogs = [] } = useBlogList(site);
   const categories = useMemo(() => [...new Set(allBlogs.map((b) => b.category))].sort(), [allBlogs]);
 
   const set = (patch: Partial<BlogInput>) => setForm((f) => ({ ...f, ...patch }));
-  const imagePreview = image?.preview ?? (form.image ? resolveMediaUrl(form.image) : null);
-  const ogPreview = ogImage?.preview ?? (form.ogImage ? resolveMediaUrl(form.ogImage) : null);
+  const imagePreview = image?.preview ?? (form.image ? blogImageUrl(site, form.image) : null);
+  const ogPreview = ogImage?.preview ?? (form.ogImage ? blogImageUrl(site, form.ogImage) : null);
 
   function pick(e: React.ChangeEvent<HTMLInputElement>, setter: (p: Picked) => void, current: Picked) {
     const file = e.target.files?.[0];
@@ -108,7 +107,7 @@ export function BlogForm({ existing }: { existing?: Blog }) {
         timer: 1600,
         showConfirmButton: false,
       });
-      router.push('/dashboard/blogs/list');
+      router.push(cfg.listUrl);
     } catch (error) {
       void Swal.fire({ icon: 'error', title: 'Could not save the blog', text: errorMessage(error), confirmButtonColor: '#3e8914' });
     }
@@ -172,7 +171,7 @@ export function BlogForm({ existing }: { existing?: Blog }) {
               <span className="text-[11px] font-bold uppercase tracking-tight text-gray-700">Mark as Featured</span>
             </label>
             {isEdit && form.status === 'PUBLISHED' && (
-              <a href={`${WEBSITE_ORIGIN}/blogs/${existing.slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline">
+              <a href={`${cfg.origin}/blogs/${existing.slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline">
                 View on website <ExternalLink className="h-3 w-3" />
               </a>
             )}
@@ -189,8 +188,8 @@ export function BlogForm({ existing }: { existing?: Blog }) {
               <div className="flex items-center justify-between"><label className={FIELD_LABEL}>Meta Description (SEO)</label>{counter(form.metaDescription.length, 155)}</div>
               <textarea rows={3} value={form.metaDescription} maxLength={170} onChange={(e) => set({ metaDescription: e.target.value })} placeholder="Brief summary for search results..." className={`${FIELD_INPUT} resize-none`} />
             </div>
-            <Field label="Canonical Tag">
-              <input value={form.canonicalTag} onChange={(e) => set({ canonicalTag: e.target.value })} placeholder={`https://citycalls.in/blogs/${form.slug || 'blog-post'}`} className={FIELD_INPUT} />
+            <Field label="Canonical Tag" hint="Leave empty to use the article's own URL.">
+              <input value={form.canonicalTag} onChange={(e) => set({ canonicalTag: e.target.value })} placeholder={`${cfg.origin}/blogs/${form.slug || 'blog-post'}`} className={FIELD_INPUT} />
             </Field>
           </div>
         </FormCard>
@@ -218,7 +217,7 @@ export function BlogForm({ existing }: { existing?: Blog }) {
 
       {/* ── Right: the article ── */}
       <div className="lg:col-span-3">
-        <FormCard icon={FileText} title="Blog Primary Content" hint="What readers see on citycalls.in/blogs.">
+        <FormCard icon={FileText} title="Blog Primary Content" hint={`What readers see on ${cfg.domain}/blogs.`}>
           <div className="space-y-6">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Blog Main Title" required>
@@ -233,7 +232,7 @@ export function BlogForm({ existing }: { existing?: Blog }) {
               <Field label="Hero Title (H1 for SEO)" hint="Shown big at the top of the article. Leave empty to use the main title.">
                 <input value={form.h1Title} maxLength={200} onChange={(e) => set({ h1Title: e.target.value })} placeholder="Enter hero title (H1 for SEO)..." className={FIELD_INPUT} />
               </Field>
-              <Field label="Permalink / URL Slug" required hint={<>citycalls.in/blogs/<span className="font-bold text-[#3e8914]">{form.slug || '…'}</span></>}>
+              <Field label="Permalink / URL Slug" required hint={<>{cfg.domain}/blogs/<span className="font-bold text-[#3e8914]">{form.slug || '…'}</span></>}>
                 <input
                   value={form.slug}
                   maxLength={160}
@@ -251,10 +250,10 @@ export function BlogForm({ existing }: { existing?: Blog }) {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Author Name">
-                <input value={form.author} maxLength={80} onChange={(e) => set({ author: e.target.value })} placeholder="CityCalls Team" className={FIELD_INPUT} />
+                <input value={form.author} maxLength={80} onChange={(e) => set({ author: e.target.value })} placeholder={cfg.author} className={FIELD_INPUT} />
               </Field>
               <Field label="Blog Category" required hint="Pick an existing one or type a new category.">
-                <input list="blog-categories" value={form.category} maxLength={80} onChange={(e) => set({ category: e.target.value })} placeholder="e.g. Home Appliance" className={FIELD_INPUT} />
+                <input list="blog-categories" value={form.category} maxLength={80} onChange={(e) => set({ category: e.target.value })} placeholder={cfg.categoryPlaceholder} className={FIELD_INPUT} />
                 <datalist id="blog-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
               </Field>
             </div>
@@ -285,7 +284,7 @@ export function BlogForm({ existing }: { existing?: Blog }) {
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => router.push('/dashboard/blogs/list')} className="rounded-[6px] bg-gray-500 px-5 py-2.5 text-xs font-bold text-white hover:bg-gray-600">
+              <button type="button" onClick={() => router.push(cfg.listUrl)} className="rounded-[6px] bg-gray-500 px-5 py-2.5 text-xs font-bold text-white hover:bg-gray-600">
                 Cancel
               </button>
               <button

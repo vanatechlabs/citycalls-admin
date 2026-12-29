@@ -13,7 +13,16 @@ const PAGE_OF: Record<string, string> = {
   locations: '/salon-in-delhi-ncr',
   subLocations: '/salon-in-ghaziabad/indirapuram',
   gallery: '/gallery',
-  aboutPage: '/about',
+  aboutHero: '/about',
+  aboutStory: '/about',
+  aboutMission: '/about',
+  aboutValues: '/about',
+  aboutJourney: '/about',
+  aboutTeam: '/about',
+  servicesHero: '/services',
+  galleryHero: '/gallery',
+  contactHero: '/contact',
+  blogsHero: '/blogs',
   settings: '/contact',
 };
 

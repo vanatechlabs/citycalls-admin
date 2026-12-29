@@ -134,12 +134,26 @@ export interface NavItem {
   // accessKey: the child's Menu Access name when its title alone would clash
   // with another menu's in the same section (HiGlow's "Hero Carousel" vs the
   // CityCalls one).
-  children?: { title: string; url: string; badge?: number; module?: string; action?: string; accessKey?: string }[];
+  // section: children sharing one show under a dropdown of that name inside
+  // this one (HiGlow → Home Page → …); Menu Access still lists them one by one.
+  children?: { title: string; url: string; badge?: number; module?: string; action?: string; accessKey?: string; section?: string }[];
   // Children are separate entries in Menu Access ("<Section>::<Child>")
   // instead of the parent counting as one menu.
   childAccess?: boolean;
   // Red count pill on the item (e.g. unread registrations).
   badge?: number;
+}
+
+// A dropdown's children in display order: runs of children sharing a section
+// become one inner dropdown; the rest stay as plain links.
+function childSegments(children: NonNullable<NavItem['children']>) {
+  const segments: { section?: string; children: NonNullable<NavItem['children']> }[] = [];
+  for (const child of children) {
+    const last = segments[segments.length - 1];
+    if (child.section && last?.section === child.section) last.children.push(child);
+    else segments.push({ section: child.section, children: [child] });
+  }
+  return segments;
 }
 
 // Key a menu is saved under in a user's Menu Access list.
@@ -213,26 +227,36 @@ const higlowCallItems: NavItem[] = [{
 }];
 
 // Admin → Website Section → HiGlow: [menu title, section key].
-export const HIGLOW_WEBSITE_MENUS: [string, string][] = [
-  ['Hero Carousel', 'hero'],
-  ['Quick Book', 'quickBook'],
-  ['Offers & Promotions', 'offers'],
-  ['Features', 'features'],
-  ['About', 'about'],
-  ['Popular Packages', 'packages'],
-  ['Our Services', 'priceList'],
-  ['Counters', 'stats'],
-  ['How It Works', 'howItWorks'],
-  ['Why Choose Us', 'whyChooseUs'],
-  ['Testimonials', 'testimonials'],
-  ['FAQ', 'faq'],
-  ['Marquee Strip', 'marquee'],
-  ['Parallax Banner', 'cta'],
-  ['Services & Prices', 'catalog'],
-  ['Location Pages', 'locations'],
-  ['Sub Location Pages', 'subLocations'],
-  ['Gallery', 'gallery'],
-  ['About Page', 'aboutPage'],
+// [title, section key, dropdown inside HiGlow]
+export const HIGLOW_WEBSITE_MENUS: [string, string, string?][] = [
+  ['Hero Carousel', 'hero', 'Home Page'],
+  ['Quick Book', 'quickBook', 'Home Page'],
+  ['Offers & Promotions', 'offers', 'Home Page'],
+  ['Features', 'features', 'Home Page'],
+  ['About', 'about', 'Home Page'],
+  ['Popular Packages', 'packages', 'Home Page'],
+  ['Our Services', 'priceList', 'Home Page'],
+  ['Counters', 'stats', 'Home Page'],
+  ['How It Works', 'howItWorks', 'Home Page'],
+  ['Why Choose Us', 'whyChooseUs', 'Home Page'],
+  ['Testimonials', 'testimonials', 'Home Page'],
+  ['FAQ', 'faq', 'Home Page'],
+  ['Marquee Strip', 'marquee', 'Home Page'],
+  ['Parallax Banner', 'cta', 'Home Page'],
+  ['About Hero', 'aboutHero', 'About Page'],
+  ['Our Story', 'aboutStory', 'About Page'],
+  ['Mission & Vision', 'aboutMission', 'About Page'],
+  ['Our Values', 'aboutValues', 'About Page'],
+  ['Our Journey', 'aboutJourney', 'About Page'],
+  ['Our Team', 'aboutTeam', 'About Page'],
+  ['Services Page Banner', 'servicesHero', 'Services Page'],
+  ['Services & Prices', 'catalog', 'Services Page'],
+  ['Gallery Page Banner', 'galleryHero', 'Gallery Page'],
+  ['Gallery', 'gallery', 'Gallery Page'],
+  ['Contact Page Banner', 'contactHero', 'Contact Page'],
+  ['Blogs Page Banner', 'blogsHero', 'Blogs Page'],
+  ['Location Pages', 'locations', 'Location Pages'],
+  ['Sub Location Pages', 'subLocations', 'Location Pages'],
   ['Footer', 'settings'],
 ];
 export const higlowSectionPath = (key: string) => `/dashboard/website/higlow/${key}`;
@@ -298,7 +322,7 @@ export const navItems: { group: string; items: NavItem[] }[] = [
         icon: Sparkles,
         module: 'marketing',
         childAccess: true,
-        children: HIGLOW_WEBSITE_MENUS.map(([title, key]) => ({ title, url: higlowSectionPath(key), module: 'marketing', accessKey: `HiGlow › ${title}` })),
+        children: HIGLOW_WEBSITE_MENUS.map(([title, key, section]) => ({ title, url: higlowSectionPath(key), module: 'marketing', accessKey: `HiGlow › ${title}`, section })),
       },
       {
         // citycalls.in/blogs.
@@ -309,6 +333,9 @@ export const navItems: { group: string; items: NavItem[] }[] = [
         children: [
           { title: 'Add Blog', url: '/dashboard/blogs/add', module: 'marketing' },
           { title: 'Blog List', url: '/dashboard/blogs/list', module: 'marketing' },
+          // The HiGlow website's blog (salon site /blogs).
+          { title: 'Add Blog', url: '/dashboard/website/higlow/blogs/add', module: 'marketing', accessKey: 'HiGlow › Add Blog', section: 'HiGlow' },
+          { title: 'Blog List', url: '/dashboard/website/higlow/blogs/list', module: 'marketing', accessKey: 'HiGlow › Blog List', section: 'HiGlow' },
         ],
       },
       {
@@ -883,6 +910,10 @@ function AdminSidebarContent() {
   const [submenuOverrides, setSubmenuOverrides] = React.useState<Record<string, boolean>>({});
   const isSubmenuOpen = (item: NavItem) =>
     submenuOverrides[item.title] ?? !!item.children?.some((c) => currentUrl === c.url);
+  // An inner dropdown (HiGlow → Home Page): opens by itself when its page is open.
+  const sectionKey = (item: NavItem, section: string) => `${item.title}›${section}`;
+  const isSectionOpen = (item: NavItem, section: string) =>
+    submenuOverrides[sectionKey(item, section)] ?? !!item.children?.some((c) => c.section === section && currentUrl === c.url);
 
   // Liquid glass under the mouse (as in the Moksha Voyage admin), see useLiquidGlass.
   const navRef = React.useRef<HTMLDivElement>(null);
@@ -1000,22 +1031,54 @@ function AdminSidebarContent() {
                               <SidebarMenu
                                 className={`my-1 ml-4 w-auto border-l pl-3 text-[12px] font-medium group-data-[collapsible=icon]:hidden ${t.rail}`}
                               >
-                                {item.children.map((child) => (
-                                  <PermissionGate key={child.title} module={child.module} action={child.action} alwaysVisible={!child.module}>
-                                  <SidebarMenuItem>
-                                    <SidebarMenuButton
-                                      render={<Link href={child.url} />}
-                                      isActive={currentUrl === child.url}
-                                      data-glass
-                                      className={`${MENU_BUTTON} ${t.menu}`}
-                                      style={{ color: currentUrl === child.url ? t.activeText : t.text }}
+                                {childSegments(item.children).map((segment) => {
+                                  const renderChild = (child: NonNullable<NavItem['children']>[number]) => (
+                                    <PermissionGate key={child.url} module={child.module} action={child.action} alwaysVisible={!child.module}>
+                                    <SidebarMenuItem>
+                                      <SidebarMenuButton
+                                        render={<Link href={child.url} />}
+                                        isActive={currentUrl === child.url}
+                                        data-glass
+                                        className={`${MENU_BUTTON} ${t.menu}`}
+                                        style={{ color: currentUrl === child.url ? t.activeText : t.text }}
+                                      >
+                                        <span className="nav-text min-w-0 truncate"><span className="nav-label">{child.title}</span></span>
+                                        <CountBadge count={child.badge} className="ml-auto" />
+                                      </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                    </PermissionGate>
+                                  );
+                                  if (!segment.section) return segment.children.map(renderChild);
+                                  const section = segment.section;
+                                  const open = isSectionOpen(item, section);
+                                  return (
+                                    <Collapsible
+                                      key={`section-${section}`}
+                                      open={open}
+                                      onOpenChange={(next) => setSubmenuOverrides((prev) => ({ ...prev, [sectionKey(item, section)]: next }))}
                                     >
-                                      <span className="nav-text min-w-0 truncate"><span className="nav-label">{child.title}</span></span>
-                                      <CountBadge count={child.badge} className="ml-auto" />
-                                    </SidebarMenuButton>
-                                  </SidebarMenuItem>
-                                  </PermissionGate>
-                                ))}
+                                      <SidebarMenuItem>
+                                        <CollapsibleTrigger
+                                          render={
+                                            <SidebarMenuButton
+                                              data-glass
+                                              className={`${MENU_BUTTON} ${t.menu}`}
+                                              style={{ color: t.text }}
+                                            />
+                                          }
+                                        >
+                                          <span className="nav-text min-w-0 truncate font-semibold"><span className="nav-label">{section}</span></span>
+                                          <ChevronDown className={`ml-auto h-3.5 w-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+                                        </CollapsibleTrigger>
+                                      </SidebarMenuItem>
+                                      <CollapsibleContent>
+                                        <SidebarMenu className={`my-0.5 ml-3 w-auto border-l pl-2.5 text-[12px] font-medium ${t.rail}`}>
+                                          {segment.children.map(renderChild)}
+                                        </SidebarMenu>
+                                      </CollapsibleContent>
+                                    </Collapsible>
+                                  );
+                                })}
                               </SidebarMenu>
                             </CollapsibleContent>
                           </Collapsible>
