@@ -19,7 +19,7 @@ const HELP_NOW_ORIGIN = (process.env.NEXT_PUBLIC_HELPNOW_WEBSITE_URL ?? 'https:/
 // HiGlow's pages too (backend higlow/seo/higlowSeo.pages.ts): "/higlow-site/services/gold-facial"
 // is www.higlow.in/services/gold-facial.
 export const HIGLOW_SEO_PREFIX = '/higlow-site';
-const HIGLOW_ORIGIN = (process.env.NEXT_PUBLIC_HIGLOW_CANONICAL_URL ?? 'https://www.higlow.in').replace(/\/$/, '');
+const HIGLOW_ORIGIN = (process.env.NEXT_PUBLIC_HIGLOW_CANONICAL_URL ?? 'https://salon.citycalls.in').replace(/\/$/, '');
 
 function seoPageLocation(pagePath: string) {
   if (pagePath === HELP_NOW_SEO_PREFIX || pagePath.startsWith(`${HELP_NOW_SEO_PREFIX}/`)) {
