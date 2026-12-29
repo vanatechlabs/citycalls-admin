@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
 import { Box, CalendarHeart, Check, Eye, ExternalLink, Palette, RotateCcw, Save, Sparkles } from 'lucide-react';
 import { useSaveVendorAppSettings, useVendorAppSettings, type VendorAppSettings, type VendorGraphicsMode, type VendorThemeMode } from '@/lib/hooks/useVendorApp';
@@ -9,7 +10,10 @@ import { apiErrorMessage, useStoreThemes, type StoreEffect, type StoreThemeDoc }
 import { ActionButton, AdminPage, EmptyNote, Panel, Pill } from '@/components/admin-kit/AdminKit';
 import GraphicsEditor from '@/components/theme-scene/GraphicsEditor';
 import ThemeScene3D from '@/components/theme-scene/ThemeScene3D';
+import { useSceneClips } from '@/lib/hooks/useSceneClips';
+import { lookId } from '@/lib/themeScene/clip';
 import { sceneYear, type ThemeGraphics, withGraphicsDefaults } from '@/lib/themeScene/graphics';
+import { themeLook } from '@/lib/themeScene/themeLook';
 
 // The festival look of the CityCalls Field (partner) app. Themes are
 // designed once under Customer App → App Themes; here the admin decides
@@ -80,7 +84,7 @@ function PartnerHeaderSketch({ theme, graphics: saved }: { theme: StoreThemeDoc 
           ))}
         </div>
         {theme && graphics.enabled && (
-          <ThemeScene3D graphics={graphics} base={theme.base} header={header} accent={accent} tag={c.tag || accent} className="-mx-4 mt-2 -mb-4 h-34" />
+          <ThemeScene3D {...themeLook(theme, graphics)} className="-mx-4 mt-2 -mb-4 h-34" />
         )}
       </div>
       <div className="space-y-2 p-3">
@@ -113,6 +117,9 @@ function ChoiceCard({ title, text, on, onClick }: { title: string; text: string;
 
 function ThemesForm({ initial }: { initial: VendorAppSettings }) {
   const save = useSaveVendorAppSettings();
+  const { clipFor, progress } = useSceneClips();
+  // "2 of 5" while the own look is made for each festival.
+  const [making, setMaking] = useState('');
   const themesQ = useStoreThemes();
   const [mode, setMode] = useState<VendorThemeMode>(initial.themeMode ?? 'SAME_AS_CUSTOMER');
   const [picked, setPicked] = useState<Set<string>>(() => new Set(initial.themeKeys ?? []));
@@ -150,12 +157,29 @@ function ThemesForm({ initial }: { initial: VendorAppSettings }) {
     if (value === 'CUSTOM' && !sketchTheme) setPreviewKey(festivals[0]?.key ?? null);
   };
 
+  const ownLook = graphicsMode === 'CUSTOM' && ownGraphics.enabled;
+  const clips = initial.graphicsClips ?? [];
+  const savedClip = (key: string) => clips.find((clip) => clip.key === key);
+  // Festivals scheduled after the own look was saved still need it made.
+  const missing = ownLook && !dirty ? shown.filter((t) => savedClip(t.key)?.look !== lookId(themeLook(t, ownGraphics))) : [];
+
   const submit = async () => {
     try {
-      await save.mutateAsync({ themeMode: mode, themeKeys: [...picked], graphicsMode, ...(graphicsMode === 'CUSTOM' ? { graphics: ownGraphics } : {}) });
+      const graphicsClips = [];
+      if (ownLook) {
+        for (const [i, t] of shown.entries()) {
+          setMaking(`${i + 1} of ${shown.length}`);
+          graphicsClips.push({ ...(await clipFor(themeLook(t, ownGraphics), savedClip(t.key))), key: t.key });
+        }
+      }
+      await save.mutateAsync({ themeMode: mode, themeKeys: [...picked], graphicsMode, ...(graphicsMode === 'CUSTOM' ? { graphics: ownGraphics, graphicsClips } : {}) });
       setDirty(false);
       toast.success('Partner app theme saved. Phones pick it up on next open.');
-    } catch (err) { toast.error(apiErrorMessage(err, 'Could not save the theme.')); }
+    } catch (err) {
+      toast.error(apiErrorMessage(err, err instanceof Error && !isAxiosError(err) ? err.message : 'Could not save the theme.'));
+    } finally {
+      setMaking('');
+    }
   };
 
   return (
@@ -230,8 +254,10 @@ function ThemesForm({ initial }: { initial: VendorAppSettings }) {
         )}
 
         <div className="flex items-center gap-3">
-          <ActionButton tone="orange" icon={<Save className="h-4 w-4" />} loading={save.isPending} disabled={!dirty} onClick={() => void submit()}>{save.isPending ? 'Saving…' : 'Save theme'}</ActionButton>
-          {dirty && <span className="text-xs font-semibold text-[#b45309]">Unsaved changes</span>}
+          <ActionButton tone="orange" icon={<Save className="h-4 w-4" />} loading={save.isPending || making !== ''} disabled={!dirty && missing.length === 0} onClick={() => void submit()}>{making ? `Making the 3D scenes, ${making}…${progress === null ? '' : ` ${Math.round(progress * 100)}%`}` : save.isPending ? 'Saving…' : 'Save theme'}</ActionButton>
+          {making ? <span className="text-xs font-semibold text-gray-500">Keep this page open.</span>
+            : dirty ? <span className="text-xs font-semibold text-[#b45309]">Unsaved changes</span>
+            : missing.length > 0 ? <span className="text-xs font-semibold text-[#b45309]">{missing.map((t) => t.name).join(', ')}: not in your own 3D look yet. Save to add {missing.length === 1 ? 'it' : 'them'}.</span> : null}
         </div>
       </div>
 

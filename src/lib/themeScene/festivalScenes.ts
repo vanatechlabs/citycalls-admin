@@ -506,7 +506,7 @@ vec4 spark(vec3 p,float t){
   float s=p.x<0.0?-1.0:1.0;vec2 q=vec2(p.x-s*1.24,p.y-0.2);float l=length(q);
   float k=clamp(floor(atan(q.x,max(q.y,0.01))/0.1+0.5),-5.0,5.0);float o=hash1(k*3.3+s)*0.13-t*(0.75+0.3*hash1(k+4.0));
   float far=0.62+0.3*hash1(k*1.7+s*2.0);float d=clamp((floor((l+o)/0.13)+0.5)*0.13-o,0.08,far);
-  return vec4(s*1.24+sin(k*0.1)*d,0.2+cos(k*0.1)*d,0.3+0.05*sin(k*2.6),0.0105*(1.0-0.7*d/far));
+  return vec4(s*1.24+sin(k*0.1)*d,0.2+cos(k*0.1)*d,0.3+0.05*sin(k*2.6),0.0085*(1.0-0.6*d/far));
 }
 vec2 map(vec3 p,float t){
   vec2 r=vec2(9.0,0.0);

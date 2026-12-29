@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { apiClient, ApiSuccessEnvelope, ApiErrorEnvelope } from '../api/client';
 import type { UploadedFile } from './useFiles';
+import type { SceneClip } from '@/lib/themeScene/clip';
 import type { ThemeGraphics } from '@/lib/themeScene/graphics';
 
 // Admin → Vendor App: partner requests, KYC, live technicians, coverage,
@@ -288,6 +289,8 @@ export interface VendorAppSettings {
   /** 3D look on festival days: each theme's own, one just for this app, or none. */
   graphicsMode?: VendorGraphicsMode;
   graphics?: ThemeGraphics;
+  /** The own 3D look made for each festival, by theme key. */
+  graphicsClips?: (SceneClip & { key: string })[];
   updatedAt?: string;
 }
 
