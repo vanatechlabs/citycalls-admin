@@ -378,16 +378,16 @@ function CustomersView() {
                   return (
                     <tr key={c._id} onClick={() => router.push(href)} className="group cursor-pointer text-[11px] transition hover:bg-slate-50">
                       <td className="px-2 py-1.25 font-bold text-[#3e8914]">{start + i + 1}</td>
-                      <td className="max-w-34 px-2 py-1.25 2xl:max-w-47.5">
+                      <td className="max-w-32 px-2 py-1.25 2xl:max-w-47.5">
                         <span className="block truncate font-bold capitalize leading-tight text-[#4B1426]" title={c.name}>{c.name}</span>
                         <span className="font-mono text-[9.5px] font-bold text-[#3e8914]">{c.customerCode}</span>
                       </td>
-                      <td className="max-w-38 px-2 py-1.25 leading-tight 2xl:max-w-60">
+                      <td className="max-w-36 px-2 py-1.25 leading-tight 2xl:max-w-60">
                         <span className="block truncate text-slate-600" title={c.city}><span className="font-semibold text-slate-800">{c.phone}</span>{c.city ? ` · ${c.city}` : ''}</span>
                         {c.email && <span className="mt-0.5 block truncate text-[10px] text-blue-600" title={c.email}>{c.email}</span>}
                       </td>
                       {/* Where their latest call / enquiry came from, who added it and when */}
-                      <td className="max-w-43 px-2 py-1.25 2xl:max-w-56">
+                      <td className="max-w-41 px-2 py-1.25 2xl:max-w-56">
                         {c.source ? (
                           <div className="leading-tight" title={[c.source.label, c.source.detail, c.source.ref].filter(Boolean).join(' · ')}>
                             <span className={`inline-block max-w-full truncate align-bottom rounded border px-1 py-px text-[9.5px] font-bold ${SOURCE_STYLE[c.source.kind]}`}>
@@ -408,7 +408,7 @@ function CustomersView() {
                             disabled={setStatus.isPending}
                             aria-label={`Status of ${c.name}`}
                             title={c.latestCall ? `Latest call ${c.latestCall.registrationNo}` : 'No service call yet'}
-                            className={`h-5.5 cursor-pointer rounded border px-1 text-[10px] font-bold outline-none ${statusMeta.className}`}
+                            className={`h-5.5 w-22 cursor-pointer 2xl:w-auto rounded border px-1 text-[10px] font-bold outline-none ${statusMeta.className}`}
                           >
                             <option value="" disabled>{statusLabel(c)}</option>
                             {moves.map((m) => (
@@ -419,10 +419,10 @@ function CustomersView() {
                           <span className={`whitespace-nowrap rounded border px-1.5 py-px text-[10px] font-bold ${statusMeta.className}`}>{statusLabel(c)}</span>
                         )}
                       </td>
-                      <td className="max-w-28 px-2 py-1.25 2xl:max-w-40"><LatestTechnician row={c.request} /></td>
-                      <td className="whitespace-nowrap px-2 py-1.25 leading-tight" title={`${c.stats.services} services, ${c.stats.reopens} reopened, ${c.stats.enquiries} call enquiries, ${c.stats.webEnquiries} website enquiries`}>
-                        <span className={`inline-block rounded border px-1 py-px text-[9.5px] font-bold ${kind.className}`}>{kind.label}</span>
-                        <span className="mt-0.5 block text-[9.5px] font-semibold text-slate-600">{historyText(c)}{c.stats.reopens > 0 && <span className="text-red-600"> · {c.stats.reopens} reopened</span>}</span>
+                      <td className="max-w-26 px-2 py-1.25 2xl:max-w-40"><LatestTechnician row={c.request} /></td>
+                      <td className="max-w-22 px-2 py-1.25 leading-tight 2xl:max-w-none" title={`${kind.label}: ${c.stats.services} services, ${c.stats.reopens} reopened, ${c.stats.enquiries} call enquiries, ${c.stats.webEnquiries} website enquiries`}>
+                        <span className={`inline-block whitespace-nowrap rounded border px-1 py-px text-[9.5px] font-bold ${kind.className}`}>{c.kind === 'NEW' ? 'New' : kind.label}</span>
+                        <span className="mt-0.5 block text-[9.5px] font-semibold text-slate-600">{historyText(c)}{c.stats.reopens > 0 && <span className="block text-red-600">{c.stats.reopens} reopened</span>}</span>
                       </td>
                       <td className="hidden whitespace-nowrap px-2 py-1.25 text-slate-700 2xl:table-cell">{formatDate(c.lastSeenAt)}</td>
                       <td className="hidden whitespace-nowrap px-2 py-1.25 text-slate-700 2xl:table-cell">{formatDate(c.firstSeenAt)}</td>
