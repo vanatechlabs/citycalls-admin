@@ -12,6 +12,8 @@ import {
 import AppCategoryEditor from '@/components/customer-app/AppCategoryEditor';
 import HomeTextEditor from '@/components/customer-app/HomeTextEditor';
 import { BUILT_IN_HEADLINE, builtInHomeText, CategoryLayout, DEFAULT_CATEGORY_LAYOUT, HomeText, homeTextProblem } from '@/lib/storefrontHomeText';
+import { useAppTexts } from '@/lib/hooks/useAppContent';
+import { brandLooks } from '@/lib/storefrontBrands';
 import { presetFor, THEME_PRESETS } from '@/lib/storefrontPresets';
 import { BANNER_SOURCES, builtInSections } from '@/lib/storefrontDefaults';
 import ThemePhonePreview from '../themes/ThemePhonePreview';
@@ -92,6 +94,8 @@ export default function CustomerAppStorefrontPage() {
 
 function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: StorefrontConfig; tabIndex: number; setTabIndex: (i: number) => void; onStale: () => void }) {
   const { data: themes } = useStoreThemes();
+  const { data: texts } = useAppTexts('customer');
+  const brands = useMemo(() => brandLooks(themes, texts), [themes, texts]);
   const save = useSaveStorefrontConfig();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(config));
   const [hint, setHint] = useState('');
@@ -313,7 +317,7 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
               </select>
             </label>
             <ThemePhonePreview header={previewLook.header} colors={previewLook.colors} eyebrow={previewLook.eyebrow} effects={previewLook.effects} items={previewLook.items} base={previewLook.base} graphics={previewLook.graphics} endsAt={previewLook.endsAt}
-              homeText={homeText} categories={categories.filter((row) => row.active && row.visible && row.services > 0)} categoryLayout={draft.categoryLayout} categoriesFirst={draft.allTabCategories} />
+              homeText={homeText} categories={categories.filter((row) => row.active && row.visible && row.services > 0)} categoryLayout={draft.categoryLayout} brands={brands} categoriesFirst={draft.allTabCategories} />
             <p className="mt-3 text-center text-[11px] text-gray-500">{draft.allTabCategories ? 'The categories stand below the banner.' : 'Scroll inside the phone to see the categories.'}</p>
           </div>
         </div>

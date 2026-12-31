@@ -11,6 +11,7 @@ import { resolveMediaUrl } from '@/lib/registrations/format';
 import { BUILT_IN_HEADLINE, type CategoryLayout, DEFAULT_CATEGORY_LAYOUT, type HomeText, type HomeTextPlace } from '@/lib/storefrontHomeText';
 import { gradeFilter, sceneYear, type ThemeGraphics, withGraphicsDefaults } from '@/lib/themeScene/graphics';
 import AppCategoryGrid, { type CategoryTile } from '@/components/customer-app/AppCategoryGrid';
+import type { BrandLooks } from '@/lib/storefrontBrands';
 import StyledLine from '@/components/customer-app/StyledLine';
 import ThemeScene3D from '@/components/theme-scene/ThemeScene3D';
 import css from './ThemePhonePreview.module.css';
@@ -34,6 +35,8 @@ interface Props {
   /** The live category list; without it a few sample tiles show. */
   categories?: CategoryTile[];
   categoryLayout?: CategoryLayout;
+  /** Colours and words of the ClapPro and HiGlow cards in that list. */
+  brands?: BrandLooks;
   /** The list stands in place of the five fixed tiles, as on the app's All tab. */
   categoriesFirst?: boolean;
   /** Drawn where the app has "Featured this week", under the seasonal panel. */
@@ -84,7 +87,7 @@ const NAV = [
 ];
 const photo = (name: string): CSSProperties => ({ backgroundImage: `url(/app-preview/${name}.webp)`, backgroundSize: 'cover', backgroundPosition: 'center' });
 
-function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base = 'classic', graphics: saved, endsAt, homeText, categories, categoryLayout = DEFAULT_CATEGORY_LAYOUT, categoriesFirst = false, children }: Props) {
+function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base = 'classic', graphics: saved, endsAt, homeText, categories, categoryLayout = DEFAULT_CATEGORY_LAYOUT, brands, categoriesFirst = false, children }: Props) {
   const top = header[0] ?? '#0B0B0B';
   const bottom = header[header.length - 1] ?? top;
   const liveList = categoriesFirst && categories?.length ? categories : null;
@@ -171,7 +174,7 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base 
                   })}
                 </div>
 
-                {liveList ? <div className="mt-3.5"><AppCategoryGrid categories={liveList} layout={categoryLayout} onTheme={colors} /></div> : (
+                {liveList ? <div className="mt-3.5"><AppCategoryGrid categories={liveList} layout={categoryLayout} onTheme={colors} brands={brands} /></div> : (
                 <div className="mt-3.5 grid grid-cols-3 grid-rows-2 gap-2.5 px-4" style={{ ...graded, color: colors.onSurface }}>
                   <div className="relative row-span-2 overflow-hidden rounded-2xl p-2.5" style={{ background: colors.surface }}>
                     <div className="text-[16px] font-extrabold leading-tight">House help<br />by the hour</div>
@@ -218,7 +221,7 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base 
               {children}
 
               {!liveList && <div className="px-4 pt-5 text-[19px] font-black text-[#1F1F1F]">Shop by category</div>}
-              {liveList ? <div className="pb-6" /> : categories ? <div className="pb-6 pt-3"><AppCategoryGrid categories={categories} layout={categoryLayout} /></div> : (
+              {liveList ? <div className="pb-6" /> : categories ? <div className="pb-6 pt-3"><AppCategoryGrid categories={categories} layout={categoryLayout} brands={brands} /></div> : (
                 <div className="mt-3 grid grid-cols-4 gap-2.5 px-4 pb-6">
                   {[['AC Service', 'ac'], ['Salon', 'salon'], ['Kitchen', 'kitchen'], ['Appliances', 'appliance']].map(([label, image]) => (
                     <div key={label} className="text-center text-[11.5px] font-semibold text-[#3A3A3A]"><div className="mb-1.5 h-20 rounded-2xl" style={photo(image)} />{label}</div>

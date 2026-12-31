@@ -8,6 +8,7 @@ import { apiClient, type ApiSuccessEnvelope } from '@/lib/api/client';
 import { type UploadedFile, useUploadFile } from '@/lib/hooks/useFiles';
 import type { AppCategory, StoreActionType } from '@/lib/hooks/useStorefront';
 import { resolveMediaUrl } from '@/lib/registrations/format';
+import { brandOf, BRANDS } from '@/lib/storefrontBrands';
 import type { CategoryLayout } from '@/lib/storefrontHomeText';
 
 const FIELD = 'w-full px-2 py-1.5 border-2 border-gray-300 focus:outline-none focus:border-[#3e8914] transition-colors text-sm';
@@ -80,6 +81,7 @@ export default function AppCategoryEditor({ rows, onChange, layout, onLayout, on
       {rows.length === 0 && <p className="border-2 border-dashed border-gray-200 p-6 text-center text-sm text-gray-500">No service categories yet. Add the first one in Masters.</p>}
       <ul className="divide-y-2 divide-gray-100 border-2 border-gray-200">
         {rows.map((row, i) => {
+          const brand = brandOf(row.label);
           const action = actions.find((a) => a.type === row.action?.type);
           const why = !row.active ? 'SWITCHED_OFF' : !row.visible ? 'HIDDEN' : !row.services ? 'NO_SERVICES' : null;
           return (
@@ -88,11 +90,13 @@ export default function AppCategoryEditor({ rows, onChange, layout, onLayout, on
                 <button type="button" aria-label={`Move ${row.label} up`} disabled={i === 0} onClick={() => move(i, -1)} className="p-0.5 disabled:opacity-25"><ArrowUp className="h-4 w-4" /></button>
                 <button type="button" aria-label={`Move ${row.label} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)} className="p-0.5 disabled:opacity-25"><ArrowDown className="h-4 w-4" /></button>
               </div>
-              <label title="Change the picture (square looks best)" className="relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden border-2 border-dashed border-gray-300 bg-white focus-within:border-[#3e8914]">
+              <label title={brand ? 'Change the photo of the big card (upright looks best)' : 'Change the picture (square looks best)'} className="relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden border-2 border-dashed border-gray-300 bg-white focus-within:border-[#3e8914]">
                 {row.image && !row.image.startsWith('assets/')
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={resolveMediaUrl(row.image)} alt="" className="h-full w-full object-cover" />
-                  : <span className="flex flex-col items-center text-[10px] text-gray-400"><ImagePlus className="h-5 w-5" />Picture</span>}
+                  // eslint-disable-next-line @next/next/no-img-element
+                  : brand ? <img src={BRANDS[brand].photo} alt="" className="h-full w-full object-cover" style={{ objectPosition: BRANDS[brand].focus }} />
+                    : <span className="flex flex-col items-center text-[10px] text-gray-400"><ImagePlus className="h-5 w-5" />Picture</span>}
                 {uploading === row.id && <span className="absolute inset-0 flex items-center justify-center bg-white/70"><span className="h-5 w-5 animate-spin rounded-full border-2 border-[#3e8914] border-t-transparent" /></span>}
                 <input type="file" accept={PICTURES.join(',')} aria-label={`Picture of ${row.label}`} disabled={uploading !== null} className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void changePicture(row, file); }} />
               </label>
@@ -101,6 +105,9 @@ export default function AppCategoryEditor({ rows, onChange, layout, onLayout, on
                 <div className="text-xs text-gray-500">{row.services} service{row.services === 1 ? '' : 's'}</div>
                 {why && <span className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">Not in the app: {WHY[why]}</span>}
               </div>
+              {brand ? (
+                <p className="w-67 text-xs text-gray-500"><b className="text-gray-800">{BRANDS[brand].label}: big photo card on top.</b> Its line of text is under <Link href="/dashboard/customer-app/tips?view=texts" className="font-semibold text-[#3e8914] hover:underline">App Tips → Texts</Link>.</p>
+              ) : <>
               <label className="w-32"><span className="block text-[11px] text-gray-500">Size</span>
                 <select value={row.layout} onChange={(e) => patch(row.id, { layout: e.target.value as AppCategory['layout'] })} className={FIELD}><option value="card">Normal</option><option value="wide">Full row</option></select>
               </label>
@@ -111,6 +118,7 @@ export default function AppCategoryEditor({ rows, onChange, layout, onLayout, on
                   {icons.map((icon) => <option key={icon} value={icon}>{icon}</option>)}
                 </select>
               </label>
+              </>}
               <div className="w-64"><span className="block text-[11px] text-gray-500">When tapped</span>
                 <div className="flex gap-1">
                   <select aria-label={`When ${row.label} is tapped`} value={row.action?.type ?? ''} onChange={(e) => patch(row.id, { action: e.target.value ? { type: e.target.value as StoreActionType } : null })} className={FIELD}>
