@@ -12,6 +12,7 @@ import {
 import { scheduleInputIndia, scheduleIsoIndia } from '@/lib/campaignForm';
 import { hardToReadOn } from '@/lib/storefrontHomeText';
 import { sharedDays, winsOver } from '@/lib/storefrontSchedule';
+import { useHomePreview } from '@/lib/hooks/useHomePreview';
 import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
 import { lookId } from '@/lib/themeScene/clip';
 import { COLOR_LABELS, EFFECT_HINTS, EFFECT_LABELS, indiaYear, MORE_FESTIVAL_PRESETS, nextWindow, presetFor, THEME_PRESETS, ThemePreset, upcomingFestivals, UpcomingFestival } from '@/lib/storefrontPresets';
@@ -176,6 +177,7 @@ export default function CustomerAppThemesPage() {
   const { data: config } = useStorefrontConfig();
   const canDelete = useIsSuperAdmin();
   const homeText = config?.homeText ?? undefined;
+  const home = useHomePreview();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [keyTouched, setKeyTouched] = useState(false);
@@ -327,7 +329,7 @@ export default function CustomerAppThemesPage() {
             <div className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#233D4D]"><Sparkles className="h-4 w-4" /> Showing in the app now</div>
             {showing ? (
               <>
-                <ThemePhonePreview header={showing.header?.length ? showing.header : presetFor(showing.base).header} colors={{ ...presetFor(showing.base).colors, ...showing.colors }} eyebrow={showing.eyebrow} effects={showing.effects} items={showing.items} base={showing.base} graphics={showing.graphics} endsAt={showing.endsAt} homeText={homeText} />
+                <ThemePhonePreview header={showing.header?.length ? showing.header : presetFor(showing.base).header} colors={{ ...presetFor(showing.base).colors, ...showing.colors }} eyebrow={showing.eyebrow} effects={showing.effects} items={showing.items} base={showing.base} graphics={showing.graphics} endsAt={showing.endsAt} homeText={homeText} {...home} />
                 <p className="mt-3 text-center text-sm font-semibold text-gray-800">{showing.name}</p>
                 <p className="text-center text-xs text-gray-500">{showing.isDefault ? 'Everyday theme' : `Until ${formatWhen(showing.endsAt)}`}</p>
               </>
@@ -605,7 +607,7 @@ export default function CustomerAppThemesPage() {
               <div className="border-l-2 border-gray-100 bg-[#f8fafc] p-5">
                 <div className="sticky top-0">
                   <div className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-gray-500">Live preview</div>
-                  <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} items={form.items} base={form.base} graphics={form.graphics} endsAt={form.scheduled ? form.endsAt : undefined} homeText={homeText} />
+                  <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} items={form.items} base={form.base} graphics={form.graphics} endsAt={form.scheduled ? form.endsAt : undefined} homeText={homeText} {...home} />
                   {homeTextHidden && <p role="status" className="mt-3 flex gap-2 border-l-4 border-amber-500 bg-amber-50 p-2 text-xs text-amber-900"><TriangleAlert className="h-4 w-4 shrink-0" /> Your home text is hard to read on this header. Change the header colours, or the text colour in App Storefront.</p>}
                   <div className="mt-5 flex gap-2">
                     <button type="button" onClick={() => setForm(null)} disabled={saving} className="flex-1 bg-gray-500 px-4 py-3 text-sm font-bold uppercase tracking-wider text-white disabled:opacity-50">Cancel</button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useHomePreview } from '@/lib/hooks/useHomePreview';
 import { useEffect, useMemo, useRef } from 'react';
 import ThemePhonePreview from '@/app/dashboard/customer-app/themes/ThemePhonePreview';
 import type { TipSettings } from '@/lib/hooks/useAppContent';
@@ -16,6 +17,7 @@ export interface PreviewCard { id: string; card: TipCard; style: TipStyle }
 
 /** The home page with featured cards, tips or both, scrolled to that place. */
 export default function TipsPhonePreview({ settings, cards }: { settings: TipSettings; cards: PreviewCard[] }) {
+  const home = useHomePreview();
   const { data: themes } = useStoreThemes();
   const { data: config } = useStorefrontConfig();
   const place = useRef<HTMLDivElement>(null);
@@ -55,12 +57,12 @@ export default function TipsPhonePreview({ settings, cards }: { settings: TipSet
     <section key="tips" className="pt-5">
       <h3 className="px-4 text-[19px] font-black text-[#1F1F1F]">{settings.title.trim() || 'Tips for you'}</h3>
       <div className="mt-2 flex items-stretch gap-3 overflow-x-auto px-4 pb-2">
-        {cards.map(({ id, card, style }) => <div key={id} className={`flex shrink-0 ${card.layout === 'tall' ? '' : cards.length > 1 ? 'w-[330px]' : 'w-[358px]'}`}><TipCardView card={card} style={style} /></div>)}
+        {cards.map(({ id, card, style }) => <div key={id} className={`flex shrink-0 ${card.layout === 'tall' ? '' : cards.length > 1 ? 'w-82.5' : 'w-89.5'}`}><TipCardView card={card} style={style} /></div>)}
       </div>
     </section>
   );
   return (
-    <ThemePhonePreview {...look}>
+    <ThemePhonePreview {...look} {...home}>
       <div ref={place}>{settings.order === 'TIPS_FIRST' ? [tips, featured] : [featured, tips]}</div>
     </ThemePhonePreview>
   );
