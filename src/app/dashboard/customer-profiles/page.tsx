@@ -60,6 +60,13 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.ch
 type Origin = CustomerWebsite | 'MOBILE_APP';
 const ORIGINS: { value: Origin; label: string }[] = [...CUSTOMER_WEBSITES, { value: 'MOBILE_APP', label: 'Mobile App' }];
 
+/** Shown when the screen has room; the newest call's date is always under Source. */
+const WIDE_ONLY = ['Last Activity', 'Since'];
+
+const some = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
+const historyText = ({ stats }: CustomerRow) =>
+  [...some(stats.services, 'service', 'services'), ...some(stats.enquiries + stats.webEnquiries, 'enquiry', 'enquiries')].join(' · ') || 'Nothing booked yet';
+
 function CustomersView() {
   const router = useRouter();
   const pathname = usePathname();
@@ -183,25 +190,9 @@ function CustomersView() {
   return (
     <PageShell
       title="All Customers"
-      description="Every customer who booked a service or enquired, from the websites, the app or the phone — open a profile to see their full history."
+      description="Every customer from the websites, the app and the phone, with their full history."
       actions={
         <div className="flex flex-wrap items-center gap-2">
-        {/* Which website's customers: anyone with a call or enquiry from it */}
-        <div role="group" aria-label="Website" className="flex h-7.5 items-center rounded-[7px] border border-[#d8dce2] bg-white p-0.5 shadow-xs">
-          {[{ value: '' as const, label: 'All' }, ...ORIGINS].map((w) => (
-            <button
-              key={w.value || 'all'}
-              type="button"
-              onClick={() => showWebsite(w.value)}
-              aria-pressed={website === w.value}
-              className={`h-full rounded-[5px] px-3 text-[11px] font-bold transition-colors ${
-                website === w.value ? 'bg-[#233D4D] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              {w.label}
-            </button>
-          ))}
-        </div>
         {/* PermissionGate waits for hydration, so the server HTML always matches. */}
         <Link href="/dashboard/customer-profiles?view=requests" className="flex items-center gap-1.5 rounded-[6px] border border-[#233D4D] bg-white px-4 py-2 text-xs font-bold text-[#233D4D] hover:bg-slate-50">
           <ListChecks className="h-3.5 w-3.5" /> All Requests
@@ -217,7 +208,7 @@ function CustomersView() {
         </div>
       }
     >
-      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
         {SUMMARY_CARDS.map((card) => {
           const Icon = card.icon;
           const value = counts?.[card.key];
@@ -258,6 +249,7 @@ function CustomersView() {
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden border border-[#e8e5df] bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-[#233D4D] px-4 py-1.5">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
           <div>
             <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-white">
               <UsersRound className="h-4 w-4 text-[#88be1e]" /> {websiteLabel ? `${websiteLabel} Customers` : 'Customers'}
@@ -275,7 +267,24 @@ function CustomersView() {
               {meta ? `${meta.total.toLocaleString('en-IN')} customer${meta.total === 1 ? '' : 's'}${q ? ` matching “${q}”` : ''}${hasRange ? ` · ${dateField === 'firstSeenAt' ? 'joined' : 'active'} ${from ? formatDate(from) : '…'} – ${to ? formatDate(to) : '…'}` : ''}` : 'Loading…'}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Which website's customers: anyone with a call or enquiry from it */}
+        <div role="group" aria-label="Website" className="flex h-7 items-center rounded-[7px] bg-white p-0.5 shadow-xs">
+          {[{ value: '' as const, label: 'All' }, ...ORIGINS].map((w) => (
+            <button
+              key={w.value || 'all'}
+              type="button"
+              onClick={() => showWebsite(w.value)}
+              aria-pressed={website === w.value}
+              className={`h-full rounded-[5px] px-3 text-[11px] font-bold transition-colors ${
+                website === w.value ? 'bg-[#233D4D] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              {w.label}
+            </button>
+          ))}
+        </div>
+          </div>
+          <div className="flex w-full flex-wrap items-center gap-2 2xl:w-auto">
             {/* Status: All / New Enquiry / Active / Pending / Pending Parts / Reopened / Closed / Cancelled */}
             <select
               value={status}
@@ -321,7 +330,7 @@ function CustomersView() {
               <option value="oldest">Oldest customers</option>
               <option value="name">Name A–Z</option>
             </select>
-            <div className="relative w-64">
+            <div className="relative min-w-30 flex-1 2xl:w-64 2xl:flex-none">
               <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
               <input
                 value={text}
@@ -344,11 +353,11 @@ function CustomersView() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-295 border-collapse text-left">
+          <table className="w-full min-w-230 border-collapse text-left">
             <thead>
               <tr className="bg-[#233D4D] text-[10px] font-bold uppercase tracking-wider text-white">
-                {['S.No', 'Customer', 'Mobile', 'Email', 'City', 'Source', 'Status', 'Technician', 'Type', 'Services', 'Reopens', 'Call Enq.', 'Web Enq.', 'Last Activity', 'Since'].map((h) => (
-                  <th key={h} className="whitespace-nowrap px-2 py-1.5">{h}</th>
+                {['S.No', 'Customer', 'Contact', 'Source', 'Status', 'Technician', 'History', 'Last Activity', 'Since'].map((h) => (
+                  <th key={h} className={`whitespace-nowrap px-2 py-1.5 ${WIDE_ONLY.includes(h) ? 'hidden 2xl:table-cell' : ''}`}>{h}</th>
                 ))}
                 <th className="sticky right-0 bg-[#233D4D] px-2 py-1.5 text-right">Action</th>
               </tr>
@@ -356,7 +365,7 @@ function CustomersView() {
             <tbody className={`divide-y divide-gray-100 transition-opacity ${isFetching && !isLoading ? 'opacity-60' : ''}`}>
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={16} className="py-10 text-center text-[11.5px] text-[#6c7587]">
+                  <td colSpan={10} className="py-10 text-center text-[11.5px] text-[#6c7587]">
                     {isLoading ? 'Loading customers...' : isError ? 'Could not load customers — please refresh.' : q || hasRange || status || website ? 'No customer matches these filters.' : 'No customers yet.'}
                   </td>
                 </tr>
@@ -364,26 +373,24 @@ function CustomersView() {
                 items.map((c, i) => {
                   const kind = CUSTOMER_KIND_META[c.kind];
                   const href = customerProfilePath(c.customerCode);
-                  const count = (n: number, warn = false) => (
-                    <span className={`font-bold ${n ? (warn ? 'text-red-600' : 'text-slate-900') : 'text-slate-300'}`}>{n}</span>
-                  );
                   const moves = canEdit ? customerStatusMoves(c) : [];
                   const statusMeta = CUSTOMER_STATUS_META[c.status];
                   return (
                     <tr key={c._id} onClick={() => router.push(href)} className="group cursor-pointer text-[11px] transition hover:bg-slate-50">
                       <td className="px-2 py-1.25 font-bold text-[#3e8914]">{start + i + 1}</td>
-                      <td className="max-w-47.5 px-2 py-1.25">
+                      <td className="max-w-34 px-2 py-1.25 2xl:max-w-47.5">
                         <span className="block truncate font-bold capitalize leading-tight text-[#4B1426]" title={c.name}>{c.name}</span>
                         <span className="font-mono text-[9.5px] font-bold text-[#3e8914]">{c.customerCode}</span>
                       </td>
-                      <td className="whitespace-nowrap px-2 py-1.25 font-semibold text-slate-800">{c.phone}</td>
-                      <td className="max-w-37.5 truncate px-2 py-1.25 text-blue-600" title={c.email}>{c.email || '—'}</td>
-                      <td className="whitespace-nowrap px-2 py-1.25 text-slate-700">{c.city || '—'}</td>
+                      <td className="max-w-38 px-2 py-1.25 leading-tight 2xl:max-w-60">
+                        <span className="block truncate text-slate-600" title={c.city}><span className="font-semibold text-slate-800">{c.phone}</span>{c.city ? ` · ${c.city}` : ''}</span>
+                        {c.email && <span className="mt-0.5 block truncate text-[10px] text-blue-600" title={c.email}>{c.email}</span>}
+                      </td>
                       {/* Where their latest call / enquiry came from, who added it and when */}
-                      <td className="max-w-50 px-2 py-1.25">
+                      <td className="max-w-43 px-2 py-1.25 2xl:max-w-56">
                         {c.source ? (
                           <div className="leading-tight" title={[c.source.label, c.source.detail, c.source.ref].filter(Boolean).join(' · ')}>
-                            <span className={`inline-block whitespace-nowrap rounded border px-1 py-px text-[9.5px] font-bold ${SOURCE_STYLE[c.source.kind]}`}>
+                            <span className={`inline-block max-w-full truncate align-bottom rounded border px-1 py-px text-[9.5px] font-bold ${SOURCE_STYLE[c.source.kind]}`}>
                               {c.source.label}{c.source.detail ? ` · ${c.source.detail}` : ''}
                             </span>
                             <span className="mt-0.5 block truncate text-[9.5px] text-slate-500">
@@ -412,14 +419,13 @@ function CustomersView() {
                           <span className={`whitespace-nowrap rounded border px-1.5 py-px text-[10px] font-bold ${statusMeta.className}`}>{statusLabel(c)}</span>
                         )}
                       </td>
-                      <td className="max-w-37.5 px-2 py-1.25"><LatestTechnician row={c.request} /></td>
-                      <td className="px-2 py-1.25"><span className={`whitespace-nowrap rounded border px-1 py-px text-[9.5px] font-bold ${kind.className}`}>{kind.label}</span></td>
-                      <td className="px-2 py-1.25">{count(c.stats.services)}</td>
-                      <td className="px-2 py-1.25">{count(c.stats.reopens, true)}</td>
-                      <td className="px-2 py-1.25">{count(c.stats.enquiries)}</td>
-                      <td className="px-2 py-1.25">{count(c.stats.webEnquiries)}</td>
-                      <td className="whitespace-nowrap px-2 py-1.25 text-slate-700">{formatDate(c.lastSeenAt)}</td>
-                      <td className="whitespace-nowrap px-2 py-1.25 text-slate-700">{formatDate(c.firstSeenAt)}</td>
+                      <td className="max-w-28 px-2 py-1.25 2xl:max-w-40"><LatestTechnician row={c.request} /></td>
+                      <td className="whitespace-nowrap px-2 py-1.25 leading-tight" title={`${c.stats.services} services, ${c.stats.reopens} reopened, ${c.stats.enquiries} call enquiries, ${c.stats.webEnquiries} website enquiries`}>
+                        <span className={`inline-block rounded border px-1 py-px text-[9.5px] font-bold ${kind.className}`}>{kind.label}</span>
+                        <span className="mt-0.5 block text-[9.5px] font-semibold text-slate-600">{historyText(c)}{c.stats.reopens > 0 && <span className="text-red-600"> · {c.stats.reopens} reopened</span>}</span>
+                      </td>
+                      <td className="hidden whitespace-nowrap px-2 py-1.25 text-slate-700 2xl:table-cell">{formatDate(c.lastSeenAt)}</td>
+                      <td className="hidden whitespace-nowrap px-2 py-1.25 text-slate-700 2xl:table-cell">{formatDate(c.firstSeenAt)}</td>
                       <td className="sticky right-0 bg-white px-2 py-1.25 shadow-[-6px_0_8px_-6px_rgba(35,61,77,0.18)] group-hover:bg-slate-50">
                         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <LatestRequestButtons row={c.request} onOpen={(row, view) => setTarget({ key: row.key, view, row })} />

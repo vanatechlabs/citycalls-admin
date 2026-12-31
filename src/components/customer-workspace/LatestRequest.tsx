@@ -38,7 +38,7 @@ export function LatestRequestButtons({ row, onOpen }: { row?: RequestRow | null;
     return (
       <button key={action} type="button" title={`${label}: ${row.number}`} aria-label={`${label}: ${row.number}, ${row.customer.name}`} onClick={() => onOpen(row, action)}
         className={`flex h-6 items-center gap-1 whitespace-nowrap rounded-[6px] border px-2 text-[10px] font-bold transition-colors ${LOOK[action]}`}>
-        <Icon className="h-3 w-3" /> {label}
+        <Icon className="h-3 w-3" /> <span className={action === 'REASSIGN' ? 'hidden 2xl:inline' : undefined}>{label}</span>
       </button>
     );
   });
