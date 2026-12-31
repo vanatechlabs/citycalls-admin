@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { apiClient, ApiErrorEnvelope, ApiSuccessEnvelope } from '../api/client';
+import type { RequestRow } from './useCustomerWorkspace';
 
 const BASE_PATH = '/customer-profiles';
 
@@ -96,6 +97,8 @@ export interface CustomerRow extends CustomerListItem {
   /** Their newest job, when that is newer than any call. Its status changes on the request itself. */
   latestJob?: { _id: string; number: string; status: string } | null;
   source: CustomerSource | null;
+  /** Their newest request, with its technician and what can be done with it now. */
+  request?: RequestRow | null;
 }
 
 // What a status move from All Customers can do for this row.
@@ -208,6 +211,8 @@ export interface CustomerFilters {
   to?: string;
   dateField?: CustomerDateField;
   website?: CustomerWebsite;
+  /** Everyone who came from the customer app. */
+  source?: 'MOBILE_APP';
 }
 
 export function useCustomerList(params: CustomerFilters & { page: number; limit: number; sort: CustomerSort; status?: CustomerStatus }) {

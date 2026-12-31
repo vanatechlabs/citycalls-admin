@@ -21,10 +21,10 @@ function ScoreBar({ score }: { score: number }) {
 export function CandidateCard({ candidate: c, best, children }: { candidate: AssignCandidate; best?: boolean; children?: ReactNode }) {
   const Icon = c.assigneeType === 'VENDOR' ? Store : User;
   return (
-    <div className={`border-2 bg-white px-3 py-3 sm:px-4 ${best ? 'border-[#3e8914]/50 bg-[#3e8914]/3' : 'border-gray-100'}`}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className={`border-x border-b border-gray-200 px-3 py-2.5 first-of-type:border-t ${best ? 'bg-[#f1f9ec]' : 'bg-white'}`}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#233D4D]/8 text-[#233D4D]"><Icon className="h-5 w-5" /></div>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#233D4D]/8 text-[#233D4D]"><Icon className="h-4.5 w-4.5" /></div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-bold text-[#4B1426]">{c.name}</span>
@@ -37,7 +37,6 @@ export function CandidateCard({ candidate: c, best, children }: { candidate: Ass
               {c.performance?.rating != null && <span className="inline-flex items-center gap-1"><Star className="h-3 w-3 text-amber-500" />{c.performance.rating} ({c.performance.ratingCount})</span>}
               <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />{c.workload.sameDay}/{c.workload.capacity} jobs that day</span>
             </p>
-            {c.blockers.length === 0 && <div className="mt-1.5"><ScoreBar score={c.score} /></div>}
             {c.blockers.length > 0 && (
               <ul className="mt-2 space-y-1">
                 {c.blockers.map((b) => (
@@ -48,16 +47,19 @@ export function CandidateCard({ candidate: c, best, children }: { candidate: Ass
               </ul>
             )}
             {c.reasons.length > 0 && (
-              <ul className="mt-2 space-y-0.5">
+              <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
                 {c.reasons.map((r) => (
-                  <li key={r} className="flex items-start gap-1.5 text-xs text-[#475569]"><CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0 text-[#23714a]" />{r}</li>
+                  <li key={r} className="flex items-start gap-1 text-[11px] text-[#475569]"><CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0 text-[#23714a]" />{r}</li>
                 ))}
               </ul>
             )}
             {c.declinedReason && <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-[#b45309]"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{c.declinedReason}</p>}
           </div>
         </div>
-        {children && <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">{children}</div>}
+        <div className="flex shrink-0 items-center gap-4 pl-12 sm:pl-0">
+          {c.blockers.length === 0 && <ScoreBar score={c.score} />}
+          {children}
+        </div>
       </div>
     </div>
   );

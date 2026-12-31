@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { ClipboardList, SlidersHorizontal, X } from 'lucide-react';
 import { ActionButton, FilterChips, INPUT, LABEL, SearchBox, SELECT, SELECT_ARROW } from '@/components/admin-kit/AdminKit';
 import { usePermission } from '@/lib/hooks/useAuth';
 import { useDebouncedValue } from '@/lib/hooks/useCustomerProfiles';
@@ -40,11 +40,11 @@ export function RequestsPanel() {
   const active = [source, status, category, from || to].filter(Boolean).length;
 
   useEffect(() => {
-    const next = new URLSearchParams();
+    const next = new URLSearchParams({ view: 'requests' });
     const put = (name: string, value: string) => { if (value) next.set(name, value); };
     put('q', q); put('show', view === 'ALL' ? '' : view); put('source', source); put('status', status); put('category', category); put('from', from); put('to', to);
     if (page > 1) next.set('page', String(page));
-    router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
+    router.replace(`${pathname}?${next}`, { scroll: false });
   }, [q, view, source, status, category, from, to, page, pathname, router]);
 
   /** Every filter starts again at page 1. */
@@ -68,13 +68,15 @@ export function RequestsPanel() {
     <div className="space-y-3">
       <AutoConvert />
       <FilterChips<RequestView | 'ALL'> value={view} onChange={change(setView)} options={VIEWS.map((v) => ({ ...v, count: counts?.[v.value] }))} />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="overflow-hidden border border-[#e8e5df] bg-white">
+      <div className="flex flex-wrap items-center gap-2 bg-[#233D4D] px-4 py-2">
+        <h2 className="mr-auto flex items-center gap-1.5 text-[13px] font-bold text-white"><ClipboardList className="h-4 w-4 text-[#88be1e]" /> {VIEWS.find((v) => v.value === view)?.label ?? 'Requests'}</h2>
         <SearchBox value={text} onChange={change((v: string) => setText(v.slice(0, 100)))} placeholder="Name, mobile, request number, address" className="w-full sm:w-80" />
-        <ActionButton tone="outline" icon={<SlidersHorizontal className="h-4 w-4" />} aria-expanded={more} onClick={() => setMore((v) => !v)}>Filters{active ? ` (${active})` : ''}</ActionButton>
-        {active > 0 && <ActionButton tone="outline" icon={<X className="h-4 w-4" />} onClick={clear}>Clear</ActionButton>}
+        <ActionButton tone="outline" size="sm" icon={<SlidersHorizontal className="h-4 w-4" />} aria-expanded={more} onClick={() => setMore((v) => !v)}>Filters{active ? ` (${active})` : ''}</ActionButton>
+        {active > 0 && <ActionButton tone="outline" size="sm" icon={<X className="h-4 w-4" />} onClick={clear}>Clear</ActionButton>}
       </div>
       {more && (
-        <div className="grid gap-3 border-2 border-gray-200 bg-gray-50 p-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-3 border-b border-gray-200 bg-gray-50 p-3 sm:grid-cols-2 xl:grid-cols-5">
           {select('f-source', 'Came from', source, change((v: string) => setSource(v as RequestSource | '')), SOURCES.map((value) => ({ value, label: SOURCE[value].label })))}
           {select('f-status', 'Status', status, change((v: string) => setStatus(v as RequestGroup | '')), GROUPS.map((value) => ({ value, label: GROUP[value].label })))}
           {select('f-category', 'Business', category, change(setCategory), categories.map((c) => ({ value: c.key, label: c.label })))}
@@ -83,8 +85,7 @@ export function RequestsPanel() {
           {!rangeValid && <p className="text-xs font-semibold text-red-700 sm:col-span-2 xl:col-span-5">The From day must be before the To day.</p>}
         </div>
       )}
-      <div className="border-2 border-gray-200">
-        <RequestList filters={{ ...base, ...(view !== 'ALL' ? { view } : {}) }} page={page} onPage={setPage} />
+      <RequestList filters={{ ...base, ...(view !== 'ALL' ? { view } : {}) }} page={page} onPage={setPage} />
       </div>
     </div>
   );

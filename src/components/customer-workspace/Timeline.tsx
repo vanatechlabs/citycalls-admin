@@ -39,10 +39,10 @@ export function Timeline({ customer, onOpenRequest }: { customer: string; onOpen
             <li key={event.id}>
               {newDay && <p className="mt-3 mb-1.5 text-[11px] font-bold text-gray-500 uppercase first:mt-0">{dayOf(event.at)}</p>}
               <div className="flex gap-3 border-l-2 border-gray-200 pb-3 pl-3">
-                <span className="-ml-[25px] flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-gray-200 bg-white text-[#3e8914]"><Icon className="h-3 w-3" /></span>
+                <span className="-ml-6.25 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-gray-200 bg-white text-[#3e8914]"><Icon className="h-3 w-3" /></span>
                 <div className="min-w-0 text-sm">
                   <p className="font-bold text-[#233D4D]">{event.title}</p>
-                  {event.detail && <p className="break-words whitespace-pre-line text-[#334155]">{event.detail}</p>}
+                  {event.detail && <p className="wrap-break-word whitespace-pre-line text-[#334155]">{event.detail}</p>}
                   <p className="text-xs text-gray-500">
                     {timeOf(event.at)} · {event.actor.name} · {FROM[event.source]}
                     {event.requestNumber && (

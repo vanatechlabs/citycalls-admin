@@ -8,5 +8,5 @@ export function PageNote({ children }: { children: ReactNode }) {
 }
 
 export const AllCustomersLink = ({ children = 'All Customers', show }: { children?: ReactNode; show?: string }) => (
-  <Link href={`/dashboard/customer-profiles${show ? `?show=${show}` : ''}`} className="font-bold text-blue-700 hover:underline">{children}</Link>
+  <Link href={`/dashboard/customer-profiles${show ? `?view=requests&show=${show}` : ''}`} className="font-bold text-blue-700 hover:underline">{children}</Link>
 );

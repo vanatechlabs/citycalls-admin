@@ -17,6 +17,8 @@ export interface AssignPanelProps {
   branchId?: string | null;
   /** Show only this sub-branch's employees, and give them the job in its name. */
   subBranch?: { id: string; employeeIds: string[] };
+  /** The sheet around it already names the job. */
+  hideJob?: boolean;
 }
 
 type Who = 'ALL' | 'EMPLOYEE' | 'VENDOR';
@@ -32,7 +34,7 @@ const slotText = (date: string | null, slot: string | null) =>
  * and All Customers, for a first assignment, a change of technician and a
  * repeat visit.
  */
-export function AssignPanel({ serviceRequestId, mode, onDone, branchId, subBranch }: AssignPanelProps) {
+export function AssignPanel({ serviceRequestId, mode, onDone, branchId, subBranch, hideJob }: AssignPanelProps) {
   const recs = useRecommendations(serviceRequestId, branchId);
   const assign = useAssignJob(mode === 'reassign' ? 'reassign' : 'assign');
   const reopen = useReopenJob();
@@ -109,14 +111,16 @@ export function AssignPanel({ serviceRequestId, mode, onDone, branchId, subBranc
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-2 border-gray-100 bg-gray-50 px-3 py-2 text-xs text-[#475569]">
+      {(!hideJob || job.assignee) && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-2 border-gray-100 bg-gray-50 px-3 py-2 text-xs text-[#475569]">
+        {!hideJob && <>
         <span className="font-mono font-bold text-[#233D4D]">#{job.number}</span>
         <span className="inline-flex items-center gap-1 font-semibold"><Wrench className="h-3 w-3" />{job.service ?? 'Service'}</span>
         <span className="inline-flex items-center gap-1"><CalendarClock className="h-3 w-3" />{slotText(job.scheduledDate, job.scheduledSlot)}</span>
         {job.pincode && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{job.pincode}</span>}
         {job.businessCategoryLabel && <Pill tone="purple">{job.businessCategoryLabel}</Pill>}
+        </>}
         {job.assignee && <Pill tone="blue">{mode === 'reopen' ? 'Done by' : 'Now with'}: {job.assignee.name ?? 'someone'}</Pill>}
-      </div>
+      </div>}
 
       {mode !== 'reopen' && <AutoAssignLine serviceRequestId={serviceRequestId} />}
 
@@ -151,7 +155,7 @@ export function AssignPanel({ serviceRequestId, mode, onDone, branchId, subBranc
         <ActionButton tone="outline" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={recs.isFetching} onClick={() => void recs.refetch()}>Refresh</ActionButton>
       </div>
 
-      <div className="space-y-2">
+      <div>
         <p className={LABEL}>Can do this job ({eligible.length})</p>
         {eligible.length === 0 && (
           <div className="border-2 border-gray-100">
@@ -162,7 +166,7 @@ export function AssignPanel({ serviceRequestId, mode, onDone, branchId, subBranc
           <CandidateCard key={candidateKey(c)} candidate={c} best={i === 0 && !wanted && !c.declinedReason}>
             {c.current && mode !== 'reopen'
               ? null
-              : <ActionButton size="sm" tone={i === 0 ? 'green' : 'orange'} loading={saving === candidateKey(c)} disabled={!!saving || missingReason} onClick={() => void pick(c)}>{actionLabel}</ActionButton>}
+              : <ActionButton size="sm" tone="green" loading={saving === candidateKey(c)} disabled={!!saving || missingReason} onClick={() => void pick(c)}>{actionLabel}</ActionButton>}
           </CandidateCard>
         ))}
         {eligible.length > FIRST_SHOWN && (

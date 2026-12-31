@@ -69,7 +69,7 @@ export function PaperViewer({ papers, start = 0, onClose }: { papers: ShownPaper
     <Dialog.Root open onOpenChange={(next) => { if (!next) onClose(); }}>
       <Dialog.Portal>
         {/* Dark by itself: a backdrop is left out when this opens on top of a side sheet. */}
-        <Dialog.Popup className="fixed inset-0 z-[70] flex flex-col bg-black/90 p-2 outline-none sm:p-6"
+        <Dialog.Popup className="fixed inset-0 z-70 flex flex-col bg-black/90 p-2 outline-none sm:p-6"
           onKeyDown={(e) => { if (papers.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) go(e.key === 'ArrowLeft' ? -1 : 1); }}>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 text-white">
             <Dialog.Title className="min-w-0 truncate text-sm font-bold">{paper.name}{papers.length > 1 && <span className="ml-2 font-medium text-gray-300">{index + 1} of {papers.length}</span>}</Dialog.Title>

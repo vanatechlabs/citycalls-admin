@@ -52,7 +52,7 @@ function SettingsForm({ initial }: { initial: VendorAppSettings }) {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-8 sm:[zoom:0.75] xl:grid-cols-5">
+    <div className="grid grid-cols-1 gap-8 sm:zoom-[0.75] xl:grid-cols-5">
       <div className="min-w-0 space-y-6 xl:col-span-2">
         <Panel title="Jobs & support" icon={<Settings2 className="h-5 w-5" />}>
           <div className="space-y-4">

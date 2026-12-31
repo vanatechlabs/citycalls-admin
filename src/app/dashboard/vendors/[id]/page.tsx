@@ -20,7 +20,7 @@ import { apiErrorMessage } from '@/lib/hooks/useStorefront';
 import { useSaveVendor, useSetVendorBlacklist, useVendor, useVendorPerformance, type VendorDetail } from '@/lib/hooks/useVendors';
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="grid grid-cols-1 gap-x-3 py-1.5 text-sm sm:grid-cols-[150px_1fr]"><dt className="text-gray-500">{label}</dt><dd className="min-w-0 font-semibold break-words text-[#334155]">{children}</dd></div>;
+  return <div className="grid grid-cols-1 gap-x-3 py-1.5 text-sm sm:grid-cols-[150px_1fr]"><dt className="text-gray-500">{label}</dt><dd className="min-w-0 font-semibold wrap-break-word text-[#334155]">{children}</dd></div>;
 }
 
 function OwnerLoginForm({ vendor, onClose }: { vendor: VendorDetail; onClose: () => void }) {

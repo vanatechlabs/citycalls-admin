@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Eye, Hourglass, MapPin, RefreshCw } from 'lucide-react';
-import { ActionButton, EmptyNote, Pagination, Pill, TableState, Th, THEAD_ROW } from '@/components/admin-kit/AdminKit';
+import { ActionButton, EmptyNote, Pagination, Pill, TableState } from '@/components/admin-kit/AdminKit';
 import { durationText, useNow } from '@/components/dispatch/AutoAssignLine';
 import { HAPPY_OUTCOME, type HappyCallOutcome } from '@/lib/hooks/useHappyCalls';
 import { customerProfilePath } from '@/lib/hooks/useCustomerProfiles';
 import { useRequests, type RequestAction, type RequestFilters, type RequestRow } from '@/lib/hooks/useCustomerWorkspace';
 import { apiErrorMessage } from '@/lib/hooks/useStorefront';
+import { LatestRequestButtons, LatestTechnician } from './LatestRequest';
 import { ACTION, RequestSheet, type SheetTarget, type SheetView } from './RequestSheet';
 import { GROUP, placeText, SOURCE, statusWords, technicianOf, visitDay } from './requestText';
 
@@ -36,7 +37,7 @@ function RowButtons({ row, open, wide }: { row: RequestRow; open: Open; wide?: b
 
 function AutoTime({ at }: { at: string }) {
   const wait = new Date(at).getTime() - useNow();
-  return <span className="flex items-center gap-1 text-[11px] font-semibold text-[#1d4ed8]"><Hourglass className="h-3 w-3 shrink-0" />{wait <= 0 ? 'Assigns automatically soon' : `Assigns automatically in ${durationText(wait)}`}</span>;
+  return <span className="flex items-center gap-1 whitespace-nowrap text-[9.5px] font-semibold text-[#1d4ed8]"><Hourglass className="h-3 w-3 shrink-0" />{wait <= 0 ? 'Auto-assign soon' : `Auto-assign in ${durationText(wait)}`}</span>;
 }
 
 function Technician({ row }: { row: RequestRow }) {
@@ -80,7 +81,7 @@ export function RequestList({ filters, page, pageSize = 20, onPage, emptyText = 
   const rows = list.data?.items ?? [];
   const meta = list.data?.meta;
   const open: Open = (row, view) => setTarget({ key: row.key, view, row });
-  const columns = hideCustomer ? 6 : 7;
+  const columns = hideCustomer ? 8 : 9;
 
   return (
     <>
@@ -92,21 +93,37 @@ export function RequestList({ filters, page, pageSize = 20, onPage, emptyText = 
       )}
       <div className={list.isPlaceholderData ? 'opacity-60' : undefined} aria-busy={list.isPlaceholderData}>
         <div className="hidden overflow-x-auto lg:block">
-          <table className="w-full border-collapse text-left text-[12px]">
-            <thead><tr className={THEAD_ROW}><Th>Request</Th>{!hideCustomer && <Th>Customer</Th>}<Th>Service and visit</Th><Th>Address</Th><Th>Status</Th><Th>Technician</Th><Th className="text-right">Action</Th></tr></thead>
+          <table className="w-full min-w-245 border-collapse text-left text-[11px]">
+            <thead>
+              <tr className="bg-[#233D4D] text-[10px] font-bold uppercase tracking-wider text-white">
+                {['S.No', 'Request', ...(hideCustomer ? [] : ['Customer']), 'Service', 'Visit', 'Address', 'Status', 'Technician'].map((h) => <th key={h} className="whitespace-nowrap px-2 py-1.5">{h}</th>)}
+                <th className="sticky right-0 bg-[#233D4D] px-2 py-1.5 text-right">Action</th>
+              </tr>
+            </thead>
             <tbody className="divide-y divide-gray-100">
-              {rows.map((row) => (
-                <tr key={row.key} className="align-top hover:bg-slate-50">
-                  <td className="px-4 py-3">
-                    <button type="button" onClick={() => open(row, 'DETAILS')} className="block font-mono font-bold text-blue-700 hover:underline">{row.number}</button>
-                    <Pill tone={SOURCE[row.source].tone} className="mt-1">{row.sourceLabel}</Pill>
+              {rows.map((row, i) => (
+                <tr key={row.key} className="group transition hover:bg-slate-50">
+                  <td className="px-2 py-1.25 font-bold text-[#3e8914]">{(page - 1) * pageSize + i + 1}</td>
+                  <td className="whitespace-nowrap px-2 py-1.25"><button type="button" onClick={() => open(row, 'DETAILS')} className="font-mono text-[10.5px] font-bold text-[#3e8914] hover:underline">{row.number}</button><span className="mt-0.5 block"><Pill tone={SOURCE[row.source].tone}>{row.sourceLabel}</Pill></span></td>
+                  {!hideCustomer && (
+                      <td className="max-w-40 px-2 py-1.25">
+                        {row.customer.code
+                          ? <Link href={customerProfilePath(row.customer.code)} title={row.customer.name} className="block truncate font-bold capitalize text-[#4B1426] hover:underline">{row.customer.name}</Link>
+                          : <span className="block truncate font-bold capitalize text-[#4B1426]" title={row.customer.name}>{row.customer.name}</span>}
+                        <span className="block whitespace-nowrap text-[10px] font-semibold text-slate-600">{row.customer.phone}</span>
+                      </td>
+                  )}
+                  <td className="max-w-40 truncate px-2 py-1.25 font-semibold text-slate-800" title={row.service}>{row.service ?? 'Not chosen'}</td>
+                  <td className="whitespace-nowrap px-2 py-1.25 leading-tight text-slate-700">{visitDay(row.scheduled.date)}<span className="block text-[9.5px] text-slate-500">{row.scheduled.slot}</span>{row.scheduled.toConfirm && <ToConfirm />}</td>
+                  <td className="max-w-40 truncate px-2 py-1.25 text-slate-700" title={placeText(row)}>{placeText(row) || '—'}</td>
+                  <td className="px-2 py-1.25"><Status row={row} /></td>
+                  <td className="max-w-36 px-2 py-1.25"><LatestTechnician row={row} />{row.statusGroup === 'UNASSIGNED' && row.autoAssignAt && <AutoTime at={row.autoAssignAt} />}</td>
+                  <td className="sticky right-0 bg-white px-2 py-1.25 shadow-[-6px_0_8px_-6px_rgba(35,61,77,0.18)] group-hover:bg-slate-50">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <LatestRequestButtons row={row} onOpen={open} />
+                      <button type="button" title="Open request" aria-label={`Open ${row.number}, ${row.customer.name}`} onClick={() => open(row, 'DETAILS')} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20"><Eye className="h-3 w-3" /></button>
+                    </div>
                   </td>
-                  {!hideCustomer && <td className="max-w-44 px-4 py-3"><Customer row={row} /></td>}
-                  <td className="max-w-52 px-4 py-3"><span className="block font-semibold text-[#334155]">{row.service ?? 'Service not chosen'}</span><span className="block text-[11px] text-gray-600">{visitDay(row.scheduled.date)}</span><span className="text-[11px] text-gray-600">{row.scheduled.slot}</span>{row.scheduled.toConfirm && <ToConfirm />}</td>
-                  <td className="max-w-52 px-4 py-3 text-gray-600"><span className="line-clamp-2" title={placeText(row)}>{placeText(row) || '—'}</span></td>
-                  <td className="px-4 py-3"><Status row={row} /></td>
-                  <td className="max-w-44 px-4 py-3"><Technician row={row} /></td>
-                  <td className="px-4 py-3"><RowButtons row={row} open={open} /></td>
                 </tr>
               ))}
               <TableState colSpan={columns} loading={list.isLoading} empty={!list.isLoading && !list.isError && rows.length === 0} emptyText={emptyText} />

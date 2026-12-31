@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight, CalendarDays, ChevronLeft, ChevronRight, CircleCheckBig, Clock3, Eye, FileSpreadsheet, Loader2, PackageSearch, Search,
-  Sparkles, Trash2, UserRoundPlus, UsersRound, X, type LucideIcon,
+  ListChecks, Sparkles, Trash2, UserRoundPlus, UsersRound, X, type LucideIcon,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 import { PageShell } from '@/components/registrations/shared/PageShell';
+import { RequestSheet, type SheetTarget } from '@/components/customer-workspace/RequestSheet';
+import { LatestRequestButtons, LatestTechnician } from '@/components/customer-workspace/LatestRequest';
 import { RequestsPanel } from '@/components/customer-workspace/RequestsPanel';
 import { PermissionGate } from '@/components/ui/PermissionGate';
 import { usePermission } from '@/lib/hooks/useAuth';
@@ -42,21 +44,6 @@ const SOURCE_STYLE: Record<NonNullable<CustomerRow['source']>['kind'], string> =
   CRM: 'border-slate-200 bg-slate-50 text-slate-700',
 };
 
-// The page's two views: every request (where staff work), and one row per customer.
-const TABS = [{ value: 'requests', label: 'Requests' }, { value: 'customers', label: 'Customers' }] as const;
-function ViewTabs({ active }: { active: (typeof TABS)[number]['value'] }) {
-  return (
-    <nav aria-label="View" className="mb-4 flex gap-1 border-b-2 border-gray-200">
-      {TABS.map((tab) => (
-        <Link key={tab.value} href={tab.value === 'requests' ? '/dashboard/customer-profiles' : '/dashboard/customer-profiles?tab=customers'} aria-current={active === tab.value ? 'page' : undefined}
-          className={`-mb-0.5 border-b-2 px-4 py-2 text-sm font-bold ${active === tab.value ? 'border-[#3e8914] text-[#23471d]' : 'border-transparent text-gray-500 hover:text-[#23471d]'}`}>
-          {tab.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
 // The Status filter: every status, New as "New Enquiry".
 const STATUS_FILTERS = (Object.keys(CUSTOMER_STATUS_META) as CustomerStatus[]).map((s) => ({
   value: s,
@@ -70,6 +57,9 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.ch
 
 // Everyone who booked a service or enquired, one row per mobile number,
 // newest activity first.
+type Origin = CustomerWebsite | 'MOBILE_APP';
+const ORIGINS: { value: Origin; label: string }[] = [...CUSTOMER_WEBSITES, { value: 'MOBILE_APP', label: 'Mobile App' }];
+
 function CustomersView() {
   const router = useRouter();
   const pathname = usePathname();
@@ -85,9 +75,8 @@ function CustomersView() {
   const [sort, setSort] = useState<CustomerSort>((params.get('sort') as CustomerSort) || 'recent');
   const [page, setPage] = useState(Math.max(1, Number(params.get('page')) || 1));
   const [status, setStatusFilter] = useState<CustomerStatus | ''>((params.get('status') as CustomerStatus) || '');
-  const [website, setWebsite] = useState<CustomerWebsite | ''>(
-    CUSTOMER_WEBSITES.find((w) => w.value === params.get('site'))?.value ?? ''
-  );
+  const [website, setWebsite] = useState<Origin | ''>(ORIGINS.find((w) => w.value === params.get('site'))?.value ?? '');
+  const [target, setTarget] = useState<SheetTarget | null>(null);
   // Custom date range, on last activity or "customer since".
   const [from, setFrom] = useState(params.get('from') ?? '');
   const [to, setTo] = useState(params.get('to') ?? '');
@@ -98,7 +87,7 @@ function CustomersView() {
 
   // Keep the filters in the URL so a refresh / back button keeps them.
   useEffect(() => {
-    const next = new URLSearchParams({ tab: 'customers' });
+    const next = new URLSearchParams();
     if (q) next.set('q', q);
     if (status) next.set('status', status);
     if (website) next.set('site', website);
@@ -107,12 +96,13 @@ function CustomersView() {
     if (from) next.set('from', from);
     if (to) next.set('to', to);
     if ((from || to) && dateField === 'firstSeenAt') next.set('by', 'since');
-    router.replace(`${pathname}?${next}`, { scroll: false });
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }, [q, status, website, sort, page, from, to, dateField, pathname, router]);
 
   const filters = {
     q: q || undefined,
-    website: website || undefined,
+    ...(website === 'MOBILE_APP' ? { source: website } : website ? { website } : {}),
     ...(hasRange ? { from: from || undefined, to: to || undefined, dateField } : {}),
   };
   const { data: counts } = useCustomerStatusCounts(filters);
@@ -120,8 +110,8 @@ function CustomersView() {
 
   const clearDates = () => { setFrom(''); setTo(''); setPage(1); };
   const showStatus = (next: CustomerStatus | '') => { setStatusFilter(next); setPage(1); };
-  const showWebsite = (next: CustomerWebsite | '') => { setWebsite(next); setPage(1); };
-  const websiteLabel = CUSTOMER_WEBSITES.find((w) => w.value === website)?.label;
+  const showWebsite = (next: Origin | '') => { setWebsite(next); setPage(1); };
+  const websiteLabel = ORIGINS.find((w) => w.value === website)?.label;
   const items = data?.items ?? [];
   const meta = data?.meta;
   const totalPages = meta?.totalPages ?? 1;
@@ -193,12 +183,12 @@ function CustomersView() {
   return (
     <PageShell
       title="All Customers"
-      description="One row per customer, from the websites, the app and the phone. Open a customer to see their history."
+      description="Every customer who booked a service or enquired, from the websites, the app or the phone — open a profile to see their full history."
       actions={
         <div className="flex flex-wrap items-center gap-2">
         {/* Which website's customers: anyone with a call or enquiry from it */}
         <div role="group" aria-label="Website" className="flex h-7.5 items-center rounded-[7px] border border-[#d8dce2] bg-white p-0.5 shadow-xs">
-          {[{ value: '' as const, label: 'All' }, ...CUSTOMER_WEBSITES].map((w) => (
+          {[{ value: '' as const, label: 'All' }, ...ORIGINS].map((w) => (
             <button
               key={w.value || 'all'}
               type="button"
@@ -213,6 +203,9 @@ function CustomersView() {
           ))}
         </div>
         {/* PermissionGate waits for hydration, so the server HTML always matches. */}
+        <Link href="/dashboard/customer-profiles?view=requests" className="flex items-center gap-1.5 rounded-[6px] border border-[#233D4D] bg-white px-4 py-2 text-xs font-bold text-[#233D4D] hover:bg-slate-50">
+          <ListChecks className="h-3.5 w-3.5" /> All Requests
+        </Link>
         <PermissionGate module="customers" action="create">
           <Link
             href="/dashboard/call-enquiries/add"
@@ -224,7 +217,6 @@ function CustomersView() {
         </div>
       }
     >
-      <ViewTabs active="customers" />
       <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
         {SUMMARY_CARDS.map((card) => {
           const Icon = card.icon;
@@ -355,16 +347,16 @@ function CustomersView() {
           <table className="w-full min-w-295 border-collapse text-left">
             <thead>
               <tr className="bg-[#233D4D] text-[10px] font-bold uppercase tracking-wider text-white">
-                {['S.No', 'Customer', 'Mobile', 'Email', 'City', 'Source', 'Status', 'Type', 'Services', 'Reopens', 'Call Enq.', 'Web Enq.', 'Last Activity', 'Since'].map((h) => (
+                {['S.No', 'Customer', 'Mobile', 'Email', 'City', 'Source', 'Status', 'Technician', 'Type', 'Services', 'Reopens', 'Call Enq.', 'Web Enq.', 'Last Activity', 'Since'].map((h) => (
                   <th key={h} className="whitespace-nowrap px-2 py-1.5">{h}</th>
                 ))}
-                <th className="px-2 py-1.5 text-right">Action</th>
+                <th className="sticky right-0 bg-[#233D4D] px-2 py-1.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className={`divide-y divide-gray-100 transition-opacity ${isFetching && !isLoading ? 'opacity-60' : ''}`}>
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={15} className="py-10 text-center text-[11.5px] text-[#6c7587]">
+                  <td colSpan={16} className="py-10 text-center text-[11.5px] text-[#6c7587]">
                     {isLoading ? 'Loading customers...' : isError ? 'Could not load customers — please refresh.' : q || hasRange || status || website ? 'No customer matches these filters.' : 'No customers yet.'}
                   </td>
                 </tr>
@@ -378,7 +370,7 @@ function CustomersView() {
                   const moves = canEdit ? customerStatusMoves(c) : [];
                   const statusMeta = CUSTOMER_STATUS_META[c.status];
                   return (
-                    <tr key={c._id} onClick={() => router.push(href)} className="cursor-pointer text-[11px] transition hover:bg-slate-50/80">
+                    <tr key={c._id} onClick={() => router.push(href)} className="group cursor-pointer text-[11px] transition hover:bg-slate-50">
                       <td className="px-2 py-1.25 font-bold text-[#3e8914]">{start + i + 1}</td>
                       <td className="max-w-47.5 px-2 py-1.25">
                         <span className="block truncate font-bold capitalize leading-tight text-[#4B1426]" title={c.name}>{c.name}</span>
@@ -420,6 +412,7 @@ function CustomersView() {
                           <span className={`whitespace-nowrap rounded border px-1.5 py-px text-[10px] font-bold ${statusMeta.className}`}>{statusLabel(c)}</span>
                         )}
                       </td>
+                      <td className="max-w-37.5 px-2 py-1.25"><LatestTechnician row={c.request} /></td>
                       <td className="px-2 py-1.25"><span className={`whitespace-nowrap rounded border px-1 py-px text-[9.5px] font-bold ${kind.className}`}>{kind.label}</span></td>
                       <td className="px-2 py-1.25">{count(c.stats.services)}</td>
                       <td className="px-2 py-1.25">{count(c.stats.reopens, true)}</td>
@@ -427,8 +420,9 @@ function CustomersView() {
                       <td className="px-2 py-1.25">{count(c.stats.webEnquiries)}</td>
                       <td className="whitespace-nowrap px-2 py-1.25 text-slate-700">{formatDate(c.lastSeenAt)}</td>
                       <td className="whitespace-nowrap px-2 py-1.25 text-slate-700">{formatDate(c.firstSeenAt)}</td>
-                      <td className="px-2 py-1.25">
+                      <td className="sticky right-0 bg-white px-2 py-1.25 shadow-[-6px_0_8px_-6px_rgba(35,61,77,0.18)] group-hover:bg-slate-50">
                         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <LatestRequestButtons row={c.request} onOpen={(row, view) => setTarget({ key: row.key, view, row })} />
                           <Link href={href} title="View profile" className={`${ICON_BUTTON} border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20`}>
                             <Eye className="h-3 w-3" />
                           </Link>
@@ -475,25 +469,28 @@ function CustomersView() {
           </div>
         )}
       </div>
+      <RequestSheet target={target} onClose={() => setTarget(null)} showHistory={false} />
     </PageShell>
   );
 }
 
 // Customer Section → All Customers.
 function AllCustomers() {
-  const customers = useSearchParams().get('tab') === 'customers';
-  if (customers) return <CustomersView />;
+  const requests = useSearchParams().get('view') === 'requests';
+  if (!requests) return <CustomersView />;
   return (
     <PageShell
-      title="All Customers"
+      title="All Requests"
       description="Every request from the websites, the app and the phone in one place. Assign a technician, follow the visit and answer the customer from here."
       actions={
+        <div className="flex flex-wrap items-center gap-2">
+        <Link href="/dashboard/customer-profiles" className="flex items-center gap-1.5 rounded-[6px] border border-[#233D4D] bg-white px-4 py-2 text-xs font-bold text-[#233D4D] hover:bg-slate-50"><ChevronLeft className="h-3.5 w-3.5" /> All Customers</Link>
         <PermissionGate module="customers" action="create">
           <Link href="/dashboard/registrations/new" className="flex w-fit items-center gap-1.5 bg-[#4B1426] px-4 py-2 text-xs font-bold text-white hover:bg-[#3a0f1d]"><UserRoundPlus className="h-3.5 w-3.5" /> New service call</Link>
         </PermissionGate>
+        </div>
       }
     >
-      <ViewTabs active="requests" />
       <RequestsPanel />
     </PageShell>
   );

@@ -7,9 +7,9 @@ import {
 } from 'lucide-react';
 import { ActionButton, EmptyNote, LABEL, Pill, SELECT, SELECT_ARROW } from '@/components/admin-kit/AdminKit';
 import { AssignPanel } from '@/components/dispatch/AssignPanel';
+import { PartnerSheet } from '@/components/partners/PartnerSheet';
 import { AutoAssignLine } from '@/components/dispatch/AutoAssignLine';
 import { TrackPanel } from '@/components/dispatch/TrackPanel';
-import { PartnerSheet } from '@/components/partners/PartnerSheet';
 import { HAPPY_OUTCOME, type HappyCallOutcome } from '@/lib/hooks/useHappyCalls';
 import { customerProfilePath } from '@/lib/hooks/useCustomerProfiles';
 import { useRefreshRequest, useRequestRow, type RequestAction, type RequestRow } from '@/lib/hooks/useCustomerWorkspace';
@@ -46,7 +46,7 @@ const MAIN: RequestAction[] = ['ASSIGN', 'REASSIGN', 'TRACK', 'DECIDE_CANCELLATI
 /** Everything about one request, and everything the office can do with it, beside the list. */
 export function RequestSheet({ target, onClose, showHistory = true }: { target: SheetTarget | null; onClose: () => void; showHistory?: boolean }) {
   return (
-    <PartnerSheet open={!!target} onClose={onClose} title={target?.row ? `Request ${target.row.number}` : 'Request'} description={target?.row ? `${target.row.customer.name} · ${target.row.service ?? ''}` : undefined}>
+    <PartnerSheet open={!!target} onClose={onClose} title={target?.row ? `${target.row.customer.name} · ${target.row.number}` : 'Request'} description={target?.row ? [target.row.service, visitText(target.row), placeText(target.row)].filter(Boolean).join(' · ') : undefined}>
       {target && <Body key={`${target.key}:${target.view}`} target={target} onClose={onClose} showHistory={showHistory} />}
     </PartnerSheet>
   );
@@ -102,12 +102,11 @@ function Body({ target, onClose, showHistory }: { target: SheetTarget; onClose: 
   };
 
   return (
-    <div className="space-y-4 p-4 sm:p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       {view !== 'DETAILS' && (
-        <div className="space-y-2">
-          <button type="button" onClick={() => setView('DETAILS')} className="flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline"><ArrowLeft className="h-3.5 w-3.5" />Request details</button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-[#23471d]">{view === 'ASSIGN' && row.kind === 'registration' ? 'Check the booking, then choose who goes' : ACTION[view].title}</h3>
-          <p className="text-xs text-gray-500"><span className="font-mono font-bold">{row.number}</span> · {row.customer.name} · {row.service} · {visitText(row)}</p>
+          <button type="button" onClick={() => setView('DETAILS')} className="flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline"><ArrowLeft className="h-3.5 w-3.5" />Request details</button>
         </div>
       )}
       {panel()}
@@ -132,13 +131,13 @@ function AssignSection({ row, mode, onDone }: { row: RequestRow; mode: 'assign' 
         </div>
       )}
       {mode === 'assign' && !branchId && <AutoAssignLine serviceRequestId={row.id} />}
-      {(branchId || mode === 'reopen') && <AssignPanel key={`${row.id}:${branchId}`} serviceRequestId={row.id} mode={mode} branchId={branchId || null} onDone={onDone} />}
+      {(branchId || mode === 'reopen') && <AssignPanel key={`${row.id}:${branchId}`} serviceRequestId={row.id} mode={mode} branchId={branchId || null} hideJob onDone={onDone} />}
     </div>
   );
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="min-w-0"><dt className="text-[11px] font-bold text-gray-500 uppercase">{label}</dt><dd className="mt-0.5 text-sm break-words text-[#233D4D]">{children}</dd></div>;
+  return <div className="min-w-0"><dt className="text-[11px] font-bold text-gray-500 uppercase">{label}</dt><dd className="mt-0.5 text-sm wrap-break-word text-[#233D4D]">{children}</dd></div>;
 }
 
 export function ContactLinks({ phone, name }: { phone: string; name: string }) {

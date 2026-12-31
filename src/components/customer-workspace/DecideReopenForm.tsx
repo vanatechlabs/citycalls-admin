@@ -75,7 +75,7 @@ function PickSomeoneElse({ jobId, chosen, onPick, disabled }: { jobId: string; c
     <div className="space-y-2">
       <p className={LABEL}>Who should go? ({people.length})</p>
       {people.length === 0 && <div className="border-2 border-gray-100"><EmptyNote title="Nobody else qualifies for this job right now" text="Send the same technician, or fix what is missing in someone’s profile." /></div>}
-      <div className="max-h-[28rem] space-y-2 overflow-y-auto">
+      <div className="max-h-112 space-y-2 overflow-y-auto">
         {people.map((c, i) => {
           const picked = !!chosen && candidateKey(chosen) === candidateKey(c);
           return (

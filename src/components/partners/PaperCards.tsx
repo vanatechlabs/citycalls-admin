@@ -98,7 +98,7 @@ function Card({ paper, category, photoEntity, number, save, review, open }: Card
   return (
     <li className={`space-y-3 border-2 p-3 ${paper.status === 'VERIFIED' ? 'border-[#a5d6a7] bg-[#e8f5e9]/40' : paper.status === 'REJECTED' ? 'border-[#fca5a5] bg-[#fee2e2]/40' : 'border-gray-200 bg-white'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="min-w-0 text-sm font-bold break-words text-[#233D4D]">{name}</p>
+        <p className="min-w-0 text-sm font-bold wrap-break-word text-[#233D4D]">{name}</p>
         <Pill tone={STATE[paper.status].tone}>{STATE[paper.status].label}</Pill>
       </div>
       {(paper.number || paper.validity) && (

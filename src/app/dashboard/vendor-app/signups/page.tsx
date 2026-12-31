@@ -150,7 +150,7 @@ function Decide({ s, onDone }: { s: VendorSignupDetail; onDone: () => void }) {
 }
 
 const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div><dt className="text-[11px] font-bold text-gray-500">{label}</dt><dd className="text-sm font-semibold break-words text-[#334155]">{children || '—'}</dd></div>
+  <div><dt className="text-[11px] font-bold text-gray-500">{label}</dt><dd className="text-sm font-semibold wrap-break-word text-[#334155]">{children || '—'}</dd></div>
 );
 
 function Review({ id, onDone }: { id: string; onDone: () => void }) {

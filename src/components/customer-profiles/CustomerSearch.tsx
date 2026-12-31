@@ -117,7 +117,7 @@ export function CustomerSearch() {
   return (
     // Same look as the Arogya admin's top-bar search — a pill that widens
     // while in use — in CityCalls green.
-    <div ref={boxRef} className={`relative transition-[width] duration-300 ease-out ${open ? 'md:w-[420px]' : 'md:w-[340px]'} md:max-w-full`}>
+    <div ref={boxRef} className={`relative transition-[width] duration-300 ease-out ${open ? 'md:w-105' : 'md:w-85'} md:max-w-full`}>
       {/* Phones: an icon that opens the box over the top bar */}
       <button
         type="button"
@@ -163,7 +163,7 @@ export function CustomerSearch() {
           id="customer-search-results"
           role="listbox"
           className={`absolute z-50 mt-1.5 overflow-hidden border border-slate-200 bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] animate-in fade-in slide-in-from-top-1 duration-200 ${
-            mobileOpen ? 'fixed inset-x-3 top-[60px] md:absolute md:inset-x-auto md:top-auto' : ''
+            mobileOpen ? 'fixed inset-x-3 top-15 md:absolute md:inset-x-auto md:top-auto' : ''
           } md:left-0 md:w-[min(460px,90vw)]`}
         >
           {!showResults ? (
@@ -215,7 +215,7 @@ export function CustomerSearch() {
                         title={`${kind.label} customer · matched on ${c.matchedOn}`}
                         className={`relative flex w-full items-center gap-2.5 px-3 py-1.5 text-left transition-colors ${isActive ? 'bg-slate-50' : ''}`}
                       >
-                        <span className={`absolute inset-y-1 left-0 w-[2px] rounded-full bg-[#3e8914] transition-opacity ${isActive ? 'opacity-100' : 'opacity-0'}`} />
+                        <span className={`absolute inset-y-1 left-0 w-0.5 rounded-full bg-[#3e8914] transition-opacity ${isActive ? 'opacity-100' : 'opacity-0'}`} />
                         <span className={`flex h-7 w-7 shrink-0 items-center justify-center border text-[10.5px] font-bold uppercase ${AVATAR_TONE[c.kind]}`}>
                           {initialsOf(c.name)}
                         </span>
@@ -253,7 +253,7 @@ export function CustomerSearch() {
                   <kbd className="ml-1 rounded border border-slate-200 bg-white px-1 font-sans text-[9px]">esc</kbd> close
                 </span>
                 <Link
-                  href={`/dashboard/customer-profiles?tab=customers&q=${encodeURIComponent(query)}`}
+                  href={`/dashboard/customer-profiles?q=${encodeURIComponent(query)}`}
                   onClick={close}
                   className="ml-auto inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#2f6b0f] hover:underline"
                 >
