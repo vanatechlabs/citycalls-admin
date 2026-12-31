@@ -1,15 +1,20 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { CalendarClock, CalendarHeart, Check, Edit, Moon, Palette, Plus, Sparkles, Star, Trash2, X } from 'lucide-react';
+import { CalendarClock, CalendarHeart, Check, Copy, Edit, Moon, Palette, Plus, Power, Sparkles, Star, Trash2, TriangleAlert, X } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import Swal from 'sweetalert2';
 
 import {
   apiErrorMessage, STORE_EFFECTS, StoreEffect, StoreThemeDoc, StoreThemeInput, THEME_COLOR_KEYS, ThemeColors, ThemeItem,
-  useDeleteStoreTheme, useSaveStoreTheme, useStoreThemes,
+  useDeleteStoreTheme, useSaveStoreTheme, useStorefrontConfig, useStoreThemes,
 } from '@/lib/hooks/useStorefront';
-import { COLOR_LABELS, EFFECT_HINTS, EFFECT_LABELS, MORE_FESTIVAL_PRESETS, nextWindow, presetFor, THEME_PRESETS, ThemePreset, upcomingFestivals, UpcomingFestival } from '@/lib/storefrontPresets';
+import { scheduleInputIndia, scheduleIsoIndia } from '@/lib/campaignForm';
+import { hardToReadOn } from '@/lib/storefrontHomeText';
+import { sharedDays, winsOver } from '@/lib/storefrontSchedule';
+import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
+import { lookId } from '@/lib/themeScene/clip';
+import { COLOR_LABELS, EFFECT_HINTS, EFFECT_LABELS, indiaYear, MORE_FESTIVAL_PRESETS, nextWindow, presetFor, THEME_PRESETS, ThemePreset, upcomingFestivals, UpcomingFestival } from '@/lib/storefrontPresets';
 import { useSceneClips } from '@/lib/hooks/useSceneClips';
 import { graphicsFor, sceneYear, ThemeGraphics, withGraphicsDefaults } from '@/lib/themeScene/graphics';
 import { themeLook } from '@/lib/themeScene/themeLook';
@@ -44,15 +49,11 @@ interface FormState {
   priority: number;
 }
 
-// <input type="datetime-local"> works in the admin's local time.
-function toLocalInput(date?: Date | string) {
-  if (!date) return '';
-  const d = new Date(date);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+// Themes start and end by the clock in India, wherever the admin sits.
+const IST = 'Asia/Kolkata';
+const toInput = (date?: Date | string) => scheduleInputIndia(date instanceof Date ? date.toISOString() : date);
 function formatWhen(value?: string) {
-  return value ? new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  return value ? new Date(value).toLocaleString('en-IN', { timeZone: IST, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 }
 // A problem while filming the 3D look has its own words; the rest is the server's.
 function saveError(error: unknown, fallback: string) {
@@ -64,9 +65,9 @@ function slugify(text: string) {
 
 function formFromPreset(preset: ThemePreset): FormState {
   const window = nextWindow(preset);
-  const year = preset.id ? sceneYear() : (window?.start ?? new Date()).getFullYear();
+  const year = window ? indiaYear(window.start) : sceneYear();
   return {
-    key: slugify(`${preset.id ?? preset.base}-${preset.festive ? year : 'look'}`),
+    key: slugify(`${preset.keyedAs ?? preset.id ?? preset.base}-${preset.festive ? year : 'look'}`),
     name: preset.festive ? `${preset.name} ${year}` : preset.name,
     base: preset.base,
     header: [...preset.header],
@@ -79,8 +80,8 @@ function formFromPreset(preset: ThemePreset): FormState {
     isDefault: false,
     active: true,
     scheduled: preset.festive,
-    startsAt: toLocalInput(window?.start),
-    endsAt: toLocalInput(window?.end),
+    startsAt: toInput(window?.start),
+    endsAt: toInput(window?.end),
     priority: 0,
   };
 }
@@ -89,15 +90,15 @@ function formFromPreset(preset: ThemePreset): FormState {
 // festivals get priority 1 so they win the odd shared day with a fixed one
 // (Raksha Bandhan right after Independence Day).
 function formFromFestival(festival: UpcomingFestival): FormState {
-  const year = festival.day.getFullYear();
+  const year = indiaYear(festival.day);
   return {
     ...formFromPreset(festival.preset),
-    key: slugify(`${festival.name}-${year}`),
+    key: slugify(`${festival.preset.keyedAs ?? festival.name}-${year}`),
     name: `${festival.name} ${year}`,
     eyebrow: festival.eyebrow ?? '',
     scheduled: true,
-    startsAt: toLocalInput(festival.start),
-    endsAt: toLocalInput(festival.end),
+    startsAt: toInput(festival.start),
+    endsAt: toInput(festival.end),
     priority: festival.preset.window ? 0 : 1,
     graphics: graphicsFor(festival.graphics ?? festival.preset.graphics),
   };
@@ -117,23 +118,25 @@ function inputFromForm(form: FormState): StoreThemeInput {
     festive: form.festive,
     isDefault: form.isDefault,
     active: form.isDefault ? true : form.active,
-    startsAt: form.scheduled && !form.isDefault ? new Date(form.startsAt).toISOString() : null,
-    endsAt: form.scheduled && !form.isDefault ? new Date(form.endsAt).toISOString() : null,
+    startsAt: form.scheduled && !form.isDefault ? scheduleIsoIndia(form.startsAt) : null,
+    endsAt: form.scheduled && !form.isDefault ? scheduleIsoIndia(form.endsAt) : null,
     priority: form.priority,
   };
 }
 
 // The saved theme already covering this festival's dates, if any.
 function scheduledFor(festival: UpcomingFestival, themes: StoreThemeDoc[]) {
-  return themes.find((theme) => theme.base === festival.preset.base && (!festival.preset.id || theme.key.startsWith(festival.preset.id)) && theme.startsAt && theme.endsAt
+  const { base, id, wasKeyed } = festival.preset;
+  const isIt = (theme: StoreThemeDoc) => (theme.base === base && (!id || theme.key.startsWith(id))) || Boolean(wasKeyed && theme.key.startsWith(wasKeyed));
+  return themes.find((theme) => isIt(theme) && theme.startsAt && theme.endsAt
     && new Date(theme.startsAt) <= festival.end && new Date(theme.endsAt) >= festival.start);
 }
 
 function formatDay(date: Date) {
-  return date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return date.toLocaleDateString('en-IN', { timeZone: IST, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
 function formatShort(date: Date) {
-  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString('en-IN', { timeZone: IST, day: 'numeric', month: 'short' });
 }
 
 function formFromTheme(theme: StoreThemeDoc): FormState {
@@ -152,8 +155,8 @@ function formFromTheme(theme: StoreThemeDoc): FormState {
     isDefault: theme.isDefault,
     active: theme.active,
     scheduled: Boolean(theme.startsAt),
-    startsAt: toLocalInput(theme.startsAt),
-    endsAt: toLocalInput(theme.endsAt),
+    startsAt: toInput(theme.startsAt),
+    endsAt: toInput(theme.endsAt),
     priority: theme.priority ?? 0,
   };
 }
@@ -170,6 +173,9 @@ export default function CustomerAppThemesPage() {
   const { data: themes, isLoading, isError } = useStoreThemes();
   const saveTheme = useSaveStoreTheme();
   const deleteTheme = useDeleteStoreTheme();
+  const { data: config } = useStorefrontConfig();
+  const canDelete = useIsSuperAdmin();
+  const homeText = config?.homeText ?? undefined;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [keyTouched, setKeyTouched] = useState(false);
@@ -178,7 +184,7 @@ export default function CustomerAppThemesPage() {
   const everyday = themes?.find((theme) => theme.isDefault);
   const liveFestival = useMemo(() => (themes ?? [])
     .filter((theme) => !theme.isDefault && theme.status === 'live' && theme.startsAt)
-    .sort((a, b) => b.priority - a.priority)[0], [themes]);
+    .sort((a, b) => (winsOver(a, b) ? -1 : 1))[0], [themes]);
   const showing = liveFestival ?? everyday;
   const upcoming = (themes ?? []).filter((theme) => theme.status === 'scheduled');
   const festivals = useMemo(() => upcomingFestivals(), []);
@@ -197,7 +203,9 @@ export default function CustomerAppThemesPage() {
   async function withClip(input: StoreThemeInput): Promise<StoreThemeInput> {
     if (!input.graphics?.enabled) return input;
     const look = themeLook(input, input.graphics);
-    return { ...input, graphicsClip: await clipFor(look, themes?.find((theme) => theme._id === editingId)?.graphicsClip) };
+    // A copy, or the same festival next year, can play a clip that was already made.
+    const id = lookId(look);
+    return { ...input, graphicsClip: await clipFor(look, themes?.find((theme) => theme.graphicsClip?.look === id)?.graphicsClip) };
   }
 
   async function scheduleAll() {
@@ -237,6 +245,22 @@ export default function CustomerAppThemesPage() {
     setKeyTouched(true);
     setForm(formFromTheme(theme));
   }
+  function openCopy(theme: StoreThemeDoc) {
+    const keys = new Set((themes ?? []).map((other) => other.key));
+    const base = `${theme.key.slice(0, 32)}-copy`;
+    let key = base;
+    for (let n = 2; keys.has(key); n += 1) key = `${base}-${n}`;
+    setEditingId(null);
+    setKeyTouched(true);
+    // Without dates, so the copy never fights the original for the same days.
+    setForm({ ...formFromTheme(theme), key, name: `${theme.name} copy`.slice(0, 60), isDefault: false, active: true, scheduled: false, startsAt: '', endsAt: '' });
+  }
+  function toggleTheme(theme: StoreThemeDoc) {
+    saveTheme.mutate({ id: theme._id, active: !theme.active }, {
+      onSuccess: () => showToast('success', `${theme.name} is ${theme.active ? 'switched off' : 'switched on'}`),
+      onError: (error) => showToast('error', apiErrorMessage(error, 'Could not change the theme')),
+    });
+  }
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => (current ? { ...current, [key]: value } : current));
   }
@@ -244,7 +268,7 @@ export default function CustomerAppThemesPage() {
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!form || savingRef.current) return;
-    if (form.scheduled && (!form.startsAt || !form.endsAt || new Date(form.endsAt) <= new Date(form.startsAt))) {
+    if (form.scheduled && (!form.startsAt || !form.endsAt || form.endsAt <= form.startsAt)) {
       showToast('warning', 'Pick a start and an end, with the end after the start');
       return;
     }
@@ -282,6 +306,11 @@ export default function CustomerAppThemesPage() {
     });
   }
 
+  const overlaps = form?.active && form.scheduled && !form.isDefault && form.startsAt && form.endsAt
+    ? sharedDays({ _id: editingId ?? undefined, name: form.name, startsAt: scheduleIsoIndia(form.startsAt), endsAt: scheduleIsoIndia(form.endsAt), priority: form.priority }, (themes ?? []).filter((theme) => theme.active && !theme.isDefault))
+    : [];
+  const homeTextHidden = Boolean(form && homeText && [homeText.headline, homeText.supporting].some((line) => hardToReadOn(line, homeText.placement, [{ name: form.name, header: form.header, onHeader: form.colors.onHeader }]).length));
+
   return (
     <div className="min-h-[calc(100vh-100px)] w-[calc(100%+12px)] -mt-3 -ml-3 bg-white">
       <div className="flex min-h-full flex-col p-6" style={{ zoom: 0.75 }}>
@@ -298,7 +327,7 @@ export default function CustomerAppThemesPage() {
             <div className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#233D4D]"><Sparkles className="h-4 w-4" /> Showing in the app now</div>
             {showing ? (
               <>
-                <ThemePhonePreview header={showing.header?.length ? showing.header : presetFor(showing.base).header} colors={{ ...presetFor(showing.base).colors, ...showing.colors }} eyebrow={showing.eyebrow} effects={showing.effects} items={showing.items} base={showing.base} graphics={showing.graphics} endsAt={showing.endsAt} />
+                <ThemePhonePreview header={showing.header?.length ? showing.header : presetFor(showing.base).header} colors={{ ...presetFor(showing.base).colors, ...showing.colors }} eyebrow={showing.eyebrow} effects={showing.effects} items={showing.items} base={showing.base} graphics={showing.graphics} endsAt={showing.endsAt} homeText={homeText} />
                 <p className="mt-3 text-center text-sm font-semibold text-gray-800">{showing.name}</p>
                 <p className="text-center text-xs text-gray-500">{showing.isDefault ? 'Everyday theme' : `Until ${formatWhen(showing.endsAt)}`}</p>
               </>
@@ -322,7 +351,7 @@ export default function CustomerAppThemesPage() {
                       </div>
                       <div className="px-3 py-2">
                         <div className="text-sm font-semibold text-gray-900">{preset.name}</div>
-                        <div className="text-[11px] text-gray-500">{window ? `${window.start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} – ${window.end.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : preset.id ? 'Pick the dates' : preset.festive ? 'Pick dates (lunar calendar)' : 'All year'}</div>
+                        <div className="text-[11px] text-gray-500">{window ? `${formatShort(window.start)} – ${formatShort(window.end)}` : preset.id ? 'Pick the dates' : preset.festive ? 'Pick dates (lunar calendar)' : 'All year'}</div>
                       </div>
                     </button>
                   );
@@ -382,7 +411,7 @@ export default function CustomerAppThemesPage() {
                       {festival.moon && <Moon className="h-3.5 w-3.5 text-gray-400" aria-label="Moon sighting" />}
                       {formatDay(festival.day)}
                     </div>
-                    <div className="text-[11px] text-gray-400">Shows {formatShort(festival.start)} → {formatShort(festival.end)}{festival.eyebrow ? ` · “${festival.eyebrow.replace('{year}', String(festival.end.getFullYear()))}”` : ''}</div>
+                    <div className="text-[11px] text-gray-400">Shows {formatShort(festival.start)} → {formatShort(festival.end)}{festival.eyebrow ? ` · “${festival.eyebrow.replace('{year}', String(indiaYear(festival.end)))}”` : ''}</div>
                     <div className="mt-1 flex gap-2">
                       {saved ? (
                         <button type="button" onClick={() => openEdit(saved)} className="text-xs font-semibold text-blue-600 hover:underline">Edit “{saved.name}”</button>
@@ -429,7 +458,17 @@ export default function CustomerAppThemesPage() {
                       className="flex h-9.5 w-9.5 items-center justify-center rounded-[8px] border border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20">
                       <Edit className="h-4.5 w-4.5" />
                     </button>
+                    <button type="button" onClick={() => openCopy(theme)} title="Copy theme" aria-label={`Copy ${theme.name}`}
+                      className="flex h-9.5 w-9.5 items-center justify-center rounded-[8px] border border-gray-300 bg-gray-50 text-gray-600 hover:bg-gray-100">
+                      <Copy className="h-4.5 w-4.5" />
+                    </button>
                     {!theme.isDefault && (
+                      <button type="button" onClick={() => toggleTheme(theme)} disabled={saveTheme.isPending} aria-pressed={theme.active} title={theme.active ? 'Switch off' : 'Switch on'} aria-label={`${theme.active ? 'Switch off' : 'Switch on'} ${theme.name}`}
+                        className={`flex h-9.5 w-9.5 items-center justify-center rounded-[8px] border disabled:opacity-50 ${theme.active ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700' : 'border-gray-300 bg-gray-100 text-gray-400'}`}>
+                        <Power className="h-4.5 w-4.5" />
+                      </button>
+                    )}
+                    {!theme.isDefault && canDelete && (
                       <button type="button" onClick={() => handleDelete(theme)} title="Delete theme" aria-label="Delete theme"
                         className="flex h-9.5 w-9.5 items-center justify-center rounded-[8px] border border-red-400/30 bg-red-500/10 text-red-600 hover:bg-red-500/20">
                         <Trash2 className="h-4.5 w-4.5" />
@@ -486,8 +525,18 @@ export default function CustomerAppThemesPage() {
                       <div><label className={LABEL}>Starts</label><input type="datetime-local" required value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} className={FIELD} /></div>
                       <div><label className={LABEL}>Ends</label><input type="datetime-local" required value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} className={FIELD} /></div>
                       <div><label className={LABEL}>Priority <span className="text-gray-400">(wins on overlap)</span></label><input type="number" min={0} max={100} value={form.priority} onChange={(e) => set('priority', Math.max(0, Math.min(100, Number(e.target.value) || 0)))} className={FIELD} /></div>
+                      <p className="text-xs text-gray-500 md:col-span-3">India time. It starts and ends by itself; the everyday theme comes back afterwards.</p>
                     </div>
                   )}
+                  {overlaps.map(({ theme, from, to, wins, hidden }) => (
+                    <p key={theme._id} role="status" className={`mt-2 flex items-start gap-2 border-l-4 p-2 text-xs ${wins ? 'border-blue-400 bg-blue-50 text-blue-900' : 'border-amber-500 bg-amber-50 text-amber-900'}`}>
+                      <TriangleAlert className="h-4 w-4 shrink-0" />
+                      <span>
+                        “{theme.name}” also runs {formatWhen(from.toISOString())} → {formatWhen(to.toISOString())}.{' '}
+                        {wins ? 'This theme shows on those days.' : hidden ? `So customers would never see this one: raise its priority above ${theme.priority}.` : `“${theme.name}” shows on those days: raise this theme’s priority above ${theme.priority} to show this one.`}
+                      </span>
+                    </p>
+                  ))}
                   {!form.isDefault && (
                     <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} /> Switched on</label>
                   )}
@@ -556,7 +605,8 @@ export default function CustomerAppThemesPage() {
               <div className="border-l-2 border-gray-100 bg-[#f8fafc] p-5">
                 <div className="sticky top-0">
                   <div className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-gray-500">Live preview</div>
-                  <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} items={form.items} base={form.base} graphics={form.graphics} endsAt={form.scheduled ? form.endsAt : undefined} />
+                  <ThemePhonePreview header={form.header} colors={form.colors} eyebrow={form.eyebrow} effects={form.effects} items={form.items} base={form.base} graphics={form.graphics} endsAt={form.scheduled ? form.endsAt : undefined} homeText={homeText} />
+                  {homeTextHidden && <p role="status" className="mt-3 flex gap-2 border-l-4 border-amber-500 bg-amber-50 p-2 text-xs text-amber-900"><TriangleAlert className="h-4 w-4 shrink-0" /> Your home text is hard to read on this header. Change the header colours, or the text colour in App Storefront.</p>}
                   <div className="mt-5 flex gap-2">
                     <button type="button" onClick={() => setForm(null)} disabled={saving} className="flex-1 bg-gray-500 px-4 py-3 text-sm font-bold uppercase tracking-wider text-white disabled:opacity-50">Cancel</button>
                     <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 bg-[#3e8914] px-4 py-3 text-sm font-bold uppercase tracking-wider text-white hover:bg-[#347311] disabled:opacity-50">

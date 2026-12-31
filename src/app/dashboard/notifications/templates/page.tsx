@@ -7,7 +7,9 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { Separator } from '@/components/ui/separator';
+import { FilterChips } from '@/components/admin-kit/AdminKit';
+import { PartnerMessages } from '@/components/notifications/PartnerMessages';
+import { Connections } from '@/components/settings/Connections';
 
 import {
   useNotificationTemplates,
@@ -77,17 +79,20 @@ export default function TemplatesPage() {
   const { data: templates, isLoading, isError } = useNotificationTemplates();
   const data = templates || [];
   const [editing, setEditing] = useState<NotificationTemplate | null>(null);
+  const [view, setView] = useState<'ALL' | 'PARTNER' | 'WHATSAPP'>('ALL');
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between pb-1 mb-1.5 border-b border-border/50">
         <div>
           <h1 className="text-lg font-medium tracking-tight text-foreground">Notification Templates</h1>
-          <p className="text-[13px] text-muted-foreground">Manage messaging templates for SMS, WhatsApp, and Email. Registered per trigger event, seeded at setup.</p>
+          <p className="text-[13px] text-muted-foreground">The words we send in the app, by SMS, WhatsApp and email.</p>
         </div>
       </div>
 
-      <Card>
+      <FilterChips value={view} onChange={setView} options={[{ value: 'ALL', label: 'All templates' }, { value: 'PARTNER', label: 'WhatsApp to partners' }, { value: 'WHATSAPP', label: 'Campaign names and AiSensy key' }]} />
+
+      {view === 'PARTNER' ? <PartnerMessages /> : view === 'WHATSAPP' ? <Connections only="whatsapp" /> : <Card>
         <CardHeader>
           <CardTitle>Templates</CardTitle>
           <CardDescription>Use curly braces like {'{{Variable}}'} to insert dynamic data into messages.</CardDescription>
@@ -127,14 +132,15 @@ export default function TemplatesPage() {
                 {
                   key: 'action',
                   header: 'Action',
-                  render: (item) => <Button size="sm" variant="outline" onClick={() => setEditing(item)}>Edit</Button>,
+                  // The partner WhatsApp texts are approved word for word, so they have their own form.
+                  render: (item) => <Button size="sm" variant="outline" onClick={() => (item.channel === 'WHATSAPP' && item.triggerKey.startsWith('PARTNER_') ? setView('PARTNER') : setEditing(item))}>Edit</Button>,
                 },
               ]}
             />
             </>
           )}
         </CardContent>
-      </Card>
+      </Card>}
 
       <Sheet open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <SheetContent className="overflow-y-auto">

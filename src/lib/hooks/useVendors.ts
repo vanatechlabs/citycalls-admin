@@ -1,6 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { apiClient, ApiSuccessEnvelope, ApiErrorEnvelope } from '../api/client';
 import { AxiosError } from 'axios';
+import { toast } from 'sonner';
+import { fetchAllPages } from '../api/allPages';
+import type { DrivingLicence, PaperItem, PartnerIdentity, PartnerIdentityInput, PartnerPaper, PartnerProfile, PartnerProfileInput, ReplacedPaper, VendorAppStatus } from './useOnboarding';
 
 export interface VendorBankDetails {
   accountNumber: string;
@@ -13,16 +16,26 @@ export interface VendorAgreement {
   expiryDate: string;
 }
 
+export interface VendorContact { name: string; mobile: string; role?: string; email?: string }
+
+/** Someone who runs the company in the Vendor app. */
+export interface VendorLogin { _id: string; name: string; mobile: string; email?: string; role: string; lastLoginAt: string | null; vendorApp: VendorAppStatus }
+
+/** What GET /vendors/:id adds. */
+export interface VendorDetail extends Vendor { logins: VendorLogin[]; bankChangePending: boolean; identity: PartnerIdentity; papers: PartnerPaper[] }
+
 export interface Vendor {
   _id: string;
   companyName: string;
-  contactPersons: { name: string; mobile: string; role?: string }[];
+  contactPersons: VendorContact[];
   serviceAreas?: { pinCodes: string[] };
   servicesOffered?: string[];
   brandsHandled?: string[];
   productTypesHandled?: string[];
   skills?: string[];
+  partnerProfile?: PartnerProfile;
   gst?: string;
+  /** Masked, like the account number. Sent back unchanged it means "same as before". */
   pan?: string;
   bankDetails?: VendorBankDetails;
   agreement?: VendorAgreement;
@@ -43,6 +56,9 @@ export interface VendorPerformance {
   declined: number;
   completedLast30: number;
   lastJobAt?: string;
+  /** Customers' average, 1 to 5. Null until somebody rated. */
+  rating: number | null;
+  ratingCount: number;
 }
 
 /** Job counts per vendor (office staff only). */
@@ -60,10 +76,7 @@ export function useVendorPerformance() {
 export function useVendors() {
   return useQuery({
     queryKey: ['vendors'],
-    queryFn: async () => {
-      const res = await apiClient.get<ApiSuccessEnvelope<Vendor[]>>('/vendors', { params: { limit: 100 } });
-      return res.data.data;
-    },
+    queryFn: () => fetchAllPages<Vendor>('/vendors'),
   });
 }
 
@@ -71,7 +84,7 @@ export function useVendor(id: string) {
   return useQuery({
     queryKey: ['vendor', id],
     queryFn: async () => {
-      const res = await apiClient.get<ApiSuccessEnvelope<Vendor>>(`/vendors/${id}`);
+      const res = await apiClient.get<ApiSuccessEnvelope<VendorDetail>>(`/vendors/${id}`);
       return res.data.data;
     },
     enabled: !!id,
@@ -92,7 +105,11 @@ export function useVendorsCount(params?: { active?: boolean; blacklisted?: boole
 export interface VendorInput {
   serviceCommissionRates?: { serviceId: string; rate: number }[];
   companyName?: string;
-  contactPersons?: { name: string; mobile: string; role?: string }[];
+  contactPersons?: VendorContact[];
+  partnerProfile?: PartnerProfileInput;
+  identity?: PartnerIdentityInput;
+  /** Makes the owner's login for the Vendor app. */
+  ownerLogin?: { name: string; mobile: string; email?: string };
   serviceAreas?: { pinCodes: string[] };
   servicesOffered?: string[];
   brandsHandled?: string[];
@@ -106,16 +123,22 @@ export interface VendorInput {
   commissionRate?: number;
   active?: boolean;
 }
-export type CreateVendorInput = VendorInput & { companyName: string };
 
-export function useCreateVendor() {
+/** Adds a company, or saves one when there is an id. The form shows what went wrong. */
+export function useSaveVendor() {
   const queryClient = useQueryClient();
-  return useMutation<Vendor, AxiosError<ApiErrorEnvelope>, CreateVendorInput>({
-    mutationFn: async (input) => {
-      const res = await apiClient.post<ApiSuccessEnvelope<Vendor>>('/vendors', input);
+  return useMutation<VendorDetail, AxiosError<ApiErrorEnvelope>, { id?: string; body: VendorInput }>({
+    mutationFn: async ({ id, body }) => {
+      const res = await apiClient.request<ApiSuccessEnvelope<VendorDetail>>({ method: id ? 'PATCH' : 'POST', url: id ? `/vendors/${id}` : '/vendors', data: body, skipGlobalToast: true });
+      toast.success(res.data.message);
       return res.data.data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vendors'] }),
+    onSuccess: (saved) => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['vendors'] }),
+      queryClient.invalidateQueries({ queryKey: ['vendor', saved._id] }),
+      queryClient.invalidateQueries({ queryKey: ['vendor-kyc'] }),
+      queryClient.invalidateQueries({ queryKey: ['vendor-kyc-detail', saved._id] }),
+    ]),
   });
 }
 
@@ -159,34 +182,66 @@ export function useSetVendorBlacklist() {
   });
 }
 
-export interface VendorTechnician {
+interface TechnicianLogin { _id: string; name: string; mobile: string; email?: string; lastLoginAt?: string }
+
+export interface VendorTeamMember {
   _id: string;
-  userId: { _id: string; name: string; mobile: string; email?: string };
+  /** Null when the login was removed. */
+  userId: TechnicianLogin | null;
   vendorId: string;
   skills: string[];
+  partnerProfile?: PartnerProfile;
+  photoUrl?: string | null;
+  vendorApp?: VendorAppStatus;
   active: boolean;
+  identity: PartnerIdentity;
+  drivingLicence: DrivingLicence | null;
+  papers: PartnerPaper[];
+  replacedPapers: ReplacedPaper[];
 }
 
-export function useVendorTechnicians(vendorId: string) {
-  return useQuery({
-    queryKey: ['vendor-technicians', vendorId],
-    queryFn: async () => {
-      const res = await apiClient.get<ApiSuccessEnvelope<VendorTechnician[]>>(`/vendors/${vendorId}/technicians`);
+export type VendorTechnician = VendorTeamMember & { userId: TechnicianLogin };
+
+const teamQuery = (vendorId: string) => ({
+  queryKey: ['vendor-technicians', vendorId],
+  queryFn: async () => (await apiClient.get<ApiSuccessEnvelope<VendorTeamMember[]>>(`/vendors/${vendorId}/technicians`)).data.data,
+  enabled: !!vendorId,
+});
+
+/** Everyone on the team, for the vendor's page. */
+export const useVendorTeam = (vendorId: string) => useQuery(teamQuery(vendorId));
+
+const withLogin = (rows: VendorTeamMember[]) => rows.filter((t): t is VendorTechnician => !!t.userId);
+
+/** Technicians a job can be given to: the ones with a login. */
+export const useVendorTechnicians = (vendorId: string) => useQuery({ ...teamQuery(vendorId), select: withLogin });
+
+export interface TechnicianInput { name?: string; mobile?: string; email?: string; active?: boolean; profilePhotoFileId?: string; partnerProfile?: PartnerProfileInput; identity?: PartnerIdentityInput }
+
+/** Adds a technician with their login for the Vendor app, or saves one when there is an id. */
+export function useSaveTechnician(vendorId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<VendorTeamMember, AxiosError<ApiErrorEnvelope>, { id?: string; body: TechnicianInput }>({
+    mutationFn: async ({ id, body }) => {
+      const res = await apiClient.request<ApiSuccessEnvelope<VendorTeamMember>>({
+        method: id ? 'PATCH' : 'POST', url: `/vendors/${vendorId}/technicians/${id ?? 'invite'}`, data: body, skipGlobalToast: true,
+      });
+      toast.success(res.data.message);
       return res.data.data;
     },
-    enabled: !!vendorId,
+    onSuccess: () => refreshTeam(queryClient, vendorId),
   });
 }
 
-export function useAddVendorTechnician() {
+const refreshTeam = (queryClient: QueryClient, vendorId: string) => Promise.all(
+  [['vendor-technicians', vendorId], ['vendor-kyc-detail', vendorId], ['vendor-kyc']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+);
+
+/** The office's check of one paper of a technician. */
+export function useReviewTechnicianPaper(vendorId: string, technicianId: string) {
   const queryClient = useQueryClient();
-  return useMutation<VendorTechnician, AxiosError<ApiErrorEnvelope>, { vendorId: string; userId: string; skills?: string[] }>({
-    mutationFn: async ({ vendorId, ...input }) => {
-      // vendorId is required by the request schema but the server always uses
-      // the :id route param as the source of truth — sent for validation only.
-      const res = await apiClient.post<ApiSuccessEnvelope<VendorTechnician>>(`/vendors/${vendorId}/technicians`, { vendorId, ...input });
-      return res.data.data;
-    },
-    onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: ['vendor-technicians', variables.vendorId] }),
+  return useMutation<unknown, AxiosError<ApiErrorEnvelope>, { item: PaperItem; status: 'PENDING' | 'VERIFIED' | 'REJECTED'; note?: string }>({
+    mutationFn: async (body) => (await apiClient.patch(`/vendors/${vendorId}/technicians/${technicianId}/papers`, body, { skipGlobalToast: true })).data,
+    onSuccess: () => refreshTeam(queryClient, vendorId),
   });
 }

@@ -193,7 +193,7 @@ export function AdminNavbar() {
         <CustomerSearch />
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3 relative">
+      <div className="flex items-center gap-0.5 sm:gap-3 relative">
         {/* Help & Support */}
         <div className="relative">
           <button

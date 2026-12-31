@@ -24,6 +24,7 @@ import {
 import { IssueDetailsCard } from './IssueDetailsCard';
 import { PersonalInfoCard } from './PersonalInfoCard';
 import { PendingPhoto, PhotoUploader } from './PhotoUploader';
+import { toISODate } from '@/lib/registrations/format';
 import { ScheduleCard } from './ScheduleCard';
 import { ServiceDetailsCard } from './ServiceDetailsCard';
 import { SummaryCard } from './SummaryCard';
@@ -205,6 +206,10 @@ export function RegistrationForm({ registration, enquiry, customer }: { registra
     const chosen = entries
       .map((entry) => ({ entry, service: resolveService(entry.serviceId) }))
       .filter((item): item is { entry: ServiceEntry; service: SelectedService } => !!item.service);
+    if (!visitTimeLabel(form)) {
+      void Swal.fire({ icon: 'warning', title: 'Please choose a time for the visit' });
+      return;
+    }
     if (chosen.length === 0) {
       void Swal.fire({ icon: 'warning', title: mode === 'edit' ? 'Please select a service' : 'Please select at least one service' });
       return;
@@ -395,7 +400,8 @@ export function RegistrationForm({ registration, enquiry, customer }: { registra
           );
         })}
 
-        <ScheduleCard form={form} update={update} allowPastDate={mode === 'edit'} />
+        <ScheduleCard form={form} update={update} allowPastDate={mode === 'edit'} service={resolveService(entries[0]?.serviceId ?? '') ?? undefined}
+          saved={registration ? { date: toISODate(registration.preferredDate), slot: registration.timeSlot } : undefined} />
         <CallOwnerCard value={form.callOwner} onChange={(key) => update('callOwner', key)} current={registration?.callOwner} />
       </div>
 

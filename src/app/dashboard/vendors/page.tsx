@@ -2,20 +2,20 @@
 
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { DataTable } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { AppFormField } from '@/components/ui/AppFormField';
-import { FormSheet } from '@/components/ui/FormSheet';
-import { Pencil, Trash2, Search, Download, AlertTriangle } from 'lucide-react';
-import { toast } from 'sonner';
+import { AlertTriangle, Download, Plus, Search, Trash2 } from 'lucide-react';
 
-import { useVendors, useCreateVendor, Vendor, useDeleteVendor, useVendorPerformance } from '@/lib/hooks/useVendors';
+import { confirmAction } from '@/components/partners/confirmAction';
+import { PartnerSheet } from '@/components/partners/PartnerSheet';
+import { labelOf } from '@/components/partners/ProfileFields';
+import { VendorForm } from '@/components/partners/VendorForm';
+import { usePermission } from '@/lib/hooks/useAuth';
+import { useIsSuperAdmin, useOnboardingOptions } from '@/lib/hooks/useSkills';
+import { useVendors, Vendor, useDeleteVendor, useVendorPerformance } from '@/lib/hooks/useVendors';
 import { downloadCsv } from '@/lib/csv';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'BLACKLISTED' | 'KYC_PENDING';
@@ -34,79 +34,17 @@ function commissionText(v: Vendor): string {
   return `${v.commissionRate ?? 0}% flat`;
 }
 
-// Excel-friendly CSV; leading =,+,-,@ neutralised so Excel never runs a formula.
-function splitList(value?: string): string[] {
-  return (value ?? '').split(',').map((v) => v.trim()).filter(Boolean);
-}
-
-const createVendorSchema = z.object({
-  companyName: z.string().min(2, 'Company name is required'),
-  contactName: z.string().min(1, 'Contact name is required'),
-  contactMobile: z.string().min(10, 'Enter a valid mobile number'),
-  pinCodes: z.string().optional(),
-  gst: z.string().optional(),
-  pan: z.string().optional(),
-  commissionModel: z.enum(['FIXED', 'SERVICE_WISE']),
-  commissionRate: z.number().min(0).max(100).optional(),
-});
-type CreateVendorValues = z.infer<typeof createVendorSchema>;
-
-function OnboardVendorForm({ onClose }: { onClose: () => void }) {
-  const createVendor = useCreateVendor();
-  const { register, handleSubmit, formState: { errors } } = useForm<CreateVendorValues>({
-    resolver: zodResolver(createVendorSchema),
-    defaultValues: { commissionModel: 'FIXED' },
-  });
-
-  const onSubmit = (values: CreateVendorValues) => {
-    createVendor.mutate(
-      {
-        companyName: values.companyName,
-        contactPersons: [{ name: values.contactName, mobile: values.contactMobile }],
-        serviceAreas: { pinCodes: splitList(values.pinCodes) },
-        gst: values.gst || undefined,
-        pan: values.pan || undefined,
-        commissionModel: values.commissionModel,
-        commissionRate: values.commissionRate,
-      },
-      { onSuccess: onClose }
-    );
-  };
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <AppFormField label="Company / Agency Name" error={errors.companyName?.message} {...register('companyName')} />
-      <AppFormField label="Primary Contact Name" error={errors.contactName?.message} {...register('contactName')} />
-      <AppFormField label="Primary Contact Mobile" error={errors.contactMobile?.message} {...register('contactMobile')} />
-      <AppFormField label="Service Area Pincodes (comma-separated)" placeholder="110001, 110002" {...register('pinCodes')} />
-      <div className="grid grid-cols-2 gap-4">
-        <AppFormField label="GST (Optional)" {...register('gst')} />
-        <AppFormField label="PAN (Optional)" {...register('pan')} />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium">Commission Model</label>
-          <select className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm" {...register('commissionModel')}>
-            <option value="FIXED">Fixed</option>
-            <option value="SERVICE_WISE">Service-wise</option>
-          </select>
-        </div>
-        <AppFormField label="Commission Rate (%)" type="number" {...register('commissionRate', { valueAsNumber: true })} />
-      </div>
-      {createVendor.isError && <p className="text-sm text-destructive">{createVendor.error.response?.data?.message ?? 'Failed to onboard vendor.'}</p>}
-      <Button type="submit" className="w-full" disabled={createVendor.isPending}>
-        {createVendor.isPending ? 'Onboarding...' : 'Onboard Vendor'}
-      </Button>
-    </form>
-  );
-}
-
 export default function VendorsPage() {
   const router = useRouter();
   const { data: vendors, isLoading, isError } = useVendors();
   const deleteVendor = useDeleteVendor();
   const [searchTerm, setSearchTerm] = useState('');
   const [status, setStatus] = useState<StatusFilter>('ALL');
+  const [category, setCategory] = useState('');
+  const [adding, setAdding] = useState(false);
+  const canAdd = usePermission('vendors', 'create');
+  const superAdmin = useIsSuperAdmin();
+  const { data: options } = useOnboardingOptions();
   const { data: performance } = useVendorPerformance();
   const perfById = useMemo(() => new Map((performance ?? []).map((p) => [p.vendorId, p])), [performance]);
 
@@ -143,6 +81,7 @@ export default function VendorsPage() {
         (status === 'BLACKLISTED' && v.blacklisted) ||
         (status === 'KYC_PENDING' && kycGaps(v).length > 0);
       if (!statusOk) return false;
+      if (category && !v.partnerProfile?.businessCategories.includes(category)) return false;
       if (!lowerQ) return true;
       return (
         v.companyName.toLowerCase().includes(lowerQ) ||
@@ -151,7 +90,7 @@ export default function VendorsPage() {
         v.skills?.some((s) => s.toLowerCase().includes(lowerQ))
       );
     });
-  }, [vendors, searchTerm, status]);
+  }, [vendors, searchTerm, status, category]);
 
   const exportCsv = () => {
     const header = ['Agency', 'Contact', 'Mobile', 'Status', 'Commission', 'KYC missing', 'Jobs total', 'Active jobs', 'Completed', 'Declined', 'Completed (30 days)', 'PIN codes'];
@@ -175,22 +114,19 @@ export default function VendorsPage() {
     downloadCsv(`vendors-${new Date().toISOString().slice(0, 10)}.csv`, header, rows);
   };
 
-  const handleDelete = (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    deleteVendor.mutate(id, {
-      onSuccess: () => toast.success('Vendor deleted successfully'),
-      onError: () => toast.error('Failed to delete vendor'),
-    });
+  const handleDelete = async (vendor: Vendor) => {
+    // The answer of the server, also when it refuses, is shown by the shared API client.
+    if (await confirmAction({ title: `Delete ${vendor.companyName}?`, text: 'It is removed for good. A vendor with jobs, payments or logins can only be switched off.', confirm: 'Delete' })) deleteVendor.mutate(vendor._id);
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between pb-1 mb-1.5 border-b border-border/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-1 mb-1.5 border-b border-border/50">
         <div>
           <h1 className="text-lg font-medium tracking-tight text-foreground">Vendors</h1>
-          <p className="text-[13px] text-muted-foreground">Manage third-party service agencies and partners.</p>
+          <p className="text-[13px] text-muted-foreground">Partner companies that do jobs with their own technicians.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
             <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -204,9 +140,7 @@ export default function VendorsPage() {
           <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={exportCsv} disabled={!filteredVendors.length}>
             <Download className="h-4 w-4" /> Export CSV
           </Button>
-          <FormSheet triggerLabel="Onboard Vendor" title="Onboard Vendor" description="Register a new vendor company.">
-            {(close) => <OnboardVendorForm onClose={close} />}
-          </FormSheet>
+          {canAdd && <Button size="sm" className="h-8 gap-1.5" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add vendor</Button>}
         </div>
       </div>
 
@@ -230,6 +164,12 @@ export default function VendorsPage() {
                 {text} <span className="ml-1 opacity-70">{counts[key]}</span>
               </button>
             ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select aria-label="Business category" className="h-8 rounded-md border border-input bg-background px-2 text-xs font-semibold" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">Every kind of work</option>
+              {(options?.businessCategories ?? []).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+            </select>
           </div>
           {overlapPins.size > 0 && (
             <p className="flex items-center gap-1.5 text-xs text-amber-700">
@@ -268,6 +208,14 @@ export default function VendorsPage() {
                     );
                   },
                 },
+                {
+                  key: 'work',
+                  header: 'Work',
+                  render: (item) => {
+                    const work = item.partnerProfile?.businessCategories ?? [];
+                    return work.length ? <span className="text-xs">{work.map((k) => labelOf(options?.businessCategories, k)).join(', ')}</span> : <span className="text-xs font-medium text-amber-700">Not filled in</span>;
+                  },
+                },
                 { key: 'commission', header: 'Commission', render: (item) => <span className="text-xs font-medium">{commissionText(item)}</span> },
                 {
                   key: 'kyc',
@@ -304,26 +252,25 @@ export default function VendorsPage() {
                     />
                   ),
                 },
-                {
+                ...(superAdmin ? [{
                   key: 'actions',
                   header: 'Action',
-                  render: (item) => (
-                    <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50" onClick={(e) => { e.stopPropagation(); router.push(`/dashboard/vendors/${item._id}`); }}>
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={(e) => handleDelete(e, item._id)} disabled={deleteVendor.isPending}>
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
+                  render: (item: Vendor) => (
+                    <Button variant="ghost" size="icon" aria-label={`Delete ${item.companyName}`} className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={(e) => { e.stopPropagation(); void handleDelete(item); }} disabled={deleteVendor.isPending}>
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
                   ),
-                },
+                }] : []),
               ]}
             />
             </>
           )}
         </CardContent>
       </Card>
+
+      <PartnerSheet open={adding} onClose={() => setAdding(false)} title="Add vendor" description="The company and the owner's login for the Vendor app are made together.">
+        <VendorForm onClose={() => setAdding(false)} onSaved={(id) => router.push(`/dashboard/vendors/${id}`)} />
+      </PartnerSheet>
     </div>
   );
 }

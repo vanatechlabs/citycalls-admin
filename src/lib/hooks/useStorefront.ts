@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { apiClient, ApiErrorEnvelope, ApiSuccessEnvelope } from '../api/client';
+import type { CategoryLayout, HomeText } from '../storefrontHomeText';
 import type { SceneClip } from '../themeScene/clip';
 import type { ThemeGraphics } from '../themeScene/graphics';
 
@@ -125,9 +126,33 @@ export interface StorefrontConfig {
   navBubble?: StoreItem;
   autoCategoryTabs: boolean;
   checkout: { onlinePayment: boolean; payAfterService: boolean };
+  /** The styled words at the top of the home page; none = the app's own line. */
+  homeText?: HomeText | null;
+  categoryLayout?: CategoryLayout | null;
+  /** The All tab shows the live category list instead of the app's fixed tiles. */
+  allTabCategories?: boolean;
   updatedAt: string;
 }
 export type StorefrontConfigInput = Partial<Omit<StorefrontConfig, '_id' | 'updatedAt' | 'navBubble'>> & { version: number; navBubble?: StoreItem | null };
+
+/** A service category as the app shows it. Added and named in Masters. */
+export interface AppCategory {
+  id: string;
+  key: string;
+  label: string;
+  image: string | null;
+  icon: string | null;
+  order: number;
+  visible: boolean;
+  layout: 'card' | 'wide';
+  /** null = tapping it opens the category. */
+  action: { type: StoreActionType; value?: string } | null;
+  active: boolean;
+  services: number;
+  /** Why customers don't see it; null = they do. */
+  notShown: 'SWITCHED_OFF' | 'HIDDEN' | 'NO_SERVICES' | null;
+}
+export type AppCategoryInput = Pick<AppCategory, 'id' | 'visible' | 'icon' | 'layout' | 'action'>;
 
 export function useStoreThemes() {
   return useQuery({
@@ -169,6 +194,25 @@ export function useSaveStorefrontConfig() {
   return useMutation<StorefrontConfig, AxiosError<ApiErrorEnvelope>, StorefrontConfigInput>({
     mutationFn: async (input) => (await apiClient.put<ApiSuccessEnvelope<StorefrontConfig>>(`${BASE}/config`, input, { skipGlobalToast: true })).data.data,
     onSuccess: (saved) => queryClient.setQueryData(['storefront-config'], saved),
+  });
+}
+
+export function useAppCategories() {
+  return useQuery({
+    queryKey: ['storefront-categories'],
+    queryFn: async () => (await apiClient.get<ApiSuccessEnvelope<AppCategory[]>>(`${BASE}/categories`, { skipGlobalToast: true })).data.data,
+  });
+}
+
+/** Saves the order (as given) and how each category looks. */
+export function useSaveAppCategories() {
+  const queryClient = useQueryClient();
+  return useMutation<AppCategory[], AxiosError<ApiErrorEnvelope>, AppCategoryInput[]>({
+    mutationFn: async (categories) => (await apiClient.put<ApiSuccessEnvelope<AppCategory[]>>(`${BASE}/categories`, { categories }, { skipGlobalToast: true })).data.data,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['storefront-categories'], saved);
+      void queryClient.invalidateQueries({ queryKey: ['masters'] });
+    },
   });
 }
 

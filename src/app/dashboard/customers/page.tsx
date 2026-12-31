@@ -11,6 +11,9 @@ import { Pencil, Trash2, Search } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useCustomers, Customer, useDeleteCustomer } from '@/lib/hooks/useCustomers';
+import { AllCustomersLink, PageNote } from '@/components/customer-workspace/PageNote';
+import { confirmAction } from '@/components/partners/confirmAction';
+import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
 import { useMasters } from '@/lib/hooks/useMasters';
 
 export default function CustomersPage() {
@@ -42,9 +45,12 @@ function CustomersPageContent() {
   const customerTypeLabel = (key: string) => customerTypes?.find((t) => t.key === key)?.label ?? key;
   const deleteCustomer = useDeleteCustomer();
 
-  const handleDelete = (e: React.MouseEvent, id: string) => {
+  const canDelete = useIsSuperAdmin();
+
+  const handleDelete = async (e: React.MouseEvent, { _id, name }: Customer) => {
     e.stopPropagation();
-    deleteCustomer.mutate(id, {
+    if (!await confirmAction({ title: `Delete ${name}?`, text: 'The customer record is removed. This can’t be undone.', confirm: 'Yes, delete' })) return;
+    deleteCustomer.mutate(_id, {
       onSuccess: () => {
         toast.success('Customer deleted successfully');
       }
@@ -75,6 +81,8 @@ function CustomersPageContent() {
           </Button>
         </div>
       </div>
+
+      <PageNote>The customer records behind bookings: addresses, products and message choices. For requests, assigning and history use <AllCustomersLink />.</PageNote>
 
       {isLoading ? (
         <div className="flex justify-center p-8 text-muted-foreground">Loading customers...</div>
@@ -116,9 +124,9 @@ function CustomersPageContent() {
                   }}>
                     <Pencil className="w-4 h-4" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={(e) => handleDelete(e, item._id)} disabled={deleteCustomer.isPending}>
+                  {canDelete && (<Button variant="ghost" size="icon" aria-label={`Delete ${item.name}`} className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={(e) => void handleDelete(e, item)} disabled={deleteCustomer.isPending}>
                     <Trash2 className="w-4 h-4" />
-                  </Button>
+                  </Button>)}
                 </div>
               ),
             },

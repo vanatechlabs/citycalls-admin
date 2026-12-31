@@ -8,6 +8,8 @@ import Swal from 'sweetalert2';
 
 import { PageShell } from '@/components/registrations/shared/PageShell';
 import { formatDate, formatTime } from '@/lib/registrations/format';
+import { AllCustomersLink, PageNote } from '@/components/customer-workspace/PageNote';
+import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
 import { useServiceRequests, stageForStatus, useDeleteServiceRequest, SERVICE_REQUEST_STAGE_NAMES, type ServiceRequest } from '@/lib/hooks/useServiceRequests';
 import { statusStyle, statusText } from '@/components/service-requests/statusStyle';
 import { CloseOldJobsPanel } from '@/components/service-requests/CloseOldJobsPanel';
@@ -38,6 +40,7 @@ function ServiceRequestsPageContent() {
   const vertical = searchParams.get('vertical') ?? undefined;
   const { data: tickets = [], isLoading, isError } = useServiceRequests({ vertical });
   const deleteServiceRequest = useDeleteServiceRequest();
+  const canDelete = useIsSuperAdmin();
   const [escalatedOnly, setEscalatedOnly] = useState(false);
   const [stage, setStage] = useState('');
   const [priority, setPriority] = useState('');
@@ -113,6 +116,7 @@ function ServiceRequestsPageContent() {
         </div>
       }
     >
+      <PageNote>Only jobs, with every detail. Website and phone calls, and assigning and tracking for all of them, are in <AllCustomersLink />.</PageNote>
       <QuitRequestsStrip />
 
       {/* After the list loads (it reads the signed-in user, which the server doesn't know) */}
@@ -200,7 +204,7 @@ function ServiceRequestsPageContent() {
                         <button type="button" title="Open request" onClick={() => open(t)} className={`${ICON_BUTTON} border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20`}>
                           <Eye className="h-[12px] w-[12px]" />
                         </button>
-                        <button
+                        {canDelete && <button
                           type="button"
                           title="Delete request"
                           onClick={() => void remove(t)}
@@ -208,7 +212,7 @@ function ServiceRequestsPageContent() {
                           className={`${ICON_BUTTON} border-red-400/30 bg-red-500/10 text-red-600 hover:bg-red-500/20 disabled:opacity-50`}
                         >
                           <Trash2 className="h-[12px] w-[12px]" />
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>

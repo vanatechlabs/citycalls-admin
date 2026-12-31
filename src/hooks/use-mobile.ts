@@ -1,20 +1,15 @@
 import * as React from "react"
 
-const MOBILE_BREAKPOINT = 768
+const QUERY = "(max-width: 767px)"
 
+function subscribe(onChange: () => void) {
+  const mql = window.matchMedia(QUERY)
+  mql.addEventListener("change", onChange)
+  return () => mql.removeEventListener("change", onChange)
+}
+
+// The server can't know the width: it says "no", and the browser corrects that
+// right after the page wakes up.
 export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState<boolean>(
-    () => typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT
-  )
-
-  React.useEffect(() => {
-    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
-    const onChange = () => {
-      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
-    }
-    mql.addEventListener("change", onChange)
-    return () => mql.removeEventListener("change", onChange)
-  }, [])
-
-  return isMobile
+  return React.useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => false)
 }

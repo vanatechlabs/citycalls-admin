@@ -1,9 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { apiClient, ApiSuccessEnvelope, ApiErrorEnvelope } from '../api/client';
 import type { UploadedFile } from './useFiles';
+import type { DrivingLicence, PartnerIdentity, PartnerPaper, PartnerProfile, ReplacedPaper } from './useOnboarding';
 import type { SceneClip } from '@/lib/themeScene/clip';
 import type { ThemeGraphics } from '@/lib/themeScene/graphics';
+import type { TipTheme } from '@/lib/hooks/useAppContent';
+import type { TipCard, TipStyle } from '@/lib/tips';
 
 // Admin → Vendor App: partner requests, KYC, live technicians, coverage,
 // dispatch suggestions and partner-app settings (backend src/modules/vendor-app).
@@ -94,6 +97,8 @@ export function useDispatchSuggestions(serviceRequestId: string | null, branchId
 
 // ─── Live technicians ────────────────────────────────────────────────────────
 
+/** LIVE: seen in the last minutes. STALE: only an older place is known. UNAVAILABLE: no place shared. */
+export type LiveSignal = 'LIVE' | 'STALE' | 'UNAVAILABLE';
 export type LiveState = 'TRAVELLING' | 'ON_SITE' | 'BUSY' | 'FREE' | 'OFF_TODAY' | 'NOT_SIGNED_IN';
 
 export interface LiveTechnician {
@@ -110,6 +115,9 @@ export interface LiveTechnician {
   signedIn: boolean;
   lastLoginAt: string | null;
   state: LiveState;
+  signal: LiveSignal;
+  /** When their phone last sent a position. */
+  lastSeenAt: string | null;
   location: { lat: number; lng: number; at: string; fresh: boolean } | null;
   openJobs: number;
   todayJobs: number;
@@ -119,6 +127,7 @@ export interface LiveTechnician {
 
 export interface LiveSummary {
   total: number; travelling: number; onSite: number; busy: number; free: number; offToday: number; notSignedIn: number; withLocation: number;
+  live: number; stale: number; unavailable: number;
 }
 
 export function useLiveTechnicians(branchId?: string) {
@@ -136,58 +145,106 @@ export function useLiveTechnicians(branchId?: string) {
 
 // ─── Partner requests ────────────────────────────────────────────────────────
 
+export type PartnerType = 'VENDOR' | 'EMPLOYEE';
+export type SignupStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+/** ASKED: waiting for the applicant. RECEIVED: they answered, please look again. */
+export type DocumentsState = 'NONE' | 'ASKED' | 'RECEIVED';
+
 export interface VendorSignup {
   _id: string;
-  companyName: string;
+  partnerType: PartnerType;
+  applicationNo?: string;
+  /** Only a vendor has one. */
+  companyName?: string;
   contactName: string;
   mobile: string;
   email?: string;
   city: string;
+  state?: string;
   pinCodes: string[];
   skills: string[];
+  partnerProfile?: PartnerProfile;
   teamSize?: number;
   gst?: string;
+  /** Masked. */
   pan?: string;
   note?: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  status: SignupStatus;
+  drivingLicence?: DrivingLicence | null;
+  documentsCount: number;
+  documentsState: DocumentsState;
   reviewNote?: string;
   reviewedBy?: { _id: string; name: string } | null;
   reviewedAt?: string;
   vendorId?: string;
+  employeeId?: string;
   createdAt: string;
 }
 
-export function useVendorSignups(params: { status?: string; q?: string; page: number }) {
+export type SignupDocumentKind = 'PAN' | 'AADHAAR' | 'PHOTO' | 'CERTIFICATE' | 'GST' | 'BANK' | 'OTHER' | 'DRIVING_LICENCE';
+
+export interface VendorSignupDetail extends Omit<VendorSignup, 'documentsCount'> {
+  exactAddress?: string;
+  pincode?: string;
+  district?: string;
+  identity: PartnerIdentity;
+  papers: PartnerPaper[];
+  replacedPapers: ReplacedPaper[];
+  documents: { kind: SignupDocumentKind; side?: 'FRONT' | 'BACK'; name?: string; fileId: string; mimeType: string | null; available: boolean }[];
+  documentsRequest?: { note?: string; documents: string[]; at: string; receivedAt?: string; count: number };
+  /** Who has this number today. A staff or vendor login has to be sorted out before approving. */
+  existingLogin: { name: string; role: string; blocksApproval: boolean } | null;
+}
+
+export interface SignupListMeta { total: number; totalPages: number; pending: number; pendingVendors: number; pendingEmployees: number }
+
+export function useVendorSignups(params: { status?: SignupStatus; partnerType?: PartnerType; q?: string; page: number }) {
   return useQuery({
-    queryKey: ['vendor-signups', params],
+    queryKey: ['vendor-signups', 'list', params],
     queryFn: async () => {
       const res = await apiClient.get<ApiSuccessEnvelope<VendorSignup[]>>('/vendor-app/signups', {
-        params: { limit: 20, page: params.page, ...(params.status ? { status: params.status } : {}), ...(params.q ? { q: params.q } : {}) },
+        params: { limit: 20, page: params.page, ...(params.status ? { status: params.status } : {}), ...(params.partnerType ? { partnerType: params.partnerType } : {}), ...(params.q ? { q: params.q } : {}) },
       });
-      return { items: res.data.data, meta: res.data.meta as unknown as { total: number; totalPages: number; pending: number } | null };
+      return { items: res.data.data, meta: res.data.meta as unknown as SignupListMeta | null };
     },
+    placeholderData: keepPreviousData,
   });
 }
 
-export function useApproveSignup() {
-  const qc = useQueryClient();
-  return useMutation<{ vendorId: string }, ApiError, { id: string; commissionRate?: number; note?: string }>({
-    mutationFn: async ({ id, ...body }) => (await apiClient.patch<ApiSuccessEnvelope<{ vendorId: string }>>(`/vendor-app/signups/${id}/approve`, body)).data.data,
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['vendor-signups'] }), qc.invalidateQueries({ queryKey: ['vendors'] })]),
+export function useVendorSignup(id: string) {
+  return useQuery({
+    queryKey: ['vendor-signups', 'one', id],
+    queryFn: async () => (await apiClient.get<ApiSuccessEnvelope<VendorSignupDetail>>(`/vendor-app/signups/${id}`)).data.data,
   });
 }
 
-export function useRejectSignup() {
+export type SignupReview =
+  | { action: 'approve'; body: { commissionRate?: number; note?: string; branchId?: string; subBranchId?: string; teamId?: string; role?: 'TECHNICIAN' | 'EMPLOYEE'; dailyCapacity?: number } }
+  | { action: 'reject'; body: { note: string } }
+  | { action: 'request-documents'; body: { note: string; documents: string[] } };
+
+/** Approve, reject or ask for papers. The review form shows what went wrong. */
+export function useReviewSignup(id: string) {
   const qc = useQueryClient();
-  return useMutation<VendorSignup, ApiError, { id: string; note: string }>({
-    mutationFn: async ({ id, note }) => (await apiClient.patch<ApiSuccessEnvelope<VendorSignup>>(`/vendor-app/signups/${id}/reject`, { note })).data.data,
+  return useMutation<string, ApiError, SignupReview>({
+    mutationFn: async ({ action, body }) => (await apiClient.patch<ApiSuccessEnvelope<unknown>>(`/vendor-app/signups/${id}/${action}`, body, { skipGlobalToast: true })).data.message,
+    onSuccess: () => Promise.all(['vendor-signups', 'vendors', 'employees'].map((key) => qc.invalidateQueries({ queryKey: [key] }))),
+  });
+}
+
+/** Adds a paper the applicant handed over at the office. */
+export function useAddSignupPaper(id: string) {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { documents: { kind: SignupDocumentKind; side?: 'FRONT' | 'BACK'; name?: string; fileId: string }[]; drivingLicence?: { number: string; expiresAt: string } }>({
+    mutationFn: async (body) => (await apiClient.post(`/vendor-app/signups/${id}/documents`, body, { skipGlobalToast: true })).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['vendor-signups'] }),
   });
 }
 
 // ─── KYC ─────────────────────────────────────────────────────────────────────
 
-export type KycItem = 'gst' | 'pan' | 'bank' | 'agreement';
+/** Aadhaar and driving licence are optional: they show up once they were added. */
+export type KycItem = 'gst' | 'pan' | 'bank' | 'agreement' | 'aadhaar' | 'drivingLicence';
 export type KycState = 'MISSING' | 'PENDING' | 'VERIFIED' | 'REJECTED';
 
 export interface KycRow {
@@ -199,6 +256,9 @@ export interface KycRow {
   pan: string;
   bank: { account: string; ifsc: string; holder: string } | null;
   items: { item: KycItem; provided: boolean; status: KycState; note: string | null; at: string | null }[];
+  drivingLicence: DrivingLicence | null;
+  /** People of the team whose papers nobody checked yet. */
+  techniciansWaiting: number;
   verified: number;
   needsAction: boolean;
   documents: number;
@@ -227,9 +287,13 @@ export interface VendorKycDetail {
     bankDetails?: { accountNumber?: string; ifsc?: string; accountHolderName?: string };
     agreement?: { url?: string; expiryDate?: string };
     contactPersons?: { name: string; mobile: string }[];
+    partnerProfile?: PartnerProfile;
     kyc?: Partial<Record<KycItem, { status: KycState; note?: string; at?: string; by?: { name: string } | null }>>;
   };
   documents: KycDocument[];
+  papers: PartnerPaper[];
+  replacedPapers: ReplacedPaper[];
+  team: { _id: string; name: string; mobile: string; active: boolean; partnerProfile?: PartnerProfile; papers: PartnerPaper[]; replacedPapers: ReplacedPaper[] }[];
 }
 
 export function useVendorKyc(vendorId: string | null) {
@@ -240,14 +304,23 @@ export function useVendorKyc(vendorId: string | null) {
   });
 }
 
+/** The full PAN, to compare it with the card. The server writes down who looked. Never kept in the cache. */
+export function useRevealPan() {
+  return useMutation<{ pan: string }, ApiError, string>({
+    mutationFn: async (vendorId) => (await apiClient.get<ApiSuccessEnvelope<{ pan: string }>>(`/vendors/${vendorId}/kyc/pan`, { skipGlobalToast: true })).data.data,
+    gcTime: 0,
+  });
+}
+
 export function useSetKyc() {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { vendorId: string; item: KycItem; status: 'PENDING' | 'VERIFIED' | 'REJECTED'; note?: string }>({
-    mutationFn: async ({ vendorId, ...body }) => (await apiClient.patch(`/vendors/${vendorId}/kyc`, body)).data,
+    mutationFn: async ({ vendorId, ...body }) => (await apiClient.patch(`/vendors/${vendorId}/kyc`, body, { skipGlobalToast: true })).data,
     onSuccess: (_d, v) => Promise.all([
       qc.invalidateQueries({ queryKey: ['vendor-kyc'] }),
       qc.invalidateQueries({ queryKey: ['vendor-kyc-detail', v.vendorId] }),
       qc.invalidateQueries({ queryKey: ['vendors'] }),
+      qc.invalidateQueries({ queryKey: ['vendor', v.vendorId] }),
     ]),
   });
 }
@@ -275,7 +348,14 @@ export function useCoverage() {
 
 // ─── Partner-app settings ────────────────────────────────────────────────────
 
-export interface VendorAppBanner { _id?: string; tag: string; title: string; body: string; imageUrl?: string; active: boolean; order?: number }
+export interface VendorAppBanner {
+  _id?: string; tag: string; title: string; body: string; imageUrl?: string; active: boolean; order?: number;
+  // The look: a theme, own colours, or neither = the app's own photo look.
+  themeId?: string | null; style?: TipStyle | null; layout?: TipCard['layout']; imagePosition?: TipCard['imagePosition']; button?: TipCard['button'];
+}
+
+export type VendorHomeSection = 'upcoming' | 'location' | 'banners' | 'performance' | 'payouts' | 'help';
+export interface VendorAppHome { order: VendorHomeSection[]; hidden: VendorHomeSection[]; titles: Partial<Record<VendorHomeSection, string>> }
 
 export interface VendorAppSettings {
   acceptMinutes?: number | null;
@@ -283,6 +363,9 @@ export interface VendorAppSettings {
   supportWhatsapp?: string;
   signupsOpen: boolean;
   banners: VendorAppBanner[];
+  home: VendorAppHome;
+  /** To choose from; saved elsewhere (App Tips). */
+  tipThemes: TipTheme[];
   /** Festival look: the customer app's festivals as they are, picked ones only, or none. */
   themeMode?: VendorThemeMode;
   themeKeys?: string[];
@@ -306,75 +389,11 @@ export function useVendorAppSettings() {
 
 export function useSaveVendorAppSettings() {
   const qc = useQueryClient();
-  return useMutation<VendorAppSettings, ApiError, Partial<Omit<VendorAppSettings, 'updatedAt'>>>({
+  return useMutation<VendorAppSettings, ApiError, Partial<Omit<VendorAppSettings, 'updatedAt' | 'tipThemes'>>>({
+    // Both pages that save here tell it themselves.
+    meta: { skipGlobalToast: true },
     mutationFn: async (body) => (await apiClient.put<ApiSuccessEnvelope<VendorAppSettings>>('/vendor-app/settings', body)).data.data,
     onSuccess: (saved) => qc.setQueryData(['vendor-app-settings'], saved),
-  });
-}
-
-// ─── Vendor invoices & payouts across all vendors ────────────────────────────
-
-export interface AllVendorInvoice {
-  _id: string;
-  number: string;
-  vendorId: string;
-  serviceRequestIds: string[];
-  amount: number;
-  // cashKept: cash the vendor's people took from customers, already taken off
-  // netPayable. A negative netPayable means the vendor owes us.
-  commissionBreakup: { grossAmount: number; commissionRate: number; commissionAmount: number; cashKept?: number; netPayable: number };
-  autoCreated?: boolean;
-  status: 'PENDING' | 'APPROVED' | 'PAID' | 'DISPUTED';
-  createdAt: string;
-}
-
-export interface AllVendorPayout {
-  _id: string;
-  number: string;
-  vendorId: string;
-  vendorInvoiceIds: string[];
-  amount: number;
-  status: 'PENDING' | 'PROCESSING' | 'PAID' | 'FAILED';
-  paidAt?: string;
-  reference?: string;
-  createdAt: string;
-}
-
-export function useAllVendorInvoices(status?: string) {
-  return useQuery({
-    queryKey: ['vendor-invoices', 'ALL', status ?? 'ALL'],
-    queryFn: async () => (await apiClient.get<ApiSuccessEnvelope<AllVendorInvoice[]>>('/vendor-invoices', { params: { limit: 100, ...(status ? { status } : {}) } })).data.data,
-  });
-}
-
-export function useAllVendorPayouts(status?: string) {
-  return useQuery({
-    queryKey: ['vendor-payouts', 'ALL', status ?? 'ALL'],
-    queryFn: async () => (await apiClient.get<ApiSuccessEnvelope<AllVendorPayout[]>>('/vendor-payouts', { params: { limit: 100, ...(status ? { status } : {}) } })).data.data,
-  });
-}
-
-export function useBulkApproveInvoices() {
-  const qc = useQueryClient();
-  return useMutation<{ approved: string[]; failed: { id: string; reason: string }[] }, ApiError, string[]>({
-    mutationFn: async (ids) => (await apiClient.post<ApiSuccessEnvelope<{ approved: string[]; failed: { id: string; reason: string }[] }>>('/vendor-invoices/bulk-approve', { ids })).data.data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['vendor-invoices'] }),
-  });
-}
-
-export function useMarkPayoutPaid() {
-  const qc = useQueryClient();
-  return useMutation<AllVendorPayout, ApiError, { id: string; reference: string }>({
-    mutationFn: async ({ id, reference }) => (await apiClient.patch<ApiSuccessEnvelope<AllVendorPayout>>(`/vendor-payouts/${id}/mark-paid`, { reference })).data.data,
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['vendor-payouts'] }), qc.invalidateQueries({ queryKey: ['vendor-invoices'] })]),
-  });
-}
-
-export function useCreatePayout() {
-  const qc = useQueryClient();
-  return useMutation<AllVendorPayout, ApiError, { vendorId: string; vendorInvoiceIds: string[] }>({
-    mutationFn: async (body) => (await apiClient.post<ApiSuccessEnvelope<AllVendorPayout>>('/vendor-payouts', body)).data.data,
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['vendor-payouts'] }), qc.invalidateQueries({ queryKey: ['vendor-invoices'] })]),
   });
 }
 
@@ -398,10 +417,11 @@ export interface CashCollectionsResult {
   summary: { withStaffAmount: number; withStaffCount: number; byCollector: { id: string; name: string; mobile?: string; amount: number; count: number }[] };
 }
 
-export function useCashCollections(state: CashState) {
+export function useCashCollections(state: CashState, enabled = true) {
   return useQuery({
     queryKey: ['cash-collections', state],
     queryFn: async () => (await apiClient.get<ApiSuccessEnvelope<CashCollectionsResult>>('/cash-collections', { params: { state } })).data.data,
+    enabled,
   });
 }
 
@@ -410,14 +430,5 @@ export function useReceiveCash() {
   return useMutation<{ received: number; amount: number }, ApiError, { ids: string[]; note?: string }>({
     mutationFn: async (body) => (await apiClient.post<ApiSuccessEnvelope<{ received: number; amount: number }>>('/cash-collections/receive', body)).data.data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['cash-collections'] }),
-  });
-}
-
-/** Makes the vendor invoice for any paid partner job that has none yet. */
-export function useSyncVendorSettlements() {
-  const qc = useQueryClient();
-  return useMutation<{ created: string[]; skipped: { job: string; reason: string }[] }, ApiError, void>({
-    mutationFn: async () => (await apiClient.post<ApiSuccessEnvelope<{ created: string[]; skipped: { job: string; reason: string }[] }>>('/vendor-invoices/sync')).data.data,
-    onSuccess: (res) => { if (res.created.length) void qc.invalidateQueries({ queryKey: ['vendor-invoices'] }); },
   });
 }

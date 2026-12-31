@@ -2,17 +2,35 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiSuccessEnvelope, ApiErrorEnvelope } from '../api/client';
 import { AxiosError } from 'axios';
 
+/** How the call went. A finished job never waits for its happy call. */
+export type HappyCallOutcome = 'PENDING' | 'SCHEDULED' | 'ATTEMPTED' | 'SUCCESSFUL' | 'UNREACHABLE' | 'CUSTOMER_DISSATISFIED' | 'FOLLOW_UP_REQUIRED';
+export const HAPPY_OUTCOME: Record<HappyCallOutcome, { label: string; tone: 'success' | 'warning' | 'error' | 'default' }> = {
+  PENDING: { label: 'To call', tone: 'warning' },
+  SCHEDULED: { label: 'Call later', tone: 'warning' },
+  ATTEMPTED: { label: 'No answer yet', tone: 'warning' },
+  SUCCESSFUL: { label: 'Customer happy', tone: 'success' },
+  UNREACHABLE: { label: 'Could not reach', tone: 'default' },
+  CUSTOMER_DISSATISFIED: { label: 'Customer not happy', tone: 'error' },
+  FOLLOW_UP_REQUIRED: { label: 'Needs follow-up', tone: 'warning' },
+};
+
 export interface HappyCall {
   _id: string;
   serviceRequestId: string | { _id: string; number: string } | null;
   assignedTo: string | { _id: string; name: string } | null;
   status: 'PENDING' | 'COMPLETED' | 'UNREACHABLE' | 'RESCHEDULED';
+  outcomeStatus?: HappyCallOutcome;
   outcome?: string;
   customerSatisfaction?: number;
   remarks?: string;
+  nextFollowUpDate?: string;
   retryCount: number;
   createdAt: string;
 }
+
+/** Older records only have status. */
+export const happyOutcome = (hc: Pick<HappyCall, 'status' | 'outcomeStatus'>): HappyCallOutcome =>
+  hc.outcomeStatus ?? ({ PENDING: 'PENDING', COMPLETED: 'SUCCESSFUL', UNREACHABLE: 'ATTEMPTED', RESCHEDULED: 'SCHEDULED' } as const)[hc.status];
 
 // serviceRequestId/assignedTo can resolve to null if the referenced document
 // was deleted after this HappyCall was created — populate() returns null for
@@ -51,24 +69,23 @@ export function useHappyCall(id: string) {
 }
 
 export interface RecordHappyCallOutcomeInput {
-  status: 'COMPLETED' | 'UNREACHABLE' | 'RESCHEDULED';
-  outcome?: string;
+  outcomeStatus: Exclude<HappyCallOutcome, 'PENDING'>;
   customerSatisfaction?: number;
   remarks?: string;
-  reopenRequested?: boolean;
-  escalationRequired?: boolean;
+  nextFollowUpDate?: string;
 }
 
 export function useRecordHappyCallOutcome(id: string) {
   const queryClient = useQueryClient();
   return useMutation<HappyCall, AxiosError<ApiErrorEnvelope>, RecordHappyCallOutcomeInput>({
     mutationFn: async (input) => {
-      const res = await apiClient.patch<ApiSuccessEnvelope<HappyCall>>(`/happy-calls/${id}/outcome`, input);
+      const res = await apiClient.patch<ApiSuccessEnvelope<HappyCall>>(`/happy-calls/${id}/outcome`, input, { skipGlobalToast: true });
       return res.data.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['happyCalls'] });
       queryClient.invalidateQueries({ queryKey: ['happyCall', id] });
+      queryClient.invalidateQueries({ queryKey: ['customer-workspace'] });
     },
   });
 }

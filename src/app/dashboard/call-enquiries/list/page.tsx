@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRightCircle, Download, Pencil, PhoneIncoming, Plus, Search, Trash2 } from 'lucide-react';
+import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
 import Swal from 'sweetalert2';
 
 import { downloadExcel, excelDate, excelPhone, ExcelColors, ExcelColumn } from '@/lib/excel';
@@ -59,6 +60,7 @@ export default function CallEnquiryListPage() {
   const { data: enquiries = [], isLoading } = useCallEnquiries();
   const save = useSaveCallEnquiry();
   const remove = useDeleteCallEnquiry();
+  const canDelete = useIsSuperAdmin();
   const canCreate = usePermission('customers', 'create');
   const canEdit = usePermission('customers', 'edit');
 
@@ -327,14 +329,14 @@ export default function CallEnquiryListPage() {
                               >
                                 <Pencil className="h-3 w-3" />
                               </button>
-                              <button
+                              {canDelete && <button
                                 type="button"
                                 onClick={() => void handleDelete(row)}
                                 title="Delete"
                                 className={`${ACTION} border-red-400/30 bg-red-500/10 text-red-600 hover:bg-red-500/20`}
                               >
                                 <Trash2 className="h-3 w-3" />
-                              </button>
+                              </button>}
                             </>
                           )}
                         </div>

@@ -25,6 +25,8 @@ import {
   CustomerAddress,
   ConsentState,
 } from '@/lib/hooks/useCustomers';
+import { confirmAction } from '@/components/partners/confirmAction';
+import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
 import { useMasters } from '@/lib/hooks/useMasters';
 import { useCheckPincode, areaCityLabel } from '@/lib/hooks/useGeo';
 
@@ -259,6 +261,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
   const { data: products } = useCustomerProducts(id);
   const { data: masters } = useMasters(['BRAND', 'PRODUCT_TYPE', 'CUSTOMER_TYPE']);
   const deleteAddress = useDeleteCustomerAddress();
+  const canDelete = useIsSuperAdmin();
 
   if (isLoading) return <div className="p-8 text-center text-muted-foreground">Loading customer details...</div>;
   if (isError || !customer) return <div className="p-8 text-center text-destructive">Failed to load customer details.</div>;
@@ -336,18 +339,21 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
                       >
                         {(close) => <EditAddressForm customerId={id} address={addr} onClose={close} />}
                       </FormSheet>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => {
-                          if (window.confirm('Remove this address?')) {
-                            deleteAddress.mutate({ customerId: id, addressId: addr._id! });
-                          }
-                        }}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
+                      {canDelete && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label="Remove address"
+                          className="text-destructive hover:text-destructive"
+                          onClick={async () => {
+                            if (await confirmAction({ title: 'Remove this address?', text: 'Bookings already made keep it.', confirm: 'Yes, remove' })) {
+                              deleteAddress.mutate({ customerId: id, addressId: addr._id! });
+                            }
+                          }}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>

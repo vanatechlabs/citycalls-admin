@@ -3,11 +3,11 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Briefcase, Clock, ExternalLink, MapPin, Navigation, Phone, Radar, RefreshCw, Store, User, Wrench } from 'lucide-react';
-import { useLiveTechnicians, type LiveState, type LiveTechnician } from '@/lib/hooks/useVendorApp';
+import { useLiveTechnicians, type LiveSignal, type LiveState, type LiveTechnician } from '@/lib/hooks/useVendorApp';
 import { useBranches } from '@/lib/hooks/useOrganization';
 import { OsmMap, type MapPoint } from '@/components/admin-kit/OsmMap';
 import {
-  ActionButton, AdminPage, EmptyNote, NavyPanel, Panel, Pill, SearchBox, SELECT, SELECT_ARROW, StatBox, TableState, THEAD_ROW, Th, timeAgo,
+  ActionButton, AdminPage, EmptyNote, FilterChips, NavyPanel, Panel, Pill, SearchBox, SELECT, SELECT_ARROW, StatBox, TableState, THEAD_ROW, Th, timeAgo,
   type PillTone,
 } from '@/components/admin-kit/AdminKit';
 
@@ -19,6 +19,10 @@ const STATE: Record<LiveState, { label: string; color: string; tone: PillTone }>
   OFF_TODAY: { label: 'Off today', color: '#6b7280', tone: 'gray' },
   NOT_SIGNED_IN: { label: 'Not signed in', color: '#dc2626', tone: 'red' },
 };
+const SIGNAL: Record<LiveSignal, { label: string; tone: PillTone }> = {
+  LIVE: { label: 'Live', tone: 'green' }, STALE: { label: 'Old position', tone: 'amber' }, UNAVAILABLE: { label: 'No position', tone: 'gray' },
+};
+const clock = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 type Filter = 'ALL' | LiveState;
 const human = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
@@ -59,7 +63,7 @@ function Detail({ t }: { t: LiveTechnician }) {
         <p className="flex items-center gap-2 text-[#334155]"><Phone className="h-4 w-4 text-gray-400" /><a href={`tel:${t.mobile}`} className="font-semibold hover:underline">{t.mobile}</a></p>
         <p className="flex items-center gap-2 text-[#334155]"><Clock className="h-4 w-4 text-gray-400" />{t.signedIn ? `Last sign-in ${timeAgo(t.lastLoginAt)}` : 'Invited — has not signed in to the app yet'}</p>
         <p className="flex items-center gap-2 text-[#334155]"><MapPin className="h-4 w-4 text-gray-400" />
-          {t.location ? <>Location {timeAgo(t.location.at)}{!t.location.fresh && <Pill tone="amber" className="ml-1">old</Pill>}</> : 'No location shared yet'}
+          <Pill tone={SIGNAL[t.signal].tone}>{SIGNAL[t.signal].label}</Pill>{t.lastSeenAt ? `Last update ${timeAgo(t.lastSeenAt)} (${clock(t.lastSeenAt)})` : 'Their phone has not sent a position.'}
         </p>
       </div>
       {t.location && (
@@ -76,6 +80,7 @@ export default function LiveTechniciansPage() {
   const [branchId, setBranchId] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');
   const [kind, setKind] = useState<'ALL' | 'EMPLOYEE' | 'VENDOR_TECHNICIAN'>('ALL');
+  const [signal, setSignal] = useState<'ALL' | LiveSignal>('ALL');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const live = useLiveTechnicians(branchId || undefined);
@@ -86,8 +91,9 @@ export default function LiveTechniciansPage() {
   const visible = useMemo(() => items
     .filter((t) => filter === 'ALL' || t.state === filter)
     .filter((t) => kind === 'ALL' || t.kind === kind)
+    .filter((t) => signal === 'ALL' || t.signal === signal)
     .filter((t) => !search.trim() || [t.name, t.mobile, t.company, t.currentJob?.number].some((v) => v?.toLowerCase().includes(search.trim().toLowerCase()))),
-  [items, filter, kind, search]);
+  [items, filter, kind, signal, search]);
   const selected = visible.find((t) => t.userId === selectedId) ?? items.find((t) => t.userId === selectedId) ?? null;
 
   const points: MapPoint[] = useMemo(() => visible.filter((t) => t.location).map((t) => ({
@@ -124,6 +130,12 @@ export default function LiveTechniciansPage() {
         {stat('Free', sm?.free, 'green', 'FREE')}
         {stat('Off today', sm?.offToday, 'navy', 'OFF_TODAY')}
         {stat('Not signed in', sm?.notSignedIn, 'red', 'NOT_SIGNED_IN')}
+      </div>
+
+      <div className="mb-6">
+        <FilterChips<'ALL' | LiveSignal> value={signal} onChange={setSignal} options={[
+          { value: 'ALL', label: 'Any position' }, { value: 'LIVE', label: 'Live now', count: sm?.live }, { value: 'STALE', label: 'Old position', count: sm?.stale }, { value: 'UNAVAILABLE', label: 'No position', count: sm?.unavailable },
+        ]} />
       </div>
 
       <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-5">
@@ -184,7 +196,7 @@ export default function LiveTechniciansPage() {
                   <td className="px-4 py-3"><Pill tone={STATE[t.state].tone}>{STATE[t.state].label}</Pill></td>
                   <td className="px-4 py-3 text-xs">{t.currentJob ? <><span className="font-mono font-bold text-[#233D4D]">#{t.currentJob.number}</span><p className="text-gray-500">{human(t.currentJob.status)}</p></> : <span className="text-gray-400">—</span>}</td>
                   <td className="px-4 py-3 text-xs font-semibold text-[#334155]">{t.doneToday}/{t.todayJobs} done{t.openJobs ? <span className="text-gray-500"> · {t.openJobs} open</span> : null}</td>
-                  <td className="px-4 py-3 text-xs">{t.location ? <span className={t.location.fresh ? 'font-semibold text-[#23714a]' : 'text-amber-600'}>{timeAgo(t.location.at)}</span> : <span className="text-gray-400">Never</span>}</td>
+                  <td className="px-4 py-3 text-xs"><Pill tone={SIGNAL[t.signal].tone}>{SIGNAL[t.signal].label}</Pill>{t.lastSeenAt && <p className="mt-1 text-gray-500" title={clock(t.lastSeenAt)}>{timeAgo(t.lastSeenAt)}</p>}</td>
                   <td className="px-4 py-3 text-xs">{t.signedIn ? <span className="text-gray-600">Signed in {timeAgo(t.lastLoginAt)}</span> : <Pill tone="red">Invite pending</Pill>}</td>
                 </tr>
               ))}

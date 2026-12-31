@@ -6,11 +6,15 @@ import Swal from 'sweetalert2';
 
 import { useUploadFile } from '@/lib/hooks/useFiles';
 import {
-  apiErrorMessage, StoreActionType, StoreItem, StoreSection, StoreTab, StorefrontConfig,
-  useSaveStorefrontConfig, useStoreThemes, useStorefrontConfig,
+  apiErrorMessage, AppCategory, StoreActionType, StoreItem, StoreSection, StoreTab, StorefrontConfig,
+  useAppCategories, useSaveAppCategories, useSaveStorefrontConfig, useStoreThemes, useStorefrontConfig,
 } from '@/lib/hooks/useStorefront';
-import { THEME_PRESETS } from '@/lib/storefrontPresets';
+import AppCategoryEditor from '@/components/customer-app/AppCategoryEditor';
+import HomeTextEditor from '@/components/customer-app/HomeTextEditor';
+import { BUILT_IN_HEADLINE, builtInHomeText, CategoryLayout, DEFAULT_CATEGORY_LAYOUT, HomeText, homeTextProblem } from '@/lib/storefrontHomeText';
+import { presetFor, THEME_PRESETS } from '@/lib/storefrontPresets';
 import { BANNER_SOURCES, builtInSections } from '@/lib/storefrontDefaults';
+import ThemePhonePreview from '../themes/ThemePhonePreview';
 import { ICON_OPTIONS, ItemField, SectionGallery, SectionSetting, SectionThumb, sectionKind } from './SectionGallery';
 
 const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3500, timerProgressBar: true, background: '#1e2433', color: '#e2e8f0' });
@@ -27,7 +31,7 @@ const imageSrc = (url?: string) => (!url ? '' : /^https?:\/\//.test(url) ? url :
 // The app's built-in tabs (customer-mobile store_defaults.dart). Saved tabs
 // override these field by field; empty sections keep the app's own sections.
 const BUILT_IN_TABS: StoreTab[] = [
-  { id: 'all', label: 'All', icon: 'all', kind: 'all', themeId: 'classic', headline: 'Experts at your door', sections: [] },
+  { id: 'all', label: 'All', icon: 'all', kind: 'all', themeId: 'classic', headline: BUILT_IN_HEADLINE, sections: [] },
   { id: 'clappro', label: 'ClapPro', icon: 'clappro', kind: 'brand', themeId: 'clappro', headline: 'Helpers by the hour', badge: 'NEW', sections: [] },
   { id: 'higlow', label: 'HiGlow', icon: 'higlow', kind: 'brand', themeId: 'higlow', headline: 'Salon at home', sections: [] },
 ];
@@ -44,7 +48,13 @@ const ACTIONS: { type: StoreActionType; label: string; hint?: string }[] = [
   { type: 'url', label: 'Web link', hint: 'https://…' },
 ];
 
-type Draft = Pick<StorefrontConfig, 'tabs' | 'searchHints' | 'autoCategoryTabs' | 'checkout'> & { navBubble?: StoreItem | null };
+type Draft = Pick<StorefrontConfig, 'tabs' | 'searchHints' | 'autoCategoryTabs' | 'checkout'> & {
+  navBubble?: StoreItem | null;
+  /** null = the app's own line. */
+  homeText: HomeText | null;
+  categoryLayout: CategoryLayout;
+  allTabCategories: boolean;
+};
 
 function mergeTabs(saved: StoreTab[]): StoreTab[] {
   const byId = new Map(saved.map((tab) => [tab.id, tab]));
@@ -64,6 +74,9 @@ function draftFrom(config: StorefrontConfig): Draft {
     autoCategoryTabs: config.autoCategoryTabs ?? true,
     checkout: config.checkout ?? { onlinePayment: true, payAfterService: true },
     navBubble: config.navBubble ?? null,
+    homeText: config.homeText ?? null,
+    categoryLayout: config.categoryLayout ?? DEFAULT_CATEGORY_LAYOUT,
+    allTabCategories: config.allTabCategories ?? true,
   };
 }
 
@@ -85,9 +98,36 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
   const [galleryOpen, setGalleryOpen] = useState(false);
   const upload = useUploadFile('APP_STOREFRONT', config._id, { skipGlobalToast: true });
 
-  const dirty = useMemo(() => JSON.stringify(clean({ ...draft })) !== JSON.stringify(clean(draftFrom(config))), [config, draft]);
+  const { data: savedCategories, isError: categoriesFailed } = useAppCategories();
+  const saveCategories = useSaveAppCategories();
+  // null until something is changed, so a category added in Masters meanwhile still shows up.
+  const [categoryDraft, setCategoryDraft] = useState<AppCategory[] | null>(null);
+  const categories = categoryDraft ?? savedCategories ?? [];
+  const [previewKey, setPreviewKey] = useState('');
+
+  const configDirty = useMemo(() => JSON.stringify(clean({ ...draft })) !== JSON.stringify(clean(draftFrom(config))), [config, draft]);
+  const dirty = configDirty || categoryDraft !== null;
+  const saving = save.isPending || saveCategories.isPending;
 
   const tab = draft.tabs[tabIndex] ?? draft.tabs[0];
+
+  // Every look customers will see the home page in: the everyday one and the festivals to come.
+  const looks = useMemo(() => {
+    const list = (themes ?? []).filter((theme) => theme.isDefault || (theme.startsAt && (theme.status === 'live' || theme.status === 'scheduled')));
+    const everyday = list.some((theme) => theme.isDefault) ? [] : [{ key: '', name: 'the everyday look', base: 'classic' as string, header: [] as string[], colors: {}, eyebrow: undefined, effects: [], items: undefined, graphics: undefined, endsAt: undefined, status: 'live' as const, isDefault: true, priority: 0 }];
+    return [...everyday, ...list].map((theme) => {
+      const preset = presetFor(theme.base);
+      return { ...theme, header: theme.header?.length ? theme.header : preset.header, colors: { ...preset.colors, ...theme.colors } };
+    });
+  }, [themes]);
+  const showingNow = [...looks].sort((a, b) => b.priority - a.priority).find((look) => look.status === 'live' && !look.isDefault) ?? looks.find((look) => look.isDefault) ?? looks[0];
+  const previewLook = looks.find((look) => look.key === previewKey) ?? showingNow;
+  const homeText = draft.homeText ?? builtInHomeText(draft.tabs.find((t) => t.id === 'all')?.headline || BUILT_IN_HEADLINE);
+
+  function resetHomeText() {
+    // The All tab may still carry a headline from before; clear it too.
+    patch({ homeText: null, tabs: draft.tabs.map((t) => (t.id === 'all' ? { ...t, headline: BUILT_IN_HEADLINE } : t)) });
+  }
 
   function patch(next: Partial<Draft>) { setDraft((d) => ({ ...d, ...next })); }
   function patchTab(next: Partial<StoreTab>) { patch({ tabs: draft.tabs.map((t, i) => (i === tabIndex ? { ...t, ...next } : t)) }); }
@@ -148,15 +188,31 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
   }
 
   async function handleSave() {
+    const problem = draft.homeText && homeTextProblem(draft.homeText);
+    if (problem) { showToast('warning', problem); return; }
+    const unfinished = categoryDraft?.find((row) => row.action && ACTIONS.find((a) => a.type === row.action?.type)?.hint && !row.action.value?.trim());
+    if (unfinished) { showToast('warning', `${unfinished.label}: say what a tap should open`); return; }
+    if (categoryDraft) {
+      try {
+        await saveCategories.mutateAsync(categoryDraft.map(({ id, visible, icon, layout, action }) => ({ id, visible, icon, layout, action })));
+        setCategoryDraft(null);
+        if (!configDirty) { showToast('success', 'Categories saved — phones update within a minute'); return; }
+      } catch (error) {
+        showToast('error', apiErrorMessage(error, 'Could not save the categories'));
+        return;
+      }
+    }
     const body = clean({
       version: config.version,
       tabs: draft.tabs,
       searchHints: draft.searchHints,
       autoCategoryTabs: draft.autoCategoryTabs,
       checkout: draft.checkout,
+      categoryLayout: draft.categoryLayout,
+      allTabCategories: draft.allTabCategories,
     });
     try {
-      await save.mutateAsync({ ...body, navBubble: draft.navBubble ? clean(draft.navBubble) : null });
+      await save.mutateAsync({ ...body, navBubble: draft.navBubble ? clean(draft.navBubble) : null, homeText: draft.homeText && clean(draft.homeText) });
       showToast('success', 'Storefront saved — phones update within a minute');
     } catch (error) {
       const message = apiErrorMessage(error, 'Could not save the storefront');
@@ -173,9 +229,9 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
             <h1 className="text-2xl font-bold text-[#3e8914] uppercase tracking-wide">App Storefront</h1>
             <p className="text-base text-gray-600 mt-1">Tabs, sections, search and payment options of the customer app. Customers cannot change any of this.</p>
           </div>
-          <button type="button" onClick={handleSave} disabled={!dirty || save.isPending}
+          <button type="button" onClick={handleSave} disabled={!dirty || saving}
             className="flex items-center gap-2 bg-[#3e8914] px-6 py-3 text-sm font-bold uppercase tracking-wider text-white shadow-lg hover:bg-[#347311] disabled:opacity-40">
-            {save.isPending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Save className="h-4 w-4" />}
+            {saving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Save className="h-4 w-4" />}
             {dirty ? 'Save changes' : 'Saved'}
           </button>
         </div>
@@ -232,6 +288,36 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
           </div>
         </div>
 
+        {/* HOME TEXT + CATEGORIES */}
+        <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-[1fr_320px]">
+          <div className="space-y-6">
+            <div className={`${CARD} p-5`}>
+              <HomeTextEditor value={homeText} saved={draft.homeText !== null} themes={looks.map(({ name, header, colors }) => ({ name, header, onHeader: colors.onHeader }))}
+                onChange={(next) => patch({ homeText: next })} onReset={resetHomeText} />
+            </div>
+            <div className={`${CARD} p-5`}>
+              {categoriesFailed
+                ? <p className="text-sm text-red-600">Could not load the categories. Reload the page to try again.</p>
+                : (
+                  <AppCategoryEditor rows={categories} onChange={(update) => setCategoryDraft((current) => update(current ?? savedCategories ?? []))}
+                    layout={draft.categoryLayout} onLayout={(categoryLayout) => patch({ categoryLayout })}
+                    onAllTab={draft.allTabCategories} onAllTabChange={(allTabCategories) => patch({ allTabCategories })}
+                    actions={ACTIONS} icons={ICON_OPTIONS} onError={(message) => showToast('error', message)} />
+                )}
+            </div>
+          </div>
+          <div className={`${CARD} h-fit bg-[#f8fafc] p-4 xl:sticky xl:top-24`}>
+            <label className="mb-3 block text-center text-xs font-bold uppercase tracking-wider text-gray-500">Live preview
+              <select value={previewLook.key} onChange={(e) => setPreviewKey(e.target.value)} className="mt-2 block w-full border-2 border-gray-300 px-2 py-1 text-sm font-medium normal-case tracking-normal text-gray-800">
+                {looks.map((look) => <option key={look.key} value={look.key}>{look.isDefault ? 'Everyday theme' : look.name}{look === showingNow ? ' (now)' : ''}</option>)}
+              </select>
+            </label>
+            <ThemePhonePreview header={previewLook.header} colors={previewLook.colors} eyebrow={previewLook.eyebrow} effects={previewLook.effects} items={previewLook.items} base={previewLook.base} graphics={previewLook.graphics} endsAt={previewLook.endsAt}
+              homeText={homeText} categories={categories.filter((row) => row.active && row.visible && row.services > 0)} categoryLayout={draft.categoryLayout} categoriesFirst={draft.allTabCategories} />
+            <p className="mt-3 text-center text-[11px] text-gray-500">{draft.allTabCategories ? 'The categories stand below the banner.' : 'Scroll inside the phone to see the categories.'}</p>
+          </div>
+        </div>
+
         {/* TAB EDITOR */}
         <div className={CARD}>
           <div className="flex flex-wrap gap-1 bg-[#233D4D] px-4 pt-3">
@@ -245,7 +331,9 @@ function StorefrontEditor({ config, tabIndex, setTabIndex, onStale }: { config: 
           <div className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-4">
               <div><label className={LABEL}>Tab label</label><input value={tab.label} maxLength={24} onChange={(e) => patchTab({ label: e.target.value })} className={FIELD} /></div>
-              <div className="xl:col-span-2"><label className={LABEL}>Headline</label><input value={tab.headline ?? ''} maxLength={60} onChange={(e) => patchTab({ headline: e.target.value })} className={FIELD} /></div>
+              {tab.id === 'all'
+                ? <div className="xl:col-span-2"><span className={LABEL}>Headline</span><p className="py-2 text-sm text-gray-500">“{homeText.headline.text}” — change it in Home text above.</p></div>
+                : <div className="xl:col-span-2"><label className={LABEL}>Headline</label><input value={tab.headline ?? ''} maxLength={60} onChange={(e) => patchTab({ headline: e.target.value })} className={FIELD} /></div>}
               <div><label className={LABEL}>Badge</label><input value={tab.badge ?? ''} maxLength={12} placeholder="NEW" onChange={(e) => patchTab({ badge: e.target.value })} className={FIELD} /></div>
               <div>
                 <label className={LABEL}>Look</label>

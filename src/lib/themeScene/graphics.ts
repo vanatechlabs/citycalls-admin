@@ -6,7 +6,7 @@ export type PbrMaterial = (typeof PBR_MATERIALS)[number];
 export const SCENE_CHOICES = [
   'auto', 'podium', 'diyas', 'tree', 'mirrorball', 'gulal', 'dome', 'kites', 'arch', 'rakhi', 'matki', 'modak', 'lamp', 'garba',
   'midnight', 'skyline', 'cottage', 'bonfire', 'pongal', 'flypast', 'redfort', 'pichkari', 'crescent', 'thali', 'jhula', 'dhol',
-  'boat', 'bow', 'kandil', 'dhunuchi', 'sieve', 'ghat', 'pavilion', 'trishul',
+  'boat', 'bow', 'kandil', 'dhunuchi', 'sieve', 'ghat', 'pavilion', 'trishul', 'dhwaja',
 ] as const;
 export type SceneChoice = (typeof SCENE_CHOICES)[number];
 export const SCENE_PLACES = ['top', 'stage'] as const;
@@ -56,24 +56,27 @@ export const DEFAULT_GRAPHICS: ThemeGraphics = {
 const SCENE_FOR_BASE: Record<string, SceneName> = {
   christmas: 'tree', newyear: 'midnight', sankranti: 'kites', republicday: 'arch', independenceday: 'redfort', holi: 'gulal', eid: 'dome',
   rakhi: 'rakhi', janmashtami: 'matki', ganesh: 'modak', onam: 'lamp', navratri: 'garba', diwali: 'diyas',
+  shivratri: 'trishul', ramnavami: 'dhwaja', dussehra: 'bow', karwachauth: 'sieve', chhath: 'ghat', gurunanak: 'pavilion',
 };
 /** Every scene, by the festival it belongs to; `bases` are the looks it suits. */
 export const SCENE_GROUPS: { title: string; bases: string[]; scenes: SceneName[] }[] = [
   { title: 'New Year', bases: ['newyear'], scenes: ['midnight', 'skyline', 'mirrorball'] },
   { title: 'Lohri, Sankranti & Pongal', bases: ['sankranti'], scenes: ['kites', 'bonfire', 'pongal'] },
   { title: 'Republic & Independence Day', bases: ['republicday', 'independenceday'], scenes: ['arch', 'flypast', 'redfort'] },
-  { title: 'Maha Shivratri', bases: [], scenes: ['trishul'] },
+  { title: 'Maha Shivratri', bases: ['shivratri'], scenes: ['trishul'] },
   { title: 'Holi', bases: ['holi'], scenes: ['gulal', 'pichkari'] },
   { title: 'Eid', bases: ['eid'], scenes: ['dome', 'crescent'] },
+  { title: 'Ram Navami', bases: ['ramnavami'], scenes: ['dhwaja', 'bow'] },
   { title: 'Raksha Bandhan', bases: ['rakhi'], scenes: ['rakhi', 'thali'] },
   { title: 'Janmashtami', bases: ['janmashtami'], scenes: ['matki', 'jhula'] },
   { title: 'Ganesh Chaturthi', bases: ['ganesh'], scenes: ['modak', 'dhol'] },
   { title: 'Onam', bases: ['onam'], scenes: ['lamp', 'boat'] },
-  { title: 'Navratri, Durga Puja & Dussehra', bases: ['navratri'], scenes: ['garba', 'dhunuchi', 'bow'] },
-  { title: 'Karwa Chauth', bases: [], scenes: ['sieve'] },
+  { title: 'Navratri & Durga Puja', bases: ['navratri'], scenes: ['garba', 'dhunuchi'] },
+  { title: 'Dussehra', bases: ['dussehra'], scenes: ['bow'] },
+  { title: 'Karwa Chauth', bases: ['karwachauth'], scenes: ['sieve'] },
   { title: 'Diwali', bases: ['diwali'], scenes: ['diyas', 'kandil'] },
-  { title: 'Chhath Puja', bases: [], scenes: ['ghat'] },
-  { title: 'Gurpurab', bases: [], scenes: ['pavilion'] },
+  { title: 'Chhath Puja', bases: ['chhath'], scenes: ['ghat'] },
+  { title: 'Guru Nanak Jayanti', bases: ['gurunanak'], scenes: ['pavilion'] },
   { title: 'Christmas', bases: ['christmas'], scenes: ['tree', 'cottage'] },
   { title: 'Any time', bases: ['classic', 'clappro', 'higlow'], scenes: ['podium'] },
 ];
@@ -82,6 +85,7 @@ export const SCENE_GROUPS: { title: string; bases: string[]; scenes: SceneName[]
 const CELEBRATION_FOR_BASE: Record<string, Exclude<Celebration, 'auto'>> = {
   christmas: 'snow', newyear: 'fireworks', republicday: 'tricolour', independenceday: 'tricolour', holi: 'gulal', rakhi: 'petals',
   janmashtami: 'petals', ganesh: 'petals', onam: 'petals', navratri: 'confetti', diwali: 'fireworks',
+  ramnavami: 'petals', dussehra: 'fireworks', gurunanak: 'lanterns',
 };
 export function celebrationFor(graphics: ThemeGraphics, base: string): Exclude<Celebration, 'auto'> {
   return graphics.celebration.kind === 'auto' ? CELEBRATION_FOR_BASE[base] ?? 'sparkles' : graphics.celebration.kind;
@@ -181,7 +185,7 @@ export const SCENE_LABELS: Record<SceneChoice, string> = {
   midnight: 'Midnight clock and year', skyline: 'City at midnight', cottage: 'Snowman and cottage', bonfire: 'Lohri bonfire', pongal: 'Pongal pot and sugarcane',
   flypast: 'Ashoka Chakra and flypast', redfort: 'Red Fort and Tiranga', pichkari: 'Pichkari splash', crescent: 'Big moon and lanterns', thali: 'Rakhi thali and laddoos',
   jhula: 'Flower swing and flute', dhol: 'Dhol tasha', boat: 'Snake boat and parasols', bow: 'Bow and golden arrow', kandil: 'Akash kandil and anar',
-  dhunuchi: 'Dhunuchi and dhak', sieve: 'Moon through the sieve', ghat: 'Sunrise at the ghat', pavilion: 'Golden pavilion on water', trishul: 'Trishul and damru',
+  dhunuchi: 'Dhunuchi and dhak', sieve: 'Moon through the sieve', ghat: 'Sunrise at the ghat', pavilion: 'Golden pavilion on water', trishul: 'Trishul and damru', dhwaja: 'Temple flag and lotuses',
 };
 
 export const CELEBRATION_LABELS: Record<Celebration, string> = {

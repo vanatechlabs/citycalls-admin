@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState, useSyncExternalStore } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
-import { BarChart4, PieChart, TrendingUp, Download, Users, Wrench, Megaphone } from 'lucide-react';
+import { BarChart4, PieChart, TrendingUp, Download, Users, Megaphone } from 'lucide-react';
 
+import { FilterChips } from '@/components/admin-kit/AdminKit';
+import { usePermission } from '@/lib/hooks/useAuth';
 import { useBranches } from '@/lib/hooks/useOrganization';
 import {
   useReport,
@@ -13,8 +15,8 @@ import {
   BranchPerformanceRow,
   LeadFunnelReport,
   RevenueSummaryReport,
-  TechnicianPerformanceRow,
 } from '@/lib/hooks/useReports';
+import { EmployeeReport, PartnerPerformanceTab } from './PartnerPerformanceTab';
 
 function downloadCsv<T extends object>(filename: string, rows: T[]) {
   if (!rows.length) return;
@@ -78,38 +80,53 @@ function ReportCard({
   );
 }
 
+const noChanges = () => () => {};
+
 export default function ReportsPage() {
+  return <Suspense fallback={null}><Reports /></Suspense>;
+}
+
+function Reports() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const tab = useSearchParams().get('tab') === 'partners' ? 'partners' : 'overview';
+  // The server doesn't know who is looking, so the first paint must not either.
+  const inBrowser = useSyncExternalStore(noChanges, () => true, () => false);
+  const mayCompare = usePermission('serviceRequests', 'assign');
   const { data: branches } = useBranches();
   const [branchId, setBranchId] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const params = { branchId: branchId || undefined, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined };
 
-  const srSummary = useReport('service-request-summary', params);
-  const branchPerf = useReport('branch-performance', params);
-  const leadFunnel = useReport('lead-funnel', params);
-  const revenue = useReport('revenue-summary', params);
-  const techPerf = useReport('technician-performance', params);
-  const campaignPerf = useReport('campaign-performance', params);
+  const shown = { enabled: tab === 'overview' };
+  const srSummary = useReport('service-request-summary', params, shown);
+  const branchPerf = useReport('branch-performance', params, shown);
+  const leadFunnel = useReport('lead-funnel', params, shown);
+  const revenue = useReport('revenue-summary', params, shown);
+  const campaignPerf = useReport('campaign-performance', params, shown);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h1 className="text-lg font-medium tracking-tight text-foreground">Reports Catalog</h1>
-          <p className="text-[13px] text-muted-foreground">Live operational reports, computed on demand from current data.</p>
+          <p className="mb-2 text-[13px] text-muted-foreground">Live operational reports, computed on demand from current data.</p>
+          <FilterChips<'overview' | 'partners'> value={tab} onChange={(next) => router.replace(next === 'partners' ? `${pathname}?tab=partners` : pathname, { scroll: false })}
+            options={[{ value: 'overview', label: 'Overview' }, { value: 'partners', label: 'Partner performance' }]} />
         </div>
         <div className="flex gap-2 items-center flex-wrap">
-          <select className="h-9 rounded-md border border-input bg-transparent px-3 text-sm" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+          {!!branches?.length && <select className="h-9 rounded-md border border-input bg-transparent px-3 text-sm" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
             <option value="">All Branches</option>
             {(branches || []).map((b) => <option key={b._id} value={b._id}>{b.name}</option>)}
-          </select>
-          <input type="date" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+          </select>}
+          <input type="date" aria-label="From" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
           <span className="text-sm text-muted-foreground">to</span>
-          <input type="date" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+          <input type="date" aria-label="To" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
         </div>
       </div>
 
+      {tab === 'partners' ? (inBrowser && (mayCompare ? <PartnerPerformanceTab filters={params} /> : <EmployeeReport filters={params} />)) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <ReportCard
           icon={<BarChart4 className="w-5 h-5" />}
@@ -198,26 +215,6 @@ export default function ReportsPage() {
         </ReportCard>
 
         <ReportCard
-          icon={<Wrench className="w-5 h-5" />}
-          iconClass="bg-amber-50 text-amber-600"
-          title="Technician Performance"
-          description="Jobs assigned vs. completed per technician."
-          isLoading={techPerf.isLoading}
-          isError={techPerf.isError}
-          onExport={() => downloadCsv('technician-performance.csv', (techPerf.data as TechnicianPerformanceRow[]) ?? [])}
-        >
-          <div className="text-xs text-slate-500 space-y-1 max-h-32 overflow-y-auto">
-            {(techPerf.data || []).map((t) => (
-              <div key={t.employeeId} className="flex justify-between">
-                <span>{t.employeeId}</span>
-                <span className="font-medium">{t.completed}/{t.assigned} ({(t.completionRate * 100).toFixed(0)}%)</span>
-              </div>
-            ))}
-            {techPerf.data?.length === 0 && <span>No data for this range.</span>}
-          </div>
-        </ReportCard>
-
-        <ReportCard
           icon={<Megaphone className="w-5 h-5" />}
           iconClass="bg-rose-50 text-rose-600"
           title="Campaign Performance"
@@ -242,6 +239,7 @@ export default function ReportsPage() {
           </div>
         </ReportCard>
       </div>
+      )}
     </div>
   );
 }

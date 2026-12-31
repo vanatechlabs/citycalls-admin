@@ -253,7 +253,7 @@ export function CustomerSearch() {
                   <kbd className="ml-1 rounded border border-slate-200 bg-white px-1 font-sans text-[9px]">esc</kbd> close
                 </span>
                 <Link
-                  href={`/dashboard/customer-profiles?q=${encodeURIComponent(query)}`}
+                  href={`/dashboard/customer-profiles?tab=customers&q=${encodeURIComponent(query)}`}
                   onClick={close}
                   className="ml-auto inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#2f6b0f] hover:underline"
                 >

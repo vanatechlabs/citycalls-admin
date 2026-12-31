@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiSuccessEnvelope, ApiErrorEnvelope } from '../api/client';
+import { fetchAllPages } from '../api/allPages';
 import { AxiosError } from 'axios';
 
 // Staff-assignable roles — excludes CUSTOMER/BUSINESS_CUSTOMER, which are
@@ -40,10 +41,8 @@ export interface User {
 export function useUsers(role?: string) {
   return useQuery({
     queryKey: ['users', role],
-    queryFn: async () => {
-      const res = await apiClient.get<ApiSuccessEnvelope<User[]>>('/users', { params: { role, limit: 100 } });
-      return res.data.data;
-    },
+    // Without a role: all staff and vendor logins, never the customers.
+    queryFn: () => fetchAllPages<User>('/users', role ? { role } : { staff: true }),
   });
 }
 
@@ -54,6 +53,7 @@ export interface CreateUserInput {
   password: string;
   role: string;
   branchId?: string;
+  vendorId?: string;
 }
 
 export function useCreateUser() {

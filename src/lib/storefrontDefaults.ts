@@ -58,10 +58,12 @@ const ALL: StoreSection[] = [
   { type: 'spotlight', onlyThemes: ['ganesh'], items: [{ eyebrow: 'Ganpati Bappa Morya', title: 'Welcome Bappa to a spotless home', subtitle: 'Deep cleaning & pest control before the festival', cta: 'Book', action: cat('clean') }] },
   { type: 'spotlight', onlyThemes: ['onam'], items: [{ eyebrow: 'Happy Onam', title: 'Celebrate Onam at a sparkling home', subtitle: 'Cleaning, kitchen help & salon at home', cta: 'Book', action: toClapPro }] },
   { type: 'spotlight', onlyThemes: ['navratri'], items: [{ eyebrow: 'Navratri Specials', title: 'Glow through all nine nights', subtitle: 'HiGlow makeup & salon at home', cta: 'Book', action: toHiGlow }] },
+  { type: 'spotlight', onlyThemes: ['karwachauth'], items: [{ eyebrow: 'Karwa Chauth', title: 'Glow for the big evening', subtitle: 'HiGlow makeup & salon at home', cta: 'Book', action: toHiGlow }] },
+  { type: 'spotlight', onlyThemes: ['shivratri', 'ramnavami', 'dussehra', 'chhath', 'gurunanak'], items: [{ eyebrow: 'Festival Ready', title: 'A spotless home for the celebration', subtitle: 'Cleaning, repairs & help at home', cta: 'Book', action: cat('clean') }] },
   {
     type: 'serviceRail',
     title: 'Handpicked for you',
-    themedTitles: { christmas: "The Season's Best", newyear: 'New Year Specials', republicday: 'Republic Day Picks', independenceday: 'Freedom Picks', diwali: 'Diwali Specials', holi: 'Holi Specials', sankranti: 'Sankranti Specials', eid: 'Eid Specials', rakhi: 'Rakhi Specials', janmashtami: 'Janmashtami Picks', ganesh: 'Ganeshotsav Picks', onam: 'Onam Specials', navratri: 'Navratri Specials' },
+    themedTitles: { christmas: "The Season's Best", newyear: 'New Year Specials', republicday: 'Republic Day Picks', independenceday: 'Freedom Picks', diwali: 'Diwali Specials', holi: 'Holi Specials', sankranti: 'Sankranti Specials', eid: 'Eid Specials', rakhi: 'Rakhi Specials', janmashtami: 'Janmashtami Picks', ganesh: 'Ganeshotsav Picks', onam: 'Onam Specials', navratri: 'Navratri Specials', shivratri: 'Shivratri Picks', ramnavami: 'Ram Navami Picks', dussehra: 'Dussehra Specials', karwachauth: 'Karwa Chauth Specials', chhath: 'Chhath Picks', gurunanak: 'Gurpurab Picks' },
     props: { panel: true, badge: 'Popular', limit: 10 },
   },
   { type: 'topPicks', title: 'Top picks for your home', props: { limit: 6 } },

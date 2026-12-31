@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { AppFormField } from '@/components/ui/AppFormField';
+import { AllCustomersLink, PageNote } from '@/components/customer-workspace/PageNote';
 import { useCustomerDuplicateCheck } from '@/lib/hooks/useCustomers';
 
 // The backend has no persisted "duplicate queue" — GET /customers/duplicates
@@ -31,6 +32,8 @@ export default function DuplicateReviewPage() {
         <h1 className="text-lg font-medium tracking-tight text-foreground">Duplicate Check</h1>
           <p className="text-[13px] text-muted-foreground">Check whether a name, mobile, GSTIN, or business name already matches an existing customer.</p>
       </div>
+
+      <PageNote>Check before adding a customer. For an existing customer, open them in <AllCustomersLink />: “Maybe the same person” shows by itself.</PageNote>
 
       <Card>
         <CardHeader>

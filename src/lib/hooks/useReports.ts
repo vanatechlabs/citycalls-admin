@@ -46,9 +46,11 @@ export interface RevenueSummaryReport {
 
 export interface TechnicianPerformanceRow {
   employeeId: string;
+  name: string;
   assigned: number;
   completed: number;
-  completionRate: number;
+  /** Null when there are too few finished jobs for a percentage. */
+  completionRate: number | null;
 }
 
 export interface CampaignPerformanceRow {

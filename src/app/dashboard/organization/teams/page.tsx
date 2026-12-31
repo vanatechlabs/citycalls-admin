@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 import { Crown, Edit, Pencil, Plus, Store, Trash2, User, Users2 } from 'lucide-react';
 import { useTeams, useCreateTeam, useUpdateTeam, useDeleteTeam, useBranches, useSubBranches, type Team } from '@/lib/hooks/useOrganization';
 import { useEmployees } from '@/lib/hooks/useEmployees';
+import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
+import { confirmAction } from '@/components/partners/confirmAction';
 import { useVendors } from '@/lib/hooks/useVendors';
 import { apiErrorMessage } from '@/lib/hooks/useStorefront';
 import {
@@ -25,7 +27,6 @@ interface FormState {
 }
 const EMPTY: FormState = { branchId: '', subBranchId: '', name: '', leadId: '', memberIds: [], vendorIds: [] };
 const PAGE_SIZE = 10;
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 export default function TeamsPage() {
   const teams = useTeams();
@@ -35,6 +36,7 @@ export default function TeamsPage() {
   const createTeam = useCreateTeam();
   const updateTeam = useUpdateTeam();
   const deleteTeam = useDeleteTeam();
+  const superAdmin = useIsSuperAdmin();
 
   const [form, setForm] = useState<FormState>(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -56,7 +58,8 @@ export default function TeamsPage() {
   const rows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const branchEmployees = (employees.data ?? [])
-    .filter((e) => e.active && e.userId && e.branchId === form.branchId && (!form.subBranchId || e.subBranchId === form.subBranchId))
+    .flatMap((e) => (e.userId ? [{ ...e, userId: e.userId }] : []))
+    .filter((e) => e.active && e.branchId === form.branchId && (!form.subBranchId || e.subBranchId === form.subBranchId))
     .filter((e) => !memberSearch.trim() || e.userId.name.toLowerCase().includes(memberSearch.trim().toLowerCase()) || (e.skills ?? []).some((k) => k.toLowerCase().includes(memberSearch.trim().toLowerCase())));
   const pickableVendors = (vendors.data ?? [])
     .filter((v) => v.active && !v.blacklisted)
@@ -111,12 +114,7 @@ export default function TeamsPage() {
   };
 
   const remove = async (t: Team) => {
-    const ok = await Swal.fire({
-      title: 'Delete this team?',
-      html: `<strong>${escapeHtml(t.name)}</strong> will be removed. Its members stay as employees and vendors; jobs already given to the team are not changed.`,
-      icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc2626', cancelButtonColor: '#6b7280', confirmButtonText: 'Yes, delete it',
-    });
-    if (!ok.isConfirmed) return;
+    if (!await confirmAction({ title: `Delete ${t.name}?`, text: 'Its members stay as employees and vendors. A team with jobs in the history can only be switched off.', confirm: 'Delete' })) return;
     setRowBusy(`delete:${t._id}`);
     try {
       await deleteTeam.mutateAsync(t._id);
@@ -283,7 +281,7 @@ export default function TeamsPage() {
                           <button type="button" onClick={() => startEdit(t)} title="Edit team" disabled={!!rowBusy} className="flex h-6.25 w-6.25 items-center justify-center rounded-[6px] border border-blue-400/30 bg-blue-500/10 text-blue-600 transition-all hover:scale-105 hover:bg-blue-500/20 disabled:opacity-40">
                             <Pencil className="h-3 w-3" />
                           </button>
-                          <ActionButton size="sm" tone="ghostRed" className="h-6.25 w-6.25 rounded-[6px] px-0" loading={rowBusy === `delete:${t._id}`} disabled={!!rowBusy} onClick={() => void remove(t)} title="Delete team" icon={<Trash2 className="h-3 w-3" />} />
+                          {superAdmin && <ActionButton size="sm" tone="ghostRed" className="h-6.25 w-6.25 rounded-[6px] px-0" loading={rowBusy === `delete:${t._id}`} disabled={!!rowBusy} onClick={() => void remove(t)} title="Delete team" icon={<Trash2 className="h-3 w-3" />} />}
                         </div>
                       </td>
                     </tr>

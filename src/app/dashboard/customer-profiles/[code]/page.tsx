@@ -1,16 +1,21 @@
 'use client';
 
-import { use } from 'react';
+import { use, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft, CalendarRange, Loader2, Mail, MapPin, Phone, PhoneIncoming, Printer, UserRound, Wrench,
+  ArrowLeft, CalendarRange, Loader2, Mail, NotebookPen, MapPin, Phone, PhoneIncoming, Printer, UserRound, Wrench,
 } from 'lucide-react';
 
 import { DetailTable, SectionHeading, Td, Th } from '@/components/registrations/overview/DetailTable';
+import { NoteForm } from '@/components/customer-workspace/RequestForms';
+import { RequestList } from '@/components/customer-workspace/RequestList';
+import { ContactLinks, RequestSheet, type SheetTarget } from '@/components/customer-workspace/RequestSheet';
+import { Timeline } from '@/components/customer-workspace/Timeline';
 import { StatusBadge } from '@/components/registrations/shared/StatusBadge';
 import { usePermission } from '@/lib/hooks/useAuth';
 import { CUSTOMER_KIND_META, CustomerProfile, useCustomerProfile } from '@/lib/hooks/useCustomerProfiles';
+import { usePossibleDuplicates } from '@/lib/hooks/useCustomerWorkspace';
 import { displayCategoryName, formatDate, formatTime } from '@/lib/registrations/format';
 
 // Customer Section → customer profile (also opened from the top-bar search):
@@ -76,6 +81,44 @@ function Panel({ title, children, className = '' }: { title: string; children: R
     <div className={`border-2 border-gray-200 bg-white p-4 ${className}`}>
       <SectionHeading>{title}</SectionHeading>
       {children}
+    </div>
+  );
+}
+
+/** Other profiles that may be the same person. Only shown; nobody is merged. */
+function PossibleDuplicates({ code }: { code: string }) {
+  const { data } = usePossibleDuplicates(code);
+  if (!data?.length) return null;
+  return (
+    <div className="border-2 border-amber-200 bg-amber-50 p-4 print:hidden">
+      <p className="text-sm font-bold text-amber-800">Maybe the same person</p>
+      <ul className="mt-1 space-y-1 text-[12px] text-slate-700">
+        {data.map((d) => (
+          <li key={d._id}><Link href={`/dashboard/customer-profiles/${encodeURIComponent(d.customerCode)}`} className="font-bold text-blue-700 hover:underline">{d.name}</Link> · {d.contacts[0]?.mobile} · {d.reasons.join(', ')}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** This customer's requests with the same buttons as All Customers, and everything that happened. */
+function RequestsAndHistory({ code }: { code: string }) {
+  const canNote = usePermission('customers', 'edit');
+  const [page, setPage] = useState(1);
+  const [target, setTarget] = useState<SheetTarget | null>(null);
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="space-y-5 print:hidden">
+      <div>
+        <SectionHeading>Requests</SectionHeading>
+        <div className="border-2 border-gray-200"><RequestList filters={{ customer: code }} page={page} pageSize={10} onPage={setPage} hideCustomer emptyText="No requests yet." /></div>
+      </div>
+      <div>
+        <SectionHeading action={canNote && !adding ? <button type="button" onClick={() => setAdding(true)} className="flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline"><NotebookPen className="h-3.5 w-3.5" />Add note</button> : undefined}>History and notes</SectionHeading>
+        {adding && <div className="mb-4 border-2 border-gray-200 p-3"><NoteForm customer={code} onDone={() => setAdding(false)} onCancel={() => setAdding(false)} /></div>}
+        <Timeline customer={code} onOpenRequest={(key) => setTarget({ key, view: 'DETAILS' })} />
+      </div>
+      <RequestSheet target={target} onClose={() => setTarget(null)} showHistory={false} />
     </div>
   );
 }
@@ -147,9 +190,13 @@ function ProfileView({ profile }: { profile: CustomerProfile }) {
           </div>
           <div className="text-[11px] font-medium text-emerald-900 md:text-right">
             <p className="flex items-center gap-1 md:justify-end"><CalendarRange className="h-3 w-3" /> Customer since <b>{formatDate(c.firstSeenAt)}</b></p>
-            <p className="mt-0.5">Last activity <b>{formatDate(c.lastSeenAt)}</b> · {SOURCE_LABEL[c.lastSource]}</p>
+            <p className="mt-0.5">Last activity <b>{formatDate(c.lastSeenAt)}</b> · {SOURCE_LABEL[c.lastSource as keyof typeof SOURCE_LABEL] ?? 'Booking'}</p>
           </div>
         </div>
+
+        <div className="flex flex-wrap gap-2 print:hidden"><ContactLinks phone={c.phone} name={c.name} /></div>
+        <PossibleDuplicates code={c.customerCode} />
+        <RequestsAndHistory code={c.customerCode} />
 
         {/* Numbers */}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8">

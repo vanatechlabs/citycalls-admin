@@ -28,6 +28,7 @@ import { useCustomers } from '@/lib/hooks/useCustomers';
 import { useAuditLogs } from '@/lib/hooks/useAuditLogs';
 import { useReport } from '@/lib/hooks/useReports';
 import { useDashboardRangeStats } from '@/lib/hooks/useDashboard';
+import { SetupCard } from '@/components/setup/SetupCard';
 
 const STAGE_COLORS: Record<string, string> = {
   Open: '#f59e0b',
@@ -306,6 +307,7 @@ export default function DashboardPage() {
         </h1>
         <p className="text-gray-600 mt-1 text-sm">Here&apos;s what&apos;s happening across CityCalls today.</p>
       </div>
+      <SetupCard />
 
       {/* KPI row — bg/shadow/radius/bubble treatment matches Arogya admin's StatsGrid.jsx */}
       <style>{`

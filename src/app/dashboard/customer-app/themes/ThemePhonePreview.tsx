@@ -8,7 +8,10 @@ import {
 
 import type { StoreEffect, ThemeColors, ThemeItem, ThemeItemSpot } from '@/lib/hooks/useStorefront';
 import { resolveMediaUrl } from '@/lib/registrations/format';
+import { BUILT_IN_HEADLINE, type CategoryLayout, DEFAULT_CATEGORY_LAYOUT, type HomeText, type HomeTextPlace } from '@/lib/storefrontHomeText';
 import { gradeFilter, sceneYear, type ThemeGraphics, withGraphicsDefaults } from '@/lib/themeScene/graphics';
+import AppCategoryGrid, { type CategoryTile } from '@/components/customer-app/AppCategoryGrid';
+import StyledLine from '@/components/customer-app/StyledLine';
 import ThemeScene3D from '@/components/theme-scene/ThemeScene3D';
 import css from './ThemePhonePreview.module.css';
 
@@ -26,7 +29,15 @@ interface Props {
   graphics?: ThemeGraphics;
   /** When the theme ends: a New Year scene shows the year that starts then. */
   endsAt?: string;
-  headline?: string;
+  /** The styled words at the top; without them the app's own line shows. */
+  homeText?: HomeText;
+  /** The live category list; without it a few sample tiles show. */
+  categories?: CategoryTile[];
+  categoryLayout?: CategoryLayout;
+  /** The list stands in place of the five fixed tiles, as on the app's All tab. */
+  categoriesFirst?: boolean;
+  /** Drawn where the app has "Featured this week", under the seasonal panel. */
+  children?: ReactNode;
 }
 
 const SCREEN = { width: 390, height: 844 };
@@ -73,13 +84,21 @@ const NAV = [
 ];
 const photo = (name: string): CSSProperties => ({ backgroundImage: `url(/app-preview/${name}.webp)`, backgroundSize: 'cover', backgroundPosition: 'center' });
 
-function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base = 'classic', graphics: saved, endsAt, headline = 'Experts at your door' }: Props) {
+function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base = 'classic', graphics: saved, endsAt, homeText, categories, categoryLayout = DEFAULT_CATEGORY_LAYOUT, categoriesFirst = false, children }: Props) {
   const top = header[0] ?? '#0B0B0B';
   const bottom = header[header.length - 1] ?? top;
+  const liveList = categoriesFirst && categories?.length ? categories : null;
   const has = (effect: StoreEffect) => effects.includes(effect);
   const graphics = useMemo(() => withGraphicsDefaults(saved), [saved]);
   const graded: CSSProperties = { filter: gradeFilter(graphics) };
   const scene = graphics.enabled && <ThemeScene3D graphics={graphics} base={base} header={header} accent={colors.accent} tag={colors.tag} year={endsAt ? sceneYear(new Date(endsAt)) : undefined} className="h-42" />;
+
+  const words = (place: HomeTextPlace, className: string) => homeText?.placement === place && (homeText.headline.visible || homeText.supporting.visible) && (
+    <div className={`relative space-y-1 ${className}`}>
+      <StyledLine line={homeText.headline} />
+      <StyledLine line={homeText.supporting} lines={2} />
+    </div>
+  );
 
   return (
     <div className="relative mx-auto" style={{ width: PHONE_WIDTH }} role="img" aria-label="Preview of the app's home page">
@@ -91,7 +110,7 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base 
           <div className="absolute left-0 top-0 origin-top-left" style={{ ...SCREEN, transform: `scale(${SCALE})`, background: colors.page, fontFamily: 'Roboto, "Segoe UI", system-ui, sans-serif' }}>
             <StatusBar background={top} color={colors.onHeader} />
 
-            <div className={`${css.scroll} absolute inset-x-0 bottom-0 top-9`} style={{ paddingBottom: 90 }}>
+            <div data-phone-page className={`${css.scroll} absolute inset-x-0 bottom-0 top-9`} style={{ paddingBottom: 90 }}>
               {/* Greeting, headline and address */}
               <div className="relative overflow-hidden" style={{ background: top, color: colors.onHeader }}>
                 <Decorations has={has} accent={colors.accent} height={110} />
@@ -99,7 +118,9 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base 
                 <div className="relative flex items-start gap-2 pb-2.5 pl-4 pr-3 pt-2.5">
                   <div className="min-w-0 flex-1">
                     <div className="text-[13.5px] font-extrabold" style={{ color: eyebrow ? colors.accent : colors.onHeader }}>{greeting(eyebrow) || 'CityCalls'}</div>
-                    <div className="mt-0.5 truncate text-[25px] font-black leading-[1.15] tracking-[-0.6px]">{headline}</div>
+                    {homeText
+                      ? words('aboveSearch', 'mt-0.5')
+                      : <div className="mt-0.5 truncate text-[25px] font-black leading-[1.15] tracking-[-0.6px]">{BUILT_IN_HEADLINE}</div>}
                     <div className="mt-1.5 truncate text-[13.5px] font-semibold"><b className="font-black">HOME</b> - Block L, 3rd floor, Gurugram ▾</div>
                   </div>
                   <span className="relative flex h-10.5 w-10.5 items-center justify-center rounded-full" style={{ background: 'color-mix(in srgb, currentColor 12%, transparent)' }}>
@@ -126,6 +147,7 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base 
 
               {/* Header zone: banner, chips, offer tiles, then the strips */}
               <div className="relative overflow-hidden pt-1.5" style={{ background: `linear-gradient(180deg, ${top}, ${bottom})`, color: colors.onHeader }}>
+                {words('belowSearch', 'px-4 pb-2.5 pt-1')}
                 {graphics.place === 'top' && scene}
                 <div className="relative mx-4 h-42 overflow-hidden rounded-[18px] border" style={{ ...photo('hero'), ...graded, borderColor: colors.accent }}>
                   <div className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${colors.surface} 32%, color-mix(in srgb, ${colors.surface} 55%, transparent) 55%, transparent 78%)` }} />
@@ -136,6 +158,7 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base 
                   </div>
                 </div>
                 <div className="mt-2.5 flex justify-center gap-1.5">{[0, 1, 2, 3].map((i) => <span key={i} className="h-1.5 rounded-full" style={{ width: i ? 6 : 18, background: i ? 'color-mix(in srgb, currentColor 35%, transparent)' : colors.accent }} />)}</div>
+                {words('belowBanner', 'px-4 pt-3')}
 
                 <div className="mt-2.5 flex gap-2.5 overflow-hidden whitespace-nowrap pl-4">
                   {[[BadgeCheck, 'Verified experts at your door'], [Tag, 'Upfront, transparent pricing']].map(([Icon, label]) => {
@@ -148,6 +171,7 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base 
                   })}
                 </div>
 
+                {liveList ? <div className="mt-3.5"><AppCategoryGrid categories={liveList} layout={categoryLayout} onTheme={colors} /></div> : (
                 <div className="mt-3.5 grid grid-cols-3 grid-rows-2 gap-2.5 px-4" style={{ ...graded, color: colors.onSurface }}>
                   <div className="relative row-span-2 overflow-hidden rounded-2xl p-2.5" style={{ background: colors.surface }}>
                     <div className="text-[16px] font-extrabold leading-tight">House help<br />by the hour</div>
@@ -165,6 +189,7 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base 
                     </div>
                   ))}
                 </div>
+                )}
 
                 <Strips has={has} />
                 {graphics.place === 'stage' && scene}
@@ -190,12 +215,16 @@ function ThemePhonePreview({ header, colors, eyebrow, effects, items = [], base 
                 </div>
               </div>
 
-              <div className="px-4 pt-5 text-[19px] font-black text-[#1F1F1F]">Shop by category</div>
-              <div className="mt-3 grid grid-cols-4 gap-2.5 px-4 pb-6">
-                {[['AC Service', 'ac'], ['Salon', 'salon'], ['Kitchen', 'kitchen'], ['Appliances', 'appliance']].map(([label, image]) => (
-                  <div key={label} className="text-center text-[11.5px] font-semibold text-[#3A3A3A]"><div className="mb-1.5 h-20 rounded-2xl" style={photo(image)} />{label}</div>
-                ))}
-              </div>
+              {children}
+
+              {!liveList && <div className="px-4 pt-5 text-[19px] font-black text-[#1F1F1F]">Shop by category</div>}
+              {liveList ? <div className="pb-6" /> : categories ? <div className="pb-6 pt-3"><AppCategoryGrid categories={categories} layout={categoryLayout} /></div> : (
+                <div className="mt-3 grid grid-cols-4 gap-2.5 px-4 pb-6">
+                  {[['AC Service', 'ac'], ['Salon', 'salon'], ['Kitchen', 'kitchen'], ['Appliances', 'appliance']].map(([label, image]) => (
+                    <div key={label} className="text-center text-[11.5px] font-semibold text-[#3A3A3A]"><div className="mb-1.5 h-20 rounded-2xl" style={photo(image)} />{label}</div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="absolute inset-x-0" style={{ bottom: 82 }}><Items items={items} spot="corner" /></div>

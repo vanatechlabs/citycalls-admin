@@ -23,6 +23,7 @@ import { clearSession, useMe, usePermission } from '@/lib/hooks/useAuth';
 import {
   LayoutDashboard,
   LayoutTemplate,
+  Lightbulb,
   CreditCard,
   Palette,
   Settings,
@@ -360,6 +361,7 @@ export const navItems: { group: string; items: NavItem[] }[] = [
     items: [
       { title: 'App Themes', url: '/dashboard/customer-app/themes', icon: Palette, module: 'marketing' },
       { title: 'App Storefront', url: '/dashboard/customer-app/storefront', icon: LayoutTemplate, module: 'marketing' },
+      { title: 'App Tips', url: '/dashboard/customer-app/tips', icon: Lightbulb, module: 'marketing' },
       { title: 'App Updates', url: '/dashboard/customer-app/updates', icon: CloudDownload, module: 'config', action: 'manageSettings' },
       { title: 'App Payments', url: '/dashboard/customer-app/payments', icon: CreditCard, module: 'finance' },
       { title: 'Home Banner', url: '/dashboard/customer-app/home-banner', icon: Smartphone, module: 'marketing' },

@@ -3,7 +3,7 @@ import { FESTIVAL_SCENES, MORE_PROPS } from './festivalScenes';
 export const SCENE_IDS = {
   podium: 0, diyas: 1, tree: 2, mirrorball: 3, gulal: 4, dome: 5, kites: 6, arch: 7, rakhi: 8, matki: 9, modak: 10, lamp: 11, garba: 12,
   midnight: 13, skyline: 14, cottage: 15, bonfire: 16, pongal: 17, flypast: 18, redfort: 19, pichkari: 20, crescent: 21, thali: 22, jhula: 23, dhol: 24,
-  boat: 25, bow: 26, kandil: 27, dhunuchi: 28, sieve: 29, ghat: 30, pavilion: 31, trishul: 32,
+  boat: 25, bow: 26, kandil: 27, dhunuchi: 28, sieve: 29, ghat: 30, pavilion: 31, trishul: 32, dhwaja: 33,
 } as const;
 export type SceneName = keyof typeof SCENE_IDS;
 
@@ -541,6 +541,7 @@ vec3 material(float id,vec3 p,float n1,float n2,out float metal,out float rough,
   IS(36.6,37.5)SET(vec3(1.0,0.36,0.06),0.0,0.4,1.9)
   IS(37.6,38.5)SET(vec3(0.5,0.6,0.72)*(0.5+0.6*n1),0.0,0.7,0.0)
   IS(38.6,39.5)SET(mix(vec3(1.0,0.62,0.12),vec3(1.0,0.12,0.01),clamp(p.y*1.35-0.1+1.3*(n1-0.5),0.0,1.0)),0.0,0.4,1.55)
+  IS(39.6,40.5)SET(vec3(0.95,0.3,0.45)*(0.85+0.3*n1),0.0,0.5,0.0)
 #endif
   rough=clamp(rough*mix(1.75,0.4,uMat.z),0.05,1.0);
   return c;

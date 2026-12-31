@@ -1,5 +1,5 @@
 import type { IssueFrequency, Registration, RegistrationInput } from '@/lib/hooks/useRegistrations';
-import { REFERENCE_SOURCES, TIME_SLOTS } from '@/lib/registrations/constants';
+import { REFERENCE_SOURCES } from '@/lib/registrations/constants';
 import { ownerKey, parseOwnerKey } from '@/lib/registrations/callOwner';
 import { formatClockTime, parseClockTime, toISODate, todayISO } from '@/lib/registrations/format';
 import type { IssueConfig } from '@/lib/registrations/issueConfig';
@@ -36,13 +36,14 @@ export function emptyFormState(): RegistrationFormState {
     serviceId: '',
     brand: '', modelNumber: '', applianceType: '', capacity: '',
     issues: [], issueDescription: '', issueFrequency: 'Always', safetyConcern: '',
-    preferredDate: todayISO(), timeSlot: TIME_SLOTS[2], isCustomTime: false, customTime: '',
+    preferredDate: todayISO(), timeSlot: '', isCustomTime: false, customTime: '',
     couponCode: '', callOwner: '',
   };
 }
 
 export function formStateFromRegistration(r: Registration): RegistrationFormState {
-  const isSlot = !r.timeSlot || TIME_SLOTS.includes(r.timeSlot);
+  // One clock time ("02:30 PM") was typed by hand; everything else is a slot, whatever the office named it.
+  const isSlot = !parseClockTime(r.timeSlot ?? '');
   return {
     fullName: r.fullName, email: r.email, phone: r.phone, altPhone: r.altPhone ?? '',
     address: r.address, pincode: r.pincode, city: r.city, state: r.state,
@@ -53,7 +54,7 @@ export function formStateFromRegistration(r: Registration): RegistrationFormStat
     issues: r.issues ?? [], issueDescription: r.issueDescription, issueFrequency: r.issueFrequency ?? 'Always',
     safetyConcern: r.safetyConcern ?? '',
     preferredDate: toISODate(r.preferredDate),
-    timeSlot: isSlot ? (r.timeSlot ?? TIME_SLOTS[2]) : TIME_SLOTS[2],
+    timeSlot: isSlot ? (r.timeSlot ?? '') : '',
     isCustomTime: !isSlot,
     customTime: isSlot ? '' : parseClockTime(r.timeSlot ?? ''),
     couponCode: r.couponCode ?? '',

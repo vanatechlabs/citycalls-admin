@@ -1,5 +1,6 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiSuccessEnvelope, ApiErrorEnvelope, setAccessToken } from '../api/client';
 import { clearStoredTokens, getStoredAccessToken, getStoredRefreshToken, saveTokens } from '../api/tokenStorage';
@@ -11,6 +12,8 @@ import { AxiosError } from 'axios';
 // itself succeeds — localStorage survives a browser restart, sessionStorage
 // is cleared the moment the tab/browser closes. Defaults to true (localStorage)
 // to match the previous always-persistent behavior when the box isn't touched.
+const neverChanges = () => () => {};
+
 export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation<LoginResponse, AxiosError<ApiErrorEnvelope>, LoginFormValues & { rememberMe?: boolean }>({
@@ -75,7 +78,11 @@ export function useResetPassword() {
 // change mid-session) and reused by every usePermission() call via the
 // TanStack Query cache, rather than each call site re-fetching independently.
 export function useMe() {
-  return useQuery<MeResponse, AxiosError<ApiErrorEnvelope>>({
+  // The server doesn't know who is signed in, so the first picture in the
+  // browser must not either: parts of the page that wake up late would
+  // otherwise differ from the server's HTML.
+  const awake = useSyncExternalStore(neverChanges, () => true, () => false);
+  const me = useQuery<MeResponse, AxiosError<ApiErrorEnvelope>>({
     queryKey: ['me'],
     queryFn: async () => {
       const res = await apiClient.get<ApiSuccessEnvelope<MeResponse>>('/auth/me');
@@ -88,6 +95,7 @@ export function useMe() {
     // showing stale/fallback navbar data for the rest of the session.
     retry: (failureCount, error) => error.response?.status !== 401 && failureCount < 2,
   });
+  return awake ? me : ({ ...me, data: undefined, isSuccess: false, isPending: true, isLoading: true } as unknown as typeof me);
 }
 
 // Real permission check against the resolved grant set from GET /auth/me —

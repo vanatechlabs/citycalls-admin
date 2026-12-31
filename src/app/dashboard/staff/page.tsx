@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useForm, useWatch } from 'react-hook-form';
 import Swal from 'sweetalert2';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,16 @@ import { Pencil, Trash2, ExternalLink, UserPlus, ChevronLeft, ChevronRight } fro
 import { useUsers, useCreateUser, useUpdateUser, useDeleteUser, CreateUserInput, UpdateUserInput, STAFF_ROLES, User } from '@/lib/hooks/useUsers';
 import { useBranches, useSubBranches, useTeams } from '@/lib/hooks/useOrganization';
 import { useVendors } from '@/lib/hooks/useVendors';
+import { useEmployees } from '@/lib/hooks/useEmployees';
+import { usePermission } from '@/lib/hooks/useAuth';
+import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
+import { confirmAction } from '@/components/partners/confirmAction';
+import { FilterChips, SearchBox } from '@/components/admin-kit/AdminKit';
+
+const FIELD_ROLES = ['TECHNICIAN', 'EMPLOYEE'];
+const VENDOR_ROLES = ['VENDOR_OWNER', 'VENDOR_MANAGER', 'VENDOR_TECHNICIAN'];
+type Group = 'ALL' | 'OFFICE' | 'FIELD' | 'VENDOR';
+const groupOf = (role: string): Group => (FIELD_ROLES.includes(role) ? 'FIELD' : VENDOR_ROLES.includes(role) ? 'VENDOR' : 'OFFICE');
 
 // Same dark, top-end, auto-dismissing toast used on the Roles & Permissions
 // page and matched to the Bharat admin panel.
@@ -41,11 +52,13 @@ const FIELD_LABEL_CLASS = 'text-[13px] font-semibold text-[#334155]';
 function AddUserForm({ close }: { close: () => void }) {
   const createUser = useCreateUser();
   const { data: branches } = useBranches();
-  const { register, handleSubmit } = useForm<CreateUserInput>({ defaultValues: { role: 'EMPLOYEE' } });
+  const { data: vendors } = useVendors();
+  const { register, handleSubmit, control } = useForm<CreateUserInput>({ defaultValues: { role: 'CALL_EXECUTIVE' } });
+  const group = groupOf(useWatch({ control, name: 'role' }));
 
   const onSubmit = (values: CreateUserInput) => {
     createUser.mutate(
-      { ...values, branchId: values.branchId || undefined },
+      { ...values, email: values.email || undefined, branchId: values.branchId || undefined, vendorId: group === 'VENDOR' ? values.vendorId || undefined : undefined },
       { onSuccess: () => close() }
     );
   };
@@ -63,6 +76,21 @@ function AddUserForm({ close }: { close: () => void }) {
           {STAFF_ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
         </select>
       </div>
+
+      {group === 'FIELD' && (
+        <p className="border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800">
+          This login alone does not open the Vendor app. Add the person under <Link href="/dashboard/employees" className="font-bold underline">Employees</Link> instead: that makes the login and the employee together, without a password.
+        </p>
+      )}
+      {group === 'VENDOR' && (
+        <div className="space-y-1.5">
+          <Label className={FIELD_LABEL_CLASS}>Vendor company</Label>
+          <select className={FIELD_SELECT_CLASS} {...register('vendorId', { required: group === 'VENDOR' })}>
+            <option value="">Pick the company</option>
+            {(vendors || []).map((v) => <option key={v._id} value={v._id}>{v.companyName}</option>)}
+          </select>
+        </div>
+      )}
 
       <div className="space-y-1.5">
         <Label className={FIELD_LABEL_CLASS}>Branch (Optional)</Label>
@@ -194,16 +222,27 @@ function EditUserForm({ user, close }: { user: User; close: () => void }) {
 
 export default function StaffPage() {
   const { data: users, isLoading: usersLoading } = useUsers();
+  const superAdmin = useIsSuperAdmin();
+  const seesEmployees = usePermission('employees', 'view');
+  const employees = useEmployees({ enabled: seesEmployees });
+  /** Null until we know, so nobody is wrongly shown as missing. */
+  const employeeLogins = useMemo(() => (employees.data ? new Set(employees.data.map((e) => e.userId?._id)) : null), [employees.data]);
+  const [group, setGroup] = useState<Group>('ALL');
+  const [search, setSearch] = useState('');
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (users ?? []).filter((u) => (group === 'ALL' || groupOf(u.role) === group) && (!q || [u.name, u.mobile, u.email].some((v) => v?.toLowerCase().includes(q))));
+  }, [users, group, search]);
   const updateStatus = useUpdateUser();
   const deleteUser = useDeleteUser();
 
   const PAGE_SIZE = 10;
   const [page, setPage] = useState(1);
-  const totalStaff = users?.length ?? 0;
+  const totalStaff = shown.length;
   const totalPages = Math.max(1, Math.ceil(totalStaff / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * PAGE_SIZE;
-  const paginatedUsers = (users ?? []).slice(startIndex, startIndex + PAGE_SIZE);
+  const paginatedUsers = shown.slice(startIndex, startIndex + PAGE_SIZE);
 
   const handleStatusChange = (u: User, status: 'ACTIVE' | 'INACTIVE') => {
     if (u.status === status) return;
@@ -217,19 +256,7 @@ export default function StaffPage() {
   };
 
   const handleDelete = async (u: User) => {
-    const result = await Swal.fire({
-      title: `Delete "${u.name}"?`,
-      text: 'This staff account will be permanently removed. This cannot be undone.',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#64748b',
-      confirmButtonText: 'Yes, Delete',
-      cancelButtonText: 'Cancel',
-      background: '#1e2433',
-      color: '#e2e8f0',
-    });
-    if (!result.isConfirmed) return;
+    if (!await confirmAction({ title: `Delete ${u.name}?`, text: 'The login is removed for good. Someone who works on jobs can only be switched off.', confirm: 'Delete' })) return;
 
     deleteUser.mutate(u._id, {
       onSuccess: () => showToast('success', `${u.name}'s account has been deleted.`),
@@ -241,13 +268,13 @@ export default function StaffPage() {
     <div className="min-h-[calc(100vh-100px)] w-[calc(100%+12px)] -mt-3 -ml-3 bg-white text-[#18233b]">
       <div className="flex min-h-full flex-col px-[18px] pb-[16px] pt-[14px]">
         {/* TOP HEADING — matching Roles & Permissions */}
-        <div className="mb-[20px] flex shrink-0 items-center justify-between border-b-[2px] border-[#293681] pb-[8px]">
+        <div className="mb-[12px] flex shrink-0 flex-wrap gap-2 items-center justify-between border-b-[2px] border-[#293681] pb-[8px]">
           <div>
             <h1 className="text-[19px] font-bold leading-[1.15] tracking-[-0.018em] text-[#23471d]">
               Staff &amp; Team Members
             </h1>
             <p className="mt-0.5 text-[12px] font-medium text-[#6c7587]">
-              Admin only — manage internal team accounts, assign roles, and control system access.
+              Every login: who can open this panel, with which role.
             </p>
           </div>
 
@@ -267,6 +294,14 @@ export default function StaffPage() {
           >
             {(close) => <AddUserForm close={close} />}
           </FormSheet>
+        </div>
+
+        <p className="mb-3 border-l-4 border-[#293681] bg-[#293681]/5 px-3 py-2 text-[12px] text-[#334155]">
+          Use this page for office people: managers, call executives, finance. Technicians who do jobs belong under <Link href="/dashboard/employees" className="font-bold text-[#293681] hover:underline">Employees</Link>, and a partner company&apos;s people under <Link href="/dashboard/vendors" className="font-bold text-[#293681] hover:underline">Vendors</Link>. Their login is made there and also shows here.
+        </p>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <FilterChips<Group> value={group} onChange={(v) => { setGroup(v); setPage(1); }} options={[{ value: 'ALL', label: 'Everyone' }, { value: 'OFFICE', label: 'Office' }, { value: 'FIELD', label: 'Field employees' }, { value: 'VENDOR', label: 'Vendor people' }]} />
+          <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Name, mobile or email" className="w-56" />
         </div>
 
         {/* STAFF TABLE — clean border, no radius, no box shadow */}
@@ -289,9 +324,9 @@ export default function StaffPage() {
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-[12px] text-[#6c7587]">Loading staff members...</td>
                   </tr>
-                ) : !users || users.length === 0 ? (
+                ) : shown.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-[12px] text-[#6c7587]">No staff accounts found.</td>
+                    <td colSpan={7} className="py-12 text-center text-[12px] text-[#6c7587]">{users?.length ? 'Nobody matches these filters.' : 'No staff accounts found.'}</td>
                   </tr>
                 ) : (
                   paginatedUsers.map((u) => (
@@ -312,7 +347,9 @@ export default function StaffPage() {
                         )}
                       </td>
                       <td className="px-[12px] py-[8px] text-[11px] font-medium text-[#334155]">{u.mobile}</td>
-                      <td className="px-[12px] py-[8px] text-[11px] font-semibold text-[#293681]">{u.role.replace(/_/g, ' ')}</td>
+                      <td className="px-[12px] py-[8px] text-[11px] font-semibold text-[#293681]">{u.role.replace(/_/g, ' ')}
+                        {FIELD_ROLES.includes(u.role) && employeeLogins && !employeeLogins.has(u._id) && <Link href="/dashboard/employees" className="block font-medium text-amber-700 hover:underline">Not an employee yet, so no Vendor app</Link>}
+                      </td>
                       <td className="px-[12px] py-[8px]">
                         <select
                           key={`${u._id}-${u.status}`}
@@ -352,14 +389,14 @@ export default function StaffPage() {
                           >
                             {(close) => <EditUserForm user={u} close={close} />}
                           </FormSheet>
-                          <button
+                          {superAdmin && <button
                             type="button"
                             title="Delete Staff Account"
                             onClick={() => handleDelete(u)}
                             className="flex h-[25px] w-[25px] items-center justify-center rounded-[6px] bg-red-500/10 text-red-600 backdrop-blur-md border border-red-400/30 shadow-[0_2px_6px_rgba(220,38,38,0.12)] transition-all hover:bg-red-500/20 hover:border-red-400/50 hover:shadow-[0_3px_10px_rgba(220,38,38,0.25)] hover:scale-105 active:scale-95"
                           >
                             <Trash2 className="h-[12px] w-[12px] text-red-600" />
-                          </button>
+                          </button>}
                         </div>
                       </td>
                     </tr>

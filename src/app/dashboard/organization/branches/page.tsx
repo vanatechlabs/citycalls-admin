@@ -10,12 +10,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AppFormField } from '@/components/ui/AppFormField';
 import { FormSheet } from '@/components/ui/FormSheet';
-import { Separator } from '@/components/ui/separator';
 import { Pencil, Trash2, Search } from 'lucide-react';
-import { toast } from 'sonner';
 import { useBranches, useCreateBranch, useUpdateBranch, useDeleteBranch, Branch, WorkingHoursRow } from '@/lib/hooks/useOrganization';
 import { useMasters } from '@/lib/hooks/useMasters';
+import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
 import { useUsers } from '@/lib/hooks/useUsers';
+import { confirmAction } from '@/components/partners/confirmAction';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -300,6 +300,7 @@ function BranchForm({ branch, onClose }: { branch?: Branch; onClose: () => void 
 export default function BranchesPage() {
   const { data: branches, isLoading, isError } = useBranches();
   const deleteBranch = useDeleteBranch();
+  const superAdmin = useIsSuperAdmin();
   const [searchTerm, setSearchTerm] = useState('');
 
   const filteredBranches = useMemo(() => {
@@ -312,23 +313,19 @@ export default function BranchesPage() {
     );
   }, [branches, searchTerm]);
 
-  const handleDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this branch?')) {
-      deleteBranch.mutate(id, {
-        onSuccess: () => toast.success('Branch deleted successfully'),
-        onError: () => toast.error('Failed to delete branch'),
-      });
-    }
+  const handleDelete = async (item: Branch) => {
+    // The answer of the server, also when it refuses, is shown by the shared API client.
+    if (await confirmAction({ title: `Delete ${item.name}?`, text: 'It is removed for good. A branch with employees, teams or jobs can only be switched off.', confirm: 'Delete' })) deleteBranch.mutate(item._id);
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between pb-1 mb-1.5 border-b border-border/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-1 mb-1.5 border-b border-border/50">
         <div>
           <h1 className="text-lg font-medium tracking-tight text-foreground">Branches</h1>
           <p className="text-[13px] text-muted-foreground">Manage main organizational branches.</p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
             <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -386,9 +383,11 @@ export default function BranchesPage() {
                     >
                       {(close) => <BranchForm branch={item} onClose={close} />}
                     </FormSheet>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => handleDelete(item._id)} disabled={deleteBranch.isPending}>
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    {superAdmin && (
+                      <Button variant="ghost" size="icon" aria-label={`Delete ${item.name}`} className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => void handleDelete(item)} disabled={deleteBranch.isPending}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
                 ),
               },

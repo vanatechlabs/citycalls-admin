@@ -1,239 +1,160 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { DataTable } from '@/components/ui/DataTable';
-import { StatusBadge } from '@/components/ui/StatusBadge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Separator } from '@/components/ui/separator';
-import { AppFormField } from '@/components/ui/AppFormField';
-import { FormSheet } from '@/components/ui/FormSheet';
-import { Pencil, Trash2, Search } from 'lucide-react';
-import { toast } from 'sonner';
+import { useDeferredValue, useState } from 'react';
+import Link from 'next/link';
+import { FileText, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { EMPLOYEE_PAGE_SIZE, useDeleteEmployee, useEmployee, useEmployeePage, useEmployeePapers, useReviewEmployeePaper, useSaveEmployee, type Employee } from '@/lib/hooks/useEmployees';
+import { usePermission } from '@/lib/hooks/useAuth';
+import { useBranches } from '@/lib/hooks/useOrganization';
+import { useIsSuperAdmin, useOnboardingOptions } from '@/lib/hooks/useSkills';
+import { apiErrorMessage } from '@/lib/hooks/useStorefront';
+import { confirmAction } from '@/components/partners/confirmAction';
+import { EmployeeForm } from '@/components/partners/EmployeeForm';
+import { changeBody, PaperCards, ValidityPill } from '@/components/partners/PaperCards';
+import { PartnerSheet } from '@/components/partners/PartnerSheet';
+import { PersonPhoto } from '@/components/partners/PhotoField';
+import { labelOf } from '@/components/partners/ProfileFields';
+import { VendorAppPill } from '@/components/partners/VendorAppStatus';
+import {
+  ActionButton, AdminPage, FilterChips, NavyPanel, Pagination, Pill, SearchBox, SELECT, SELECT_ARROW, TableState, Th, THEAD_ROW, timeAgo,
+} from '@/components/admin-kit/AdminKit';
 
-import { useEmployees, useCreateEmployee, useUpdateEmployee, Employee, useDeleteEmployee } from '@/lib/hooks/useEmployees';
-import { useUsers } from '@/lib/hooks/useUsers';
-import { useBranches, useSubBranches, useTeams } from '@/lib/hooks/useOrganization';
+// CityCalls' own field people. Adding one here also makes their login for the
+// Vendor app; each row says whether they can sign in and, if not, why.
 
-function splitList(value?: string): string[] {
-  return (value ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+type Status = 'ALL' | 'ON' | 'OFF';
+
+function EditEmployee({ id, onClose }: { id: string; onClose: () => void }) {
+  const detail = useEmployee(id);
+  if (detail.isError) return <p className="p-6 text-sm font-semibold text-red-600">{apiErrorMessage(detail.error, 'Could not open this employee.')}</p>;
+  if (!detail.data) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
+  return <EmployeeForm employee={detail.data} onClose={onClose} />;
 }
 
-const employeeFormSchema = z.object({
-  userId: z.string().min(1, 'Select a user'),
-  branchId: z.string().min(1, 'Select a branch'),
-  subBranchId: z.string().optional(),
-  teamId: z.string().optional(),
-  skills: z.string().optional(),
-  certifications: z.string().optional(),
-  dailyCapacity: z.number().min(1),
-  active: z.boolean(),
-});
-type EmployeeFormValues = z.infer<typeof employeeFormSchema>;
-
-function EmployeeForm({ employee, onClose }: { employee?: Employee; onClose: () => void }) {
-  const isEdit = !!employee;
-  const createEmployee = useCreateEmployee();
-  const updateEmployee = useUpdateEmployee();
-  const mutation = isEdit ? updateEmployee : createEmployee;
-  const { data: users } = useUsers();
-  const { data: branches } = useBranches();
-  const { register, handleSubmit, control, formState: { errors } } = useForm<EmployeeFormValues>({
-    resolver: zodResolver(employeeFormSchema),
-    defaultValues: {
-      userId: employee?.userId._id ?? '',
-      branchId: employee?.branchId ?? '',
-      subBranchId: employee?.subBranchId ?? '',
-      teamId: employee?.teamId ?? '',
-      skills: employee?.skills?.join(', ') ?? '',
-      certifications: employee?.certifications?.join(', ') ?? '',
-      dailyCapacity: employee?.dailyCapacity ?? 5,
-      active: employee?.active ?? true,
-    },
-  });
-  const branchId = useWatch({ control, name: 'branchId' });
-  const { data: subBranches } = useSubBranches(branchId || undefined);
-  const { data: teams } = useTeams();
-  const branchTeams = teams?.filter((t) => t.branchId === branchId) ?? [];
-
-  const onSubmit = (values: EmployeeFormValues) => {
-    const payload = {
-      userId: values.userId,
-      branchId: values.branchId,
-      subBranchId: values.subBranchId || undefined,
-      teamId: values.teamId || undefined,
-      skills: splitList(values.skills),
-      certifications: splitList(values.certifications),
-      dailyCapacity: values.dailyCapacity,
-      active: values.active,
-    };
-    if (isEdit && employee) {
-      updateEmployee.mutate({ id: employee._id, ...payload }, { onSuccess: onClose });
-    } else {
-      createEmployee.mutate(payload, { onSuccess: onClose });
-    }
-  };
-
+/** Papers of one employee, to look at, add and check. */
+function EmployeePapers({ id }: { id: string }) {
+  const detail = useEmployeePapers(id);
+  const save = useSaveEmployee();
+  const review = useReviewEmployeePaper(id);
+  if (detail.isError) return <p className="p-6 text-sm font-semibold text-red-600">{apiErrorMessage(detail.error, 'Could not open the papers.')}</p>;
+  if (!detail.data) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium">User Account</label>
-        <select className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm" {...register('userId')}>
-          <option value="">Select a user...</option>
-          {(users || []).map((u) => (
-            <option key={u._id} value={u._id}>{u.name} ({u.role.replace(/_/g, ' ')})</option>
-          ))}
-        </select>
-        {errors.userId && <p className="text-sm text-destructive">{errors.userId.message}</p>}
-      </div>
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium">Branch</label>
-        <select className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm" {...register('branchId')}>
-          <option value="">Select a branch...</option>
-          {(branches || []).map((b) => (
-            <option key={b._id} value={b._id}>{b.name}</option>
-          ))}
-        </select>
-        {errors.branchId && <p className="text-sm text-destructive">{errors.branchId.message}</p>}
-      </div>
-
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium">Sub-Branch (Optional)</label>
-        <select className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm" disabled={!branchId} {...register('subBranchId')}>
-          <option value="">None</option>
-          {(subBranches || []).map((sb) => <option key={sb._id} value={sb._id}>{sb.name}</option>)}
-        </select>
-      </div>
-
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium">Team (Optional)</label>
-        <select className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm" disabled={!branchId} {...register('teamId')}>
-          <option value="">None</option>
-          {branchTeams.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}
-        </select>
-      </div>
-
-      <AppFormField label="Skills (comma-separated)" placeholder="AC_REPAIR, ELECTRICAL" {...register('skills')} />
-      <AppFormField label="Certifications (comma-separated)" placeholder="Refrigerant Handling" {...register('certifications')} />
-      <AppFormField label="Daily Capacity" type="number" error={errors.dailyCapacity?.message} {...register('dailyCapacity', { valueAsNumber: true })} />
-
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" className="w-4 h-4" {...register('active')} />
-        Active
-      </label>
-
-      {mutation.isError && (
-        <p className="text-sm text-destructive">{mutation.error.response?.data?.message ?? `Failed to ${isEdit ? 'update' : 'create'} employee.`}</p>
-      )}
-      <Button type="submit" className="w-full" disabled={mutation.isPending}>
-        {mutation.isPending ? 'Saving...' : isEdit ? 'Save Changes' : 'Add Employee'}
-      </Button>
-    </form>
+    <div className="p-4 sm:p-6">
+      <PaperCards papers={detail.data.papers} replaced={detail.data.replacedPapers} category="EMPLOYEE_DOCUMENT" photoEntity="EMPLOYEE_PHOTO"
+        save={(change) => save.mutateAsync({ id, body: changeBody(change, { profile: detail.data.partnerProfile }) })} review={review.mutateAsync} />
+    </div>
   );
 }
 
 export default function EmployeesPage() {
-  const { data: employees, isLoading, isError } = useEmployees();
-  const deleteEmployee = useDeleteEmployee();
-  const [searchTerm, setSearchTerm] = useState('');
+  const canAdd = usePermission('employees', 'create');
+  const canEdit = usePermission('employees', 'edit');
+  const superAdmin = useIsSuperAdmin();
+  const { data: branches } = useBranches();
+  const { data: options } = useOnboardingOptions();
+  const remove = useDeleteEmployee();
+  const [search, setSearch] = useState('');
+  const q = useDeferredValue(search.trim());
+  const [status, setStatus] = useState<Status>('ALL');
+  const [branchId, setBranchId] = useState('');
+  const [page, setPage] = useState(1);
+  /** 'NEW', an employee to edit, or nothing. */
+  const [open, setOpen] = useState<Employee | 'NEW' | null>(null);
+  const [papersOf, setPapersOf] = useState<Employee | null>(null);
+  const list = useEmployeePage({ page, ...(q ? { q } : {}), ...(branchId ? { branchId } : {}), ...(status === 'ALL' ? {} : { active: status === 'ON' }) });
+  const items = list.data?.items ?? [];
+  const branchName = new Map((branches ?? []).map((b) => [b._id, b.name]));
 
-  const filteredEmployees = useMemo(() => {
-    if (!employees) return [];
-    if (!searchTerm) return employees;
-    const lowerQ = searchTerm.toLowerCase();
-    return employees.filter(e => 
-      e.userId?.name?.toLowerCase().includes(lowerQ) ||
-      e.userId?.email?.toLowerCase().includes(lowerQ) ||
-      e.userId?.mobile?.toLowerCase().includes(lowerQ) ||
-      e.skills?.some(s => s.toLowerCase().includes(lowerQ))
-    );
-  }, [employees, searchTerm]);
-
-  const handleDelete = (id: string) => {
-    deleteEmployee.mutate(id, {
-      onSuccess: () => toast.success('Employee deleted successfully'),
-      onError: () => toast.error('Failed to delete employee'),
-    });
+  const askDelete = async (e: Employee) => {
+    const name = e.userId?.name ?? 'this employee';
+    if (!await confirmAction({ title: `Delete ${name}?`, text: 'The employee record is removed for good. Their login stays under Staff & Team Members. Someone with jobs in the history can only be switched off.', confirm: 'Delete' })) return;
+    // Both answers are shown by the shared API client.
+    remove.mutate(e._id, { onSuccess: () => { if (items.length === 1 && page > 1) setPage(page - 1); } });
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between pb-1 mb-1.5 border-b border-border/50">
-        <div>
-          <h1 className="text-lg font-medium tracking-tight text-foreground">Employees</h1>
-          <p className="text-[13px] text-muted-foreground">Manage internal staff and field technicians.</p>
+    <AdminPage
+      title="Employees"
+      subtitle="CityCalls' own technicians and field staff. Everyone added here gets a login for the Vendor app."
+      actions={canAdd && <ActionButton icon={<Plus className="h-4 w-4" />} onClick={() => setOpen('NEW')}>Add employee</ActionButton>}
+    >
+      <p className="mb-5 border-l-4 border-[#293681] bg-[#293681]/5 px-4 py-2.5 text-sm text-[#334155]">
+        Office people who only use this panel belong in <Link href="/dashboard/staff" className="font-bold text-[#293681] hover:underline">Staff &amp; Team Members</Link>. Technicians of a partner company belong on that <Link href="/dashboard/vendors" className="font-bold text-[#293681] hover:underline">vendor&apos;s page</Link>. People who applied in the app are under <Link href="/dashboard/vendor-app/signups" className="font-bold text-[#293681] hover:underline">Partner Requests</Link>.
+      </p>
+      <NavyPanel
+        title="All employees" icon={<Users className="h-5 w-5" />}
+        actions={
+          <>
+            <select aria-label="Branch" className={`${SELECT} h-9 w-44 py-0`} style={{ backgroundImage: SELECT_ARROW }} value={branchId} onChange={(e) => { setBranchId(e.target.value); setPage(1); }}>
+              <option value="">All branches</option>
+              {(branches ?? []).map((b) => <option key={b._id} value={b._id}>{b.name}</option>)}
+            </select>
+            <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Name, mobile or email" className="w-56" />
+          </>
+        }
+        footer={list.data?.meta && <Pagination page={page} totalPages={list.data.meta.totalPages} total={list.data.meta.total} pageSize={EMPLOYEE_PAGE_SIZE} onPage={setPage} />}
+      >
+        <div className="border-b-2 border-gray-100 px-4 py-3">
+          <FilterChips<Status> value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: 'ALL', label: 'Everyone' }, { value: 'ON', label: 'Switched on' }, { value: 'OFF', label: 'Switched off' }]} />
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search employees..."
-              className="w-64 pl-9 bg-background h-8 text-sm"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          <FormSheet triggerLabel="Add Employee" title="Add Employee" description="Link an existing user account to an employee record.">
-            {(close) => <EmployeeForm onClose={close} />}
-          </FormSheet>
+        <div className={`overflow-x-auto ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
+          <table className="w-full border-collapse text-left">
+            <thead><tr className={THEAD_ROW}><Th>Employee</Th><Th className="hidden md:table-cell">Branch</Th><Th className="hidden lg:table-cell">Work</Th><Th>Vendor app</Th><Th className="hidden md:table-cell">Status</Th><Th className="text-right">Action</Th></tr></thead>
+            <tbody className="divide-y divide-gray-100">
+              <TableState colSpan={6} loading={list.isLoading} error={list.isError} empty={!list.isLoading && !list.isError && items.length === 0}
+                emptyText={q || branchId || status !== 'ALL' ? 'Nobody matches these filters.' : 'No employees yet. Add the first one.'} errorText={apiErrorMessage(list.error, 'Could not load the employees.')} />
+              {items.map((e) => {
+                const skills = (e.partnerProfile?.skillKeys ?? []).map((k) => labelOf(options?.skills, k));
+                const work = skills.length ? skills : e.skills;
+                return (
+                  <tr key={e._id} className="align-top hover:bg-gray-50">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <PersonPhoto url={e.photoUrl} name={e.userId?.name} />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[#4B1426]">{e.userId?.name ?? 'Login removed'}</p>
+                          <p className="text-xs text-gray-500">{e.userId?.mobile}{e.userId?.role ? ` · ${e.userId.role.replace(/_/g, ' ').toLowerCase()}` : ''}</p>
+                          {e.drivingLicence && <ValidityPill what="Licence" validity={e.drivingLicence.status} until={e.drivingLicence.expiresAt} />}
+                          {!e.active && <Pill tone="gray" className="mt-1 md:hidden">Switched off</Pill>}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="hidden px-4 py-3 text-sm text-[#334155] md:table-cell">{branchName.get(e.branchId) ?? '—'}</td>
+                    <td className="hidden px-4 py-3 text-xs text-gray-600 lg:table-cell">
+                      {work.length ? `${work.slice(0, 3).join(', ')}${work.length > 3 ? ` +${work.length - 3}` : ''}` : <span className="text-amber-700">No skills yet</span>}
+                      <p className="text-gray-400">{e.dailyCapacity} jobs a day</p>
+                      {e.partnerProfile && !e.partnerProfile.confirmedAt && <Pill tone="amber" className="mt-1">Check the profile</Pill>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <VendorAppPill status={e.vendorApp} />
+                      {e.vendorApp?.canSignIn && <p className="mt-1 text-[11px] text-gray-500">{e.userId?.lastLoginAt ? `Signed in ${timeAgo(e.userId.lastLoginAt)}` : 'Not signed in yet'}</p>}
+                    </td>
+                    <td className="hidden px-4 py-3 md:table-cell"><Pill tone={e.active ? 'green' : 'gray'}>{e.active ? 'Switched on' : 'Switched off'}</Pill></td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        {canEdit && <ActionButton size="sm" tone="outline" icon={<FileText className="h-3.5 w-3.5" />} onClick={() => setPapersOf(e)}>Papers</ActionButton>}
+                        {canEdit && <ActionButton size="sm" tone="outline" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setOpen(e)}>Edit</ActionButton>}
+                        {superAdmin && <ActionButton size="sm" tone="ghostRed" aria-label={`Delete ${e.userId?.name ?? 'employee'}`} icon={<Trash2 className="h-3.5 w-3.5" />} loading={remove.isPending && remove.variables === e._id} disabled={remove.isPending} onClick={() => void askDelete(e)} />}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-      </div>
+      </NavyPanel>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Staff List</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center p-8 text-muted-foreground">Loading employees...</div>
-          ) : isError ? (
-            <div className="flex justify-center p-8 text-destructive">Failed to load employees.</div>
-          ) : (
-            <>
-            <DataTable<Employee>
-              data={filteredEmployees}
-              pageSize={10}
-              columns={[
-                { key: 'userId.name', header: 'Name', render: (item) => item.userId?.name ?? '—' },
-                { key: 'userId.email', header: 'Email', render: (item) => item.userId?.email ?? '—' },
-                { key: 'userId.mobile', header: 'Mobile', render: (item) => item.userId?.mobile ?? '—' },
-                { key: 'skills', header: 'Skills', render: (item) => item.skills?.join(', ') || '—' },
-                { key: 'dailyCapacity', header: 'Capacity', render: (item) => String(item.dailyCapacity ?? '—') },
-                {
-                  key: 'active',
-                  header: 'Status',
-                  render: (item) => <StatusBadge label={item.active ? 'ACTIVE' : 'INACTIVE'} category={item.active ? 'success' : 'default'} />,
-                },
-                {
-                  key: 'actions',
-                  header: 'Action',
-                  render: (item) => (
-                    <div className="flex items-center gap-2">
-                      <FormSheet
-                        triggerLabel="Edit"
-                        title="Edit Employee"
-                        description={`Update ${item.userId?.name ?? 'employee'}'s assignment.`}
-                        triggerElement={<Button size="icon" variant="ghost" className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50"><Pencil className="w-4 h-4" /></Button>}
-                      >
-                        {(close) => <EmployeeForm employee={item} onClose={close} />}
-                      </FormSheet>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => handleDelete(item._id)} disabled={deleteEmployee.isPending}>
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  ),
-                },
-              ]}
-            />
-            </>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+      <PartnerSheet
+        open={!!open} onClose={() => setOpen(null)}
+        title={open === 'NEW' ? 'Add employee' : `Edit ${open?.userId?.name ?? 'employee'}`}
+        description={open === 'NEW' ? 'The login for the Vendor app is made together with the employee.' : undefined}
+      >
+        {open === 'NEW' ? <EmployeeForm onClose={() => setOpen(null)} /> : open && <EditEmployee id={open._id} onClose={() => setOpen(null)} />}
+      </PartnerSheet>
+      <PartnerSheet open={!!papersOf} onClose={() => setPapersOf(null)} title={`Papers of ${papersOf?.userId?.name ?? 'employee'}`} description="Private. Every document you open is written down with your name.">
+        {papersOf && <EmployeePapers id={papersOf._id} />}
+      </PartnerSheet>
+    </AdminPage>
   );
 }

@@ -57,7 +57,7 @@ export const CUSTOMER_STATUS_MOVES: Record<CustomerStatus, CustomerStatusMove[]>
 
 // Where the customer's latest call / enquiry came from, and who added it.
 export interface CustomerSource {
-  kind: 'WEBSITE' | 'ADD_NEW_CALL' | 'CALL_ENQUIRY';
+  kind: 'WEBSITE' | 'ADD_NEW_CALL' | 'CALL_ENQUIRY' | 'MOBILE_APP' | 'CRM';
   label: string;
   detail?: string;
   ref?: string;
@@ -93,11 +93,14 @@ export interface CustomerListItem {
 export interface CustomerRow extends CustomerListItem {
   status: CustomerStatus;
   latestCall: CustomerLatestCall | null;
+  /** Their newest job, when that is newer than any call. Its status changes on the request itself. */
+  latestJob?: { _id: string; number: string; status: string } | null;
   source: CustomerSource | null;
 }
 
 // What a status move from All Customers can do for this row.
-export function customerStatusMoves(row: Pick<CustomerRow, 'status' | 'latestCall'>): CustomerStatusMove[] {
+export function customerStatusMoves(row: Pick<CustomerRow, 'status' | 'latestCall' | 'latestJob'>): CustomerStatusMove[] {
+  if (row.latestJob) return [];
   // No call yet: a New Enquiry can only be closed.
   if (!row.latestCall) return row.status === 'NEW' ? ['CLOSED'] : [];
   return CUSTOMER_STATUS_MOVES[row.status];

@@ -665,4 +665,50 @@ vec3 glowAt(vec3 p,float t){float s=p.x<0.0?-1.0:1.0;vec3 m=vec3(0.98,1.0,-0.6)-
 vec3 glowCol(vec3 p,float t){return p.y>0.75?vec3(0.75,0.85,1.0)*0.4:vec3(1.0,0.54,0.18)*(0.75+0.07*sin(t*9.0));}
 vec4 floorArt(vec2 p){float R=length(p-vec2(-0.12,-0.05));float a=atan(p.y+0.05,p.x+0.12);float l=0.0;l=smoothstep(0.02,0.007,abs(R-0.85))+smoothstep(0.02,0.007,abs(R-0.95-0.03*cos(a*20.0)))+smoothstep(0.03,0.018,length(vec2(R-0.74,(mod(a,PI/12.0)-PI/24.0)*R)));return vec4(uAccent,clamp(l,0.0,1.0)*0.8);}
 #endif
+
+#if SCENE==33
+// A temple spire with its saffron flag flying, tall flags at the sides, lotuses and diyas.
+vec2 pennant(vec2 r,vec3 p,float len,float h,float t){
+  float x=clamp(p.x/len,0.0,1.0);vec3 q=vec3(p.x,p.y+0.05*x+0.03*sin(p.x*8.0-t*3.2)*x,p.z-0.07*sin(p.x*9.0-t*3.6)*x);
+  float e=abs(q.y)-h*(1.0-x);float d=max(max(e,max(-q.x,q.x-len)),abs(q.z)-0.007)*0.5;
+  return put(r,d,e>-0.018?15.0:26.0);
+}
+vec2 spire(vec2 r,vec3 q,float s){
+  q/=s;vec3 e=abs(q);float y=clamp(q.y,0.0,0.74);float u=y/0.74;
+  float R=0.27*(1.0-0.74*pow(u,1.9))+uFx.x*0.007*cos(y*76.0);
+  float d=min(max(e.x-R,e.z-R*0.62),max(e.x-R*0.62,e.z-R));d=min(d,max(e.x,e.z)-R*0.86);
+  r=put(r,max(d*0.75,abs(q.y-0.37)-0.37)*0.8*s,24.0);
+  float a=atan(q.x,q.z);r=put(r,(sdEll(q-vec3(0,0.785,0),vec3(0.115,0.05,0.115))+uFx.x*0.008*cos(a*16.0))*0.7*s,1.0);
+  r=put(r,sdEll(q-vec3(0,0.87,0),vec3(0.05,0.055,0.05))*0.8*s,1.0);r=put(r,length(q-vec3(0,0.935,0))*s-0.018*s,1.0);
+  if(uFx.x>0.02)r=put(r,max(max(e.x-0.045,abs(q.y-0.3)-0.3),abs(e.z-R)-0.012)*0.7*s,1.0);
+  return r;
+}
+vec2 lotus(vec2 r,vec3 p,float s){
+  p/=s;float a=atan(p.x,p.z);
+  for(int i=ZERO;i<2;i++){float f=float(i);float n=8.0-2.0*f;vec2 g=ring(rot(p.xz,0.35*f),n);vec2 k=vec2(g.x-0.13+0.06*f,p.y-0.09-0.05*f);k=rot(k,0.95-0.55*f);
+    r=put(r,sdEll(vec3(k.x+0.7*k.y*k.y,k.y,g.y),vec3(0.035,0.135-0.015*f,0.062))*0.5*s,40.0);}
+  r=put(r,sdEll(p-vec3(0,0.13,0),vec3(0.05,0.045,0.05))*0.8*s,33.0);return put(r,(sdCyl(p-vec3(0,0.012,0),0.2,0.012)-0.006)*s,28.0);
+}
+vec2 map(vec3 p,float t){
+  vec2 r=vec2(9.0,0.0);
+  vec3 b=p-vec3(0,0,-0.35);b.xz=rot(b.xz,0.2);vec3 e=vec3(abs(b.x),b.y,abs(b.z));
+  r=put(r,sdBox(b-vec3(0,0.03,0),vec3(0.86,0.035,0.62),0.008),24.0);r=put(r,sdBox(b-vec3(0,0.09,0),vec3(0.76,0.03,0.53),0.008),18.0);
+  float w=sdBox(b-vec3(0,0.3,0),vec3(0.62,0.18,0.4),0.006);float ax=b.x-clamp(floor(b.x/0.4+0.5),-1.0,1.0)*0.4;
+  float o=length(vec2(ax,max(b.y-0.3,0.0)*0.85))-0.115;w=max(w,-max(o,0.28-b.z));r=put(r,w,24.0);
+  r=put(r,sdBox(b-vec3(0,0.28,0),vec3(0.57,0.16,0.27),0.0),30.0);
+  if(uFx.x>0.02)r=put(r,max(max(abs(o)-0.013,abs(b.z-0.402)-0.01),0.12-b.y),1.0);
+  r=put(r,sdBox(b-vec3(0,0.5,0),vec3(0.68,0.022,0.46),0.006),1.0);
+  r=spire(r,b-vec3(0,0.52,0),0.95);r=spire(r,vec3(e.x-0.47,b.y-0.52,b.z),0.5);
+  r=put(r,sdCapsule(b,vec3(0.06,1.2,0),vec3(0.06,1.66,0),0.01),1.0);r=pennant(r,b-vec3(0.065,1.54,0),0.52,0.115,t);
+  float s=p.x<0.0?-1.0:1.0;vec3 m=vec3(abs(p.x)-1.42,p.y,p.z+0.25);
+  r=put(r,sdCapsule(m,vec3(0,0,0),vec3(0,1.36,0),0.018),1.0);r=put(r,length(m-vec3(0,1.39,0))-0.035,1.0);r=put(r,sdCyl(m-vec3(0,0.04,0),0.11,0.04)-0.008,18.0);
+  vec3 g=vec3(p.x-s*1.42,p.y-1.17,p.z+0.25);r=pennant(r,g,0.44,0.15,t+s*1.7);
+  r=lotus(r,vec3(abs(p.x)-0.42,p.y,p.z-0.72),0.95);r=diya(r,vec3(abs(p.x)-0.98,p.y,p.z-0.42),0.62,t+s);
+  float n=clamp(floor(p.x/0.13+0.5),-5.0,5.0);r=put(r,marigold(vec3(p.x-n*0.13,p.y-0.455+0.05*(1.0-cos(n*2.0*PI/3.0+0.0)),p.z-0.13+0.2*p.x),0.27),mod(n+20.0,2.0)<0.5?16.0:33.0);
+  return r;
+}
+vec3 glowAt(vec3 p,float t){float s=p.x<0.0?-1.0:1.0;vec3 l=vec3(0,0.98,-1.7)-p;float k=length(l);return near(near(vec3(s*0.98,0.24,0.63)-p,l*max(k-0.42,0.12)/max(k,0.001)*1.15),(vec3(clamp(p.x,-0.45,0.45),0.27,-0.02)-p)*1.3);}
+vec3 glowCol(vec3 p,float t){return p.z<-0.9?vec3(1.0,0.5,0.1)*0.8:vec3(1.0,0.58,0.2)*(0.52+0.05*sin(t*9.0));}
+vec4 floorArt(vec2 p){p-=vec2(0,0.5);float R=length(p*vec2(0.8,1.0));float a=atan(p.y,p.x*0.8);float e=R-0.78-0.12*abs(cos(a*6.0));float f=R-0.44-0.08*cos(a*8.0);float l=smoothstep(0.022,0.008,abs(e))+smoothstep(0.02,0.007,abs(f))+smoothstep(0.02,0.007,abs(R-1.02));vec3 c=f<0.0?vec3(0.95,0.25,0.02):uAccent;return vec4(mix(c,vec3(1.0,0.95,0.85),clamp(l,0.0,1.0)),max(clamp(l,0.0,1.0),smoothstep(0.02,0.0,e)*0.72));}
+#endif
 `;

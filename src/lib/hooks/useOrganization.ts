@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiSuccessEnvelope, ApiErrorEnvelope } from '../api/client';
+import { fetchAllPages } from '../api/allPages';
 import { AxiosError } from 'axios';
+import { usePermission } from './useAuth';
 
 export interface WorkingHoursRow {
   day: number;
@@ -60,8 +62,11 @@ export interface Team {
   createdAt: string;
 }
 
+/** Stays empty, without an error, for people who may not see the organisation (accounts, support). */
 export function useBranches(params?: { active?: boolean }) {
+  const maySee = usePermission('organization');
   return useQuery({
+    enabled: maySee,
     queryKey: ['branches', params?.active ?? 'ALL'],
     queryFn: async () => {
       const res = await apiClient.get<ApiSuccessEnvelope<Branch[]>>('/branches', {
@@ -178,10 +183,7 @@ export function useDeleteSubBranch() {
 export function useTeams() {
   return useQuery({
     queryKey: ['teams'],
-    queryFn: async () => {
-      const res = await apiClient.get<ApiSuccessEnvelope<Team[]>>('/teams', { params: { limit: 100 } });
-      return res.data.data;
-    },
+    queryFn: () => fetchAllPages<Team>('/teams'),
   });
 }
 
@@ -201,7 +203,8 @@ export function useCreateTeam() {
       const res = await apiClient.post<ApiSuccessEnvelope<Team>>('/teams', input);
       return res.data.data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['teams'] }),
+    // Members of a team carry it on their own record too.
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ['teams'] }), queryClient.invalidateQueries({ queryKey: ['employees'] })]),
   });
 }
 
@@ -223,7 +226,8 @@ export function useUpdateTeam() {
       const res = await apiClient.patch<ApiSuccessEnvelope<Team>>(`/teams/${id}`, input);
       return res.data.data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['teams'] }),
+    // Members of a team carry it on their own record too.
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ['teams'] }), queryClient.invalidateQueries({ queryKey: ['employees'] })]),
   });
 }
 
@@ -233,6 +237,7 @@ export function useDeleteTeam() {
     mutationFn: async (id) => {
       await apiClient.delete(`/teams/${id}`);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['teams'] }),
+    // Members of a team carry it on their own record too.
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ['teams'] }), queryClient.invalidateQueries({ queryKey: ['employees'] })]),
   });
 }

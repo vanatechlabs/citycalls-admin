@@ -10,11 +10,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AppFormField } from '@/components/ui/AppFormField';
 import { FormSheet } from '@/components/ui/FormSheet';
-import { Separator } from '@/components/ui/separator';
 import { Pencil, Trash2, Search } from 'lucide-react';
-import { toast } from 'sonner';
 import { useSubBranches, useCreateSubBranch, useUpdateSubBranch, useDeleteSubBranch, useBranches, SubBranch } from '@/lib/hooks/useOrganization';
+import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
 import { useUsers } from '@/lib/hooks/useUsers';
+import { confirmAction } from '@/components/partners/confirmAction';
 
 const subBranchFormSchema = z.object({
   branchId: z.string().min(1, 'Select a branch'),
@@ -113,6 +113,7 @@ export default function SubBranchesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const { data: subBranches, isLoading, isError } = useSubBranches(branchFilter || undefined);
   const deleteSubBranch = useDeleteSubBranch();
+  const superAdmin = useIsSuperAdmin();
 
   const branchName = (id: string) => branches?.find((b) => b._id === id)?.name ?? id;
 
@@ -126,23 +127,19 @@ export default function SubBranchesPage() {
     );
   }, [subBranches, searchTerm]);
 
-  const handleDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this sub-branch?')) {
-      deleteSubBranch.mutate(id, {
-        onSuccess: () => toast.success('Sub-branch deleted successfully'),
-        onError: () => toast.error('Failed to delete sub-branch'),
-      });
-    }
+  const handleDelete = async (item: SubBranch) => {
+    // The answer of the server, also when it refuses, is shown by the shared API client.
+    if (await confirmAction({ title: `Delete ${item.name}?`, text: 'It is removed for good. A sub-branch with employees, teams or jobs can only be switched off.', confirm: 'Delete' })) deleteSubBranch.mutate(item._id);
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between pb-1 mb-1.5 border-b border-border/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-1 mb-1.5 border-b border-border/50">
         <div>
           <h1 className="text-lg font-medium tracking-tight text-foreground">Sub-Branches</h1>
           <p className="text-[13px] text-muted-foreground">Manage sub-branches under main branches.</p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
             <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -205,9 +202,11 @@ export default function SubBranchesPage() {
                     >
                       {(close) => <SubBranchForm subBranch={item} onClose={close} />}
                     </FormSheet>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => handleDelete(item._id)} disabled={deleteSubBranch.isPending}>
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    {superAdmin && (
+                      <Button variant="ghost" size="icon" aria-label={`Delete ${item.name}`} className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => void handleDelete(item)} disabled={deleteSubBranch.isPending}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
                 ),
               },

@@ -10,8 +10,10 @@ import {
 import Swal from 'sweetalert2';
 
 import { PageShell } from '@/components/registrations/shared/PageShell';
+import { RequestsPanel } from '@/components/customer-workspace/RequestsPanel';
 import { PermissionGate } from '@/components/ui/PermissionGate';
 import { usePermission } from '@/lib/hooks/useAuth';
+import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
 import {
   CUSTOMER_KIND_META, CUSTOMER_STATUS_META, CUSTOMER_WEBSITES, CustomerDateField, CustomerRow, CustomerSort, CustomerStatus, CustomerStatusMove, CustomerWebsite,
   customerProfilePath, customerStatusMoves, downloadCustomersExcel, useCustomerList, useCustomerStatusCounts, useDebouncedValue,
@@ -36,7 +38,24 @@ const SOURCE_STYLE: Record<NonNullable<CustomerRow['source']>['kind'], string> =
   WEBSITE: 'border-blue-200 bg-blue-50 text-blue-700',
   ADD_NEW_CALL: 'border-purple-200 bg-purple-50 text-purple-700',
   CALL_ENQUIRY: 'border-teal-200 bg-teal-50 text-teal-700',
+  MOBILE_APP: 'border-green-200 bg-green-50 text-green-700',
+  CRM: 'border-slate-200 bg-slate-50 text-slate-700',
 };
+
+// The page's two views: every request (where staff work), and one row per customer.
+const TABS = [{ value: 'requests', label: 'Requests' }, { value: 'customers', label: 'Customers' }] as const;
+function ViewTabs({ active }: { active: (typeof TABS)[number]['value'] }) {
+  return (
+    <nav aria-label="View" className="mb-4 flex gap-1 border-b-2 border-gray-200">
+      {TABS.map((tab) => (
+        <Link key={tab.value} href={tab.value === 'requests' ? '/dashboard/customer-profiles' : '/dashboard/customer-profiles?tab=customers'} aria-current={active === tab.value ? 'page' : undefined}
+          className={`-mb-0.5 border-b-2 px-4 py-2 text-sm font-bold ${active === tab.value ? 'border-[#3e8914] text-[#23471d]' : 'border-transparent text-gray-500 hover:text-[#23471d]'}`}>
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 // The Status filter: every status, New as "New Enquiry".
 const STATUS_FILTERS = (Object.keys(CUSTOMER_STATUS_META) as CustomerStatus[]).map((s) => ({
@@ -44,18 +63,20 @@ const STATUS_FILTERS = (Object.keys(CUSTOMER_STATUS_META) as CustomerStatus[]).m
   label: s === 'NEW' ? 'New Enquiry' : CUSTOMER_STATUS_META[s].label,
 }));
 
-const statusLabel = (row: Pick<CustomerRow, 'status' | 'latestCall'>) =>
-  row.status === 'NEW' && !row.latestCall ? 'New Enquiry' : CUSTOMER_STATUS_META[row.status].label;
+const statusLabel = (row: Pick<CustomerRow, 'status' | 'latestCall' | 'latestJob'>) =>
+  row.status === 'NEW' && !row.latestCall && !row.latestJob ? 'New Enquiry' : CUSTOMER_STATUS_META[row.status].label;
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
-// Customer Section → All Customers: everyone who booked a service or
-// enquired, one row per mobile number, newest activity first.
-function AllCustomersInner() {
+// Everyone who booked a service or enquired, one row per mobile number,
+// newest activity first.
+function CustomersView() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const canEdit = usePermission('customers', 'edit');
+  // Deleting is for a Super Admin only; the server checks it too.
+  const canDelete = useIsSuperAdmin();
   const deleteCustomer = useDeleteCustomer();
   const setStatus = useSetCustomerStatus();
   const [downloading, setDownloading] = useState(false);
@@ -77,7 +98,7 @@ function AllCustomersInner() {
 
   // Keep the filters in the URL so a refresh / back button keeps them.
   useEffect(() => {
-    const next = new URLSearchParams();
+    const next = new URLSearchParams({ tab: 'customers' });
     if (q) next.set('q', q);
     if (status) next.set('status', status);
     if (website) next.set('site', website);
@@ -86,8 +107,7 @@ function AllCustomersInner() {
     if (from) next.set('from', from);
     if (to) next.set('to', to);
     if ((from || to) && dateField === 'firstSeenAt') next.set('by', 'since');
-    const query = next.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    router.replace(`${pathname}?${next}`, { scroll: false });
   }, [q, status, website, sort, page, from, to, dateField, pathname, router]);
 
   const filters = {
@@ -173,11 +193,11 @@ function AllCustomersInner() {
   return (
     <PageShell
       title="All Customers"
-      description="Every customer who booked a service or enquired — open a profile to see their full history."
+      description="One row per customer, from the websites, the app and the phone. Open a customer to see their history."
       actions={
         <div className="flex flex-wrap items-center gap-2">
         {/* Which website's customers: anyone with a call or enquiry from it */}
-        <div role="group" aria-label="Website" className="flex h-[30px] items-center rounded-[7px] border border-[#d8dce2] bg-white p-[2px] shadow-xs">
+        <div role="group" aria-label="Website" className="flex h-7.5 items-center rounded-[7px] border border-[#d8dce2] bg-white p-0.5 shadow-xs">
           {[{ value: '' as const, label: 'All' }, ...CUSTOMER_WEBSITES].map((w) => (
             <button
               key={w.value || 'all'}
@@ -204,6 +224,7 @@ function AllCustomersInner() {
         </div>
       }
     >
+      <ViewTabs active="customers" />
       <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
         {SUMMARY_CARDS.map((card) => {
           const Icon = card.icon;
@@ -224,7 +245,7 @@ function AllCustomersInner() {
                   : 'rgba(0, 0, 0, 0.02) 0px 1px 3px 0px, rgba(27, 31, 35, 0.15) 0px 0px 0px 1px',
               }}
             >
-              <div className={`grid h-[28px] w-[28px] shrink-0 place-items-center rounded-full bg-white/80 shadow-xs ring-1 ${card.ring}`}>
+              <div className={`grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/80 shadow-xs ring-1 ${card.ring}`}>
                 <Icon className="h-3.5 w-3.5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -289,9 +310,9 @@ function AllCustomersInner() {
                 <option value="lastSeenAt">Last activity</option>
                 <option value="firstSeenAt">Customer since</option>
               </select>
-              <input type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="From date" className="w-[108px] bg-transparent text-[11px] font-semibold text-gray-800 outline-none" />
+              <input type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="From date" className="w-27 bg-transparent text-[11px] font-semibold text-gray-800 outline-none" />
               <span className="text-[10px] font-bold text-gray-400">to</span>
-              <input type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label="To date" className="w-[108px] bg-transparent text-[11px] font-semibold text-gray-800 outline-none" />
+              <input type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label="To date" className="w-27 bg-transparent text-[11px] font-semibold text-gray-800 outline-none" />
               {(from || to) && (
                 <button type="button" onClick={clearDates} className="rounded-full p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label="Clear dates">
                   <X className="h-3 w-3" />
@@ -331,13 +352,13 @@ function AllCustomersInner() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1180px] border-collapse text-left">
+          <table className="w-full min-w-295 border-collapse text-left">
             <thead>
               <tr className="bg-[#233D4D] text-[10px] font-bold uppercase tracking-wider text-white">
                 {['S.No', 'Customer', 'Mobile', 'Email', 'City', 'Source', 'Status', 'Type', 'Services', 'Reopens', 'Call Enq.', 'Web Enq.', 'Last Activity', 'Since'].map((h) => (
-                  <th key={h} className="whitespace-nowrap px-[8px] py-[6px]">{h}</th>
+                  <th key={h} className="whitespace-nowrap px-2 py-1.5">{h}</th>
                 ))}
-                <th className="px-[8px] py-[6px] text-right">Action</th>
+                <th className="px-2 py-1.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className={`divide-y divide-gray-100 transition-opacity ${isFetching && !isLoading ? 'opacity-60' : ''}`}>
@@ -358,29 +379,29 @@ function AllCustomersInner() {
                   const statusMeta = CUSTOMER_STATUS_META[c.status];
                   return (
                     <tr key={c._id} onClick={() => router.push(href)} className="cursor-pointer text-[11px] transition hover:bg-slate-50/80">
-                      <td className="px-[8px] py-[5px] font-bold text-[#3e8914]">{start + i + 1}</td>
-                      <td className="max-w-[190px] px-[8px] py-[5px]">
+                      <td className="px-2 py-1.25 font-bold text-[#3e8914]">{start + i + 1}</td>
+                      <td className="max-w-47.5 px-2 py-1.25">
                         <span className="block truncate font-bold capitalize leading-tight text-[#4B1426]" title={c.name}>{c.name}</span>
                         <span className="font-mono text-[9.5px] font-bold text-[#3e8914]">{c.customerCode}</span>
                       </td>
-                      <td className="whitespace-nowrap px-[8px] py-[5px] font-semibold text-slate-800">{c.phone}</td>
-                      <td className="max-w-[150px] truncate px-[8px] py-[5px] text-blue-600" title={c.email}>{c.email || '—'}</td>
-                      <td className="whitespace-nowrap px-[8px] py-[5px] text-slate-700">{c.city || '—'}</td>
+                      <td className="whitespace-nowrap px-2 py-1.25 font-semibold text-slate-800">{c.phone}</td>
+                      <td className="max-w-37.5 truncate px-2 py-1.25 text-blue-600" title={c.email}>{c.email || '—'}</td>
+                      <td className="whitespace-nowrap px-2 py-1.25 text-slate-700">{c.city || '—'}</td>
                       {/* Where their latest call / enquiry came from, who added it and when */}
-                      <td className="max-w-[200px] px-[8px] py-[5px]">
+                      <td className="max-w-50 px-2 py-1.25">
                         {c.source ? (
                           <div className="leading-tight" title={[c.source.label, c.source.detail, c.source.ref].filter(Boolean).join(' · ')}>
                             <span className={`inline-block whitespace-nowrap rounded border px-1 py-px text-[9.5px] font-bold ${SOURCE_STYLE[c.source.kind]}`}>
                               {c.source.label}{c.source.detail ? ` · ${c.source.detail}` : ''}
                             </span>
                             <span className="mt-0.5 block truncate text-[9.5px] text-slate-500">
-                              <span className="font-semibold text-slate-700">{c.source.by ?? (c.source.kind === 'WEBSITE' ? 'Online' : '—')}</span>
+                              <span className="font-semibold text-slate-700">{c.source.by ?? (c.source.kind === 'WEBSITE' || c.source.kind === 'MOBILE_APP' ? 'Online' : '—')}</span>
                               {' · '}{formatDate(c.source.at)} {formatTime(c.source.at)}
                             </span>
                           </div>
                         ) : '—'}
                       </td>
-                      <td className="px-[8px] py-[5px]" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-2 py-1.25" onClick={(e) => e.stopPropagation()}>
                         {moves.length ? (
                           <select
                             value=""
@@ -388,7 +409,7 @@ function AllCustomersInner() {
                             disabled={setStatus.isPending}
                             aria-label={`Status of ${c.name}`}
                             title={c.latestCall ? `Latest call ${c.latestCall.registrationNo}` : 'No service call yet'}
-                            className={`h-[22px] cursor-pointer rounded border px-1 text-[10px] font-bold outline-none ${statusMeta.className}`}
+                            className={`h-5.5 cursor-pointer rounded border px-1 text-[10px] font-bold outline-none ${statusMeta.className}`}
                           >
                             <option value="" disabled>{statusLabel(c)}</option>
                             {moves.map((m) => (
@@ -399,21 +420,21 @@ function AllCustomersInner() {
                           <span className={`whitespace-nowrap rounded border px-1.5 py-px text-[10px] font-bold ${statusMeta.className}`}>{statusLabel(c)}</span>
                         )}
                       </td>
-                      <td className="px-[8px] py-[5px]"><span className={`whitespace-nowrap rounded border px-1 py-px text-[9.5px] font-bold ${kind.className}`}>{kind.label}</span></td>
-                      <td className="px-[8px] py-[5px]">{count(c.stats.services)}</td>
-                      <td className="px-[8px] py-[5px]">{count(c.stats.reopens, true)}</td>
-                      <td className="px-[8px] py-[5px]">{count(c.stats.enquiries)}</td>
-                      <td className="px-[8px] py-[5px]">{count(c.stats.webEnquiries)}</td>
-                      <td className="whitespace-nowrap px-[8px] py-[5px] text-slate-700">{formatDate(c.lastSeenAt)}</td>
-                      <td className="whitespace-nowrap px-[8px] py-[5px] text-slate-700">{formatDate(c.firstSeenAt)}</td>
-                      <td className="px-[8px] py-[5px]">
+                      <td className="px-2 py-1.25"><span className={`whitespace-nowrap rounded border px-1 py-px text-[9.5px] font-bold ${kind.className}`}>{kind.label}</span></td>
+                      <td className="px-2 py-1.25">{count(c.stats.services)}</td>
+                      <td className="px-2 py-1.25">{count(c.stats.reopens, true)}</td>
+                      <td className="px-2 py-1.25">{count(c.stats.enquiries)}</td>
+                      <td className="px-2 py-1.25">{count(c.stats.webEnquiries)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.25 text-slate-700">{formatDate(c.lastSeenAt)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.25 text-slate-700">{formatDate(c.firstSeenAt)}</td>
+                      <td className="px-2 py-1.25">
                         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <Link href={href} title="View profile" className={`${ICON_BUTTON} border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20`}>
-                            <Eye className="h-[12px] w-[12px]" />
+                            <Eye className="h-3 w-3" />
                           </Link>
-                          {canEdit && (
+                          {canDelete && (
                             <button type="button" title="Delete customer" onClick={() => void remove(c)} className={`${ICON_BUTTON} border-red-400/30 bg-red-500/10 text-red-600 hover:bg-red-500/20`}>
-                              <Trash2 className="h-[12px] w-[12px]" />
+                              <Trash2 className="h-3 w-3" />
                             </button>
                           )}
                         </div>
@@ -427,27 +448,27 @@ function AllCustomersInner() {
         </div>
 
         {meta && meta.total > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e5df] bg-[#fafafa] px-[12px] py-[6px] text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e5df] bg-[#fafafa] px-3 py-1.5 text-[11px]">
             <span className="font-semibold text-[#2563eb]">
               Showing {start + 1}–{start + items.length} of <strong className="font-bold text-[#1d4ed8]">{meta.total.toLocaleString('en-IN')}</strong>
             </span>
-            <div className="flex items-center gap-[4px]">
-              <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="flex h-[22px] w-[22px] items-center justify-center rounded-[4px] border border-[#d8dce2] bg-white disabled:opacity-40" aria-label="Previous page">
+            <div className="flex items-center gap-1">
+              <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="flex h-5.5 w-5.5 items-center justify-center rounded border border-[#d8dce2] bg-white disabled:opacity-40" aria-label="Previous page">
                 <ChevronLeft className="h-3 w-3" />
               </button>
               {pageNumbers.map((p, index) => (
-                <span key={p} className="flex items-center gap-[4px]">
+                <span key={p} className="flex items-center gap-1">
                   {index > 0 && p - pageNumbers[index - 1] > 1 && <span className="px-0.5 text-slate-400">…</span>}
                   <button
                     type="button"
                     onClick={() => setPage(p)}
-                    className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-[4px] border px-1.5 text-[11px] font-bold ${p === page ? 'border-[#233D4D] bg-[#233D4D] text-white' : 'border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50'}`}
+                    className={`flex h-5.5 min-w-5.5 items-center justify-center rounded border px-1.5 text-[11px] font-bold ${p === page ? 'border-[#233D4D] bg-[#233D4D] text-white' : 'border-[#d8dce2] bg-white text-[#334155] hover:bg-slate-50'}`}
                   >
                     {p}
                   </button>
                 </span>
               ))}
-              <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="flex h-[22px] w-[22px] items-center justify-center rounded-[4px] border border-[#d8dce2] bg-white disabled:opacity-40" aria-label="Next page">
+              <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="flex h-5.5 w-5.5 items-center justify-center rounded border border-[#d8dce2] bg-white disabled:opacity-40" aria-label="Next page">
                 <ChevronRight className="h-3 w-3" />
               </button>
             </div>
@@ -458,10 +479,30 @@ function AllCustomersInner() {
   );
 }
 
+// Customer Section → All Customers.
+function AllCustomers() {
+  const customers = useSearchParams().get('tab') === 'customers';
+  if (customers) return <CustomersView />;
+  return (
+    <PageShell
+      title="All Customers"
+      description="Every request from the websites, the app and the phone in one place. Assign a technician, follow the visit and answer the customer from here."
+      actions={
+        <PermissionGate module="customers" action="create">
+          <Link href="/dashboard/registrations/new" className="flex w-fit items-center gap-1.5 bg-[#4B1426] px-4 py-2 text-xs font-bold text-white hover:bg-[#3a0f1d]"><UserRoundPlus className="h-3.5 w-3.5" /> New service call</Link>
+        </PermissionGate>
+      }
+    >
+      <ViewTabs active="requests" />
+      <RequestsPanel />
+    </PageShell>
+  );
+}
+
 export default function AllCustomersPage() {
   return (
     <Suspense fallback={null}>
-      <AllCustomersInner />
+      <AllCustomers />
     </Suspense>
   );
 }

@@ -1,326 +1,182 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Banknote, CheckCheck, Download, FileSpreadsheet, IndianRupee, Wallet } from 'lucide-react';
-import {
-  useAllVendorInvoices, useAllVendorPayouts, useBulkApproveInvoices, useCashCollections, useCreatePayout, useMarkPayoutPaid,
-  useReceiveCash, useSyncVendorSettlements,
-  type AllVendorInvoice, type AllVendorPayout, type CashCollection, type CashState,
-} from '@/lib/hooks/useVendorApp';
-import { useVendors } from '@/lib/hooks/useVendors';
+import { Download, Plus } from 'lucide-react';
+import { ActionButton, AdminPage, StatBox } from '@/components/admin-kit/AdminKit';
+import { BankChanges } from '@/components/payouts/BankChanges';
+import { AdjustmentDialog } from '@/components/payouts/PayoutActionDialogs';
+import { PayoutCheck } from '@/components/payouts/PayoutCheck';
+import { Notice, PayoutDialog } from '@/components/payouts/PayoutDialog';
+import { PayoutDrawer } from '@/components/payouts/PayoutDrawer';
+import { PayoutList } from '@/components/payouts/PayoutList';
+import { StaffCash } from '@/components/payouts/StaffCash';
+import { money, today } from '@/components/payouts/payoutText';
+import { usePermission } from '@/lib/hooks/useAuth';
 import { apiErrorMessage } from '@/lib/hooks/useStorefront';
-import { downloadCsv } from '@/lib/csv';
-import {
-  ActionButton, AdminPage, FilterChips, INPUT, NavyPanel, Pill, SearchBox, StatBox, TableState, THEAD_ROW, Th, rupees, timeAgo, type PillTone,
-} from '@/components/admin-kit/AdminKit';
+import { useCashCollections } from '@/lib/hooks/useVendorApp';
+import { downloadPayouts, useBankChanges, usePayoutSummary, useSettlePaidJobs, type MoneyTile, type PayoutFilters, type PayoutState } from '@/lib/hooks/usePayouts';
 
-// One place to clear field money:
-// - partner vendors: a vendor invoice is made by itself for every paid job
-//   (cash the vendor kept comes off); approve, group into a payout, mark paid
-//   with the bank UTR. A negative amount means the vendor owes us.
-// - our own technicians: cash they collected waits under "Cash with staff"
-//   until the office counts it in with "Mark received".
-// Everything exports to CSV for the accounts team.
+// All money between us and the field, in one place:
+// - partner vendors: an invoice is made by itself for every paid job (cash the
+//   vendor kept comes off). Approve it, make a payout, pay it in the bank, and
+//   record the bank reference here.
+// - our own technicians: cash they collected waits until the office counts it in.
+// Filters live in the address, so a view can be bookmarked, shared and reached
+// again with the Back button.
 
-type Tab = 'INVOICES' | 'PAYOUTS' | 'CASH';
-type InvFilter = 'PENDING' | 'APPROVED' | 'PAID' | 'ALL';
-type PayFilter = 'OPEN' | 'PAID' | 'ALL';
-const INV_TONE: Record<AllVendorInvoice['status'], PillTone> = { PENDING: 'amber', APPROVED: 'blue', PAID: 'green', DISPUTED: 'red' };
-const PAY_TONE: Record<AllVendorPayout['status'], PillTone> = { PENDING: 'amber', PROCESSING: 'blue', PAID: 'green', FAILED: 'red' };
-const signed = (n: number) => (n < 0 ? `Vendor owes ${rupees(-n)}` : rupees(n));
-const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
-const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
+const TABS = ['payouts', 'bank', 'check', 'cash'] as const;
+type Tab = (typeof TABS)[number];
+const STATES: PayoutState[] = ['PENDING', 'APPROVED', 'PROCESSING', 'PAID', 'FAILED', 'ON_HOLD', 'REJECTED'];
+const PARAM = { q: 'q', state: 'state', vendorId: 'vendor', businessCategory: 'category', from: 'from', to: 'to', page: 'page' } as const;
+const NO_FILTERS = { q: undefined, vendor: undefined, category: undefined, from: undefined, to: undefined, page: undefined };
 
-function PayRow({ p, vendorName }: { p: AllVendorPayout; vendorName: string }) {
-  const markPaid = useMarkPayoutPaid();
-  const [utr, setUtr] = useState('');
-  const open = p.status === 'PENDING' || p.status === 'PROCESSING';
-  const pay = async () => {
-    const ref = utr.trim();
-    if (ref.length < 4) { toast.error('Enter the bank UTR / reference.'); return; }
-    try {
-      await markPaid.mutateAsync({ id: p._id, reference: ref });
-      toast.success(`${p.number} marked paid`);
-      setUtr('');
-    } catch (err) { toast.error(apiErrorMessage(err, 'Could not mark it paid.')); }
-  };
-  return (
-    <tr className="hover:bg-gray-50">
-      <td className="px-4 py-3 font-mono text-xs font-bold text-[#233D4D]">{p.number}</td>
-      <td className="px-4 py-3"><Link href={`/dashboard/vendors/${p.vendorId}`} className="font-semibold text-[#4B1426] hover:underline">{vendorName}</Link></td>
-      <td className="px-4 py-3 text-sm text-gray-600">{p.vendorInvoiceIds.length}</td>
-      <td className={`px-4 py-3 text-sm font-bold ${p.amount < 0 ? 'text-[#dc2626]' : 'text-[#334155]'}`}>{signed(p.amount)}</td>
-      <td className="px-4 py-3"><Pill tone={PAY_TONE[p.status]}>{p.status}</Pill></td>
-      <td className="px-4 py-3 text-xs text-gray-500">{p.status === 'PAID' ? <>{day(p.paidAt)}<span className="block font-mono text-[11px] text-gray-700">{p.reference}</span></> : timeAgo(p.createdAt)}</td>
-      <td className="px-4 py-3">
-        {open ? (
-          <div className="flex items-center gap-1.5">
-            <input className={`${INPUT} w-36 py-1.5 text-xs`} placeholder={p.amount < 0 ? 'Their UTR / receipt' : 'UTR / reference'} value={utr} maxLength={60} disabled={markPaid.isPending} onChange={(e) => setUtr(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void pay(); }} />
-            <ActionButton size="sm" tone="green" loading={markPaid.isPending} onClick={() => void pay()}>{p.amount < 0 ? 'Mark settled' : 'Mark paid'}</ActionButton>
-          </div>
-        ) : <span className="text-xs text-gray-400">—</span>}
-      </td>
-    </tr>
-  );
-}
+const noChanges = () => () => {};
 
 export default function VendorPayoutsPage() {
-  const [tab, setTab] = useState<Tab>('INVOICES');
-  const [invFilter, setInvFilter] = useState<InvFilter>('PENDING');
-  const [payFilter, setPayFilter] = useState<PayFilter>('OPEN');
-  const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState<string | null>(null);
+  return <Suspense><Payouts /></Suspense>;
+}
 
-  const [cashState, setCashState] = useState<CashState>('WITH_STAFF');
-  const [cashPicked, setCashPicked] = useState<Set<string>>(new Set());
+function Payouts() {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  // The server doesn't know who is looking, so the first paint must not either
+  // (see PermissionGate), or React throws the page away and builds it again.
+  const inBrowser = useSyncExternalStore(noChanges, () => true, () => false);
+  const mayReviewBank = usePermission('vendors', 'approveBank') && inBrowser;
+  const mayCountCash = usePermission('finance', 'view') && inBrowser;
 
-  const invoicesQ = useAllVendorInvoices();
-  const payoutsQ = useAllVendorPayouts();
-  const cashQ = useCashCollections(cashState);
-  const receiveCash = useReceiveCash();
-  const sync = useSyncVendorSettlements();
+  // A link typed by hand must not break the page.
+  const text = (name: string) => params.get(name) || undefined;
+  const day = (name: string) => (/^\d{4}-\d{2}-\d{2}$/.test(params.get(name) ?? '') ? params.get(name)! : undefined);
+  const recordId = (name: string) => (/^[a-f\d]{24}$/i.test(params.get(name) ?? '') ? params.get(name)! : undefined);
+  const allowed: Record<Tab, boolean> = { payouts: true, bank: mayReviewBank, check: true, cash: mayCountCash };
+  const tab: Tab = TABS.find((value) => value === params.get('tab') && allowed[value]) ?? 'payouts';
+  const filters: PayoutFilters = { q: text('q'), state: STATES.find((value) => value === params.get('state')), vendorId: recordId('vendor'), businessCategory: text('category'), from: day('from'), to: day('to') };
+  const page = Math.max(1, Math.floor(Number(params.get('page'))) || 1);
+  const openId = recordId('open') ?? null;
+
+  const go = useCallback((changes: Record<string, string | undefined>, back = false) => {
+    const next = new URLSearchParams(window.location.search);
+    for (const [name, value] of Object.entries(changes)) { if (value) next.set(name, value); else next.delete(name); }
+    const query = next.toString();
+    // Opening a payout or a tab can be undone with the Back button; typing in a filter can't.
+    router[back ? 'push' : 'replace'](query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, router]);
+  const changeFilters = useCallback((change: Partial<Record<keyof typeof PARAM, string | undefined>>) => {
+    go({ page: undefined, ...Object.fromEntries(Object.entries(change).map(([key, value]) => [PARAM[key as keyof typeof PARAM], value])) });
+  }, [go]);
+  const open = useCallback((id: string) => go({ open: id }, true), [go]);
+
+  const summary = usePayoutSummary({ q: filters.q, vendorId: filters.vendorId, businessCategory: filters.businessCategory });
+  const cash = useCashCollections('WITH_STAFF', mayCountCash);
+  const bank = useBankChanges('PENDING', 1, 20, mayReviewBank);
+  const [adding, setAdding] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   // Paid partner jobs that have no vendor invoice yet (paid before this was
   // automatic) get one when the page opens.
-  const synced = useRef(false);
-  const runSync = sync.mutate;
+  const { mutate: settle } = useSettlePaidJobs();
+  const settled = useRef(false);
   useEffect(() => {
-    if (synced.current) return;
-    synced.current = true;
-    runSync(undefined, { onSuccess: (res) => { if (res.created.length) toast.success(`${res.created.length} paid partner job${res.created.length === 1 ? '' : 's'} added to invoices`); } });
-  }, [runSync]);
-  const vendorsQ = useVendors();
-  const bulk = useBulkApproveInvoices();
-  const createPayout = useCreatePayout();
+    if (settled.current) return;
+    settled.current = true;
+    settle(undefined, { onSuccess: ({ data }) => { if (data.created.length) toast.success(`${data.created.length} paid partner job${data.created.length === 1 ? '' : 's'} added to the list`); } });
+  }, [settle]);
 
-  const vendorName = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const v of vendorsQ.data ?? []) m.set(v._id, v.companyName);
-    return (id: string) => m.get(id) ?? 'Vendor';
-  }, [vendorsQ.data]);
-
-  const invoices = useMemo(() => invoicesQ.data ?? [], [invoicesQ.data]);
-  const payouts = useMemo(() => payoutsQ.data ?? [], [payoutsQ.data]);
-  const q = search.trim().toLowerCase();
-  const matches = (number: string, vendorId: string) => !q || number.toLowerCase().includes(q) || vendorName(vendorId).toLowerCase().includes(q);
-
-  const shownInvoices = invoices.filter((i) => (invFilter === 'ALL' || i.status === invFilter) && matches(i.number, i.vendorId));
-  const shownPayouts = payouts.filter((p) => (payFilter === 'ALL' || (payFilter === 'PAID' ? p.status === 'PAID' : p.status === 'PENDING' || p.status === 'PROCESSING')) && matches(p.number, p.vendorId));
-
-  const stats = useMemo(() => {
-    const sum = (list: AllVendorInvoice[]) => list.reduce((s, i) => s + (i.commissionBreakup?.netPayable ?? i.amount), 0);
-    const pending = invoices.filter((i) => i.status === 'PENDING');
-    const approved = invoices.filter((i) => i.status === 'APPROVED');
-    const inPayout = new Set(payouts.filter((p) => p.status !== 'FAILED').flatMap((p) => p.vendorInvoiceIds));
-    const readyToPay = approved.filter((i) => !inPayout.has(i._id));
-    const openPayouts = payouts.filter((p) => p.status === 'PENDING' || p.status === 'PROCESSING');
-    const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
-    const paidMonth = payouts.filter((p) => p.status === 'PAID' && p.paidAt && new Date(p.paidAt) >= monthStart);
-    return {
-      pending: pending.length, pendingAmt: sum(pending),
-      ready: readyToPay.length, readyAmt: sum(readyToPay), inPayout,
-      openPayouts: openPayouts.length, openAmt: openPayouts.reduce((s, p) => s + p.amount, 0),
-      paidMonthAmt: paidMonth.reduce((s, p) => s + p.amount, 0),
-    };
-  }, [invoices, payouts]);
-
-  const cashItems = useMemo(() => cashQ.data?.items ?? [], [cashQ.data]);
-  const shownCash = cashItems.filter((c) => !q || c.collector.name.toLowerCase().includes(q) || (c.jobNumber ?? '').toLowerCase().includes(q) || c.number.toLowerCase().includes(q) || (c.customerName ?? '').toLowerCase().includes(q));
-  const cashOpen = shownCash.filter((c) => !c.handover);
-  const cashSel = cashOpen.filter((c) => cashPicked.has(c._id));
-  const cashAllChecked = cashOpen.length > 0 && cashOpen.every((c) => cashPicked.has(c._id));
-  const toggleCash = (id: string) => setCashPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const markCash = async (rows: CashCollection[], key: string) => {
-    if (!rows.length) return;
-    setBusy(key);
-    try {
-      const res = await receiveCash.mutateAsync({ ids: rows.map((r) => r._id) });
-      toast.success(`${rupees(res.amount)} cash marked received (${res.received} bill${res.received === 1 ? '' : 's'}). The technician is told.`);
-      setCashPicked((s) => { const n = new Set(s); rows.forEach((r) => n.delete(r._id)); return n; });
-    } catch (err) { toast.error(apiErrorMessage(err, 'Could not mark it received.')); } finally { setBusy(null); }
-  };
-
-  const selectedRows = shownInvoices.filter((i) => selected.has(i._id));
-  const selPending = selectedRows.filter((i) => i.status === 'PENDING');
-  const selApproved = selectedRows.filter((i) => i.status === 'APPROVED' && !stats.inPayout.has(i._id));
-  const allShownSelectable = shownInvoices.filter((i) => i.status === 'PENDING' || (i.status === 'APPROVED' && !stats.inPayout.has(i._id)));
-  const allChecked = allShownSelectable.length > 0 && allShownSelectable.every((i) => selected.has(i._id));
-
-  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const toggleAll = () => setSelected(allChecked ? new Set() : new Set(allShownSelectable.map((i) => i._id)));
-
-  const approve = async (ids: string[], key: string) => {
-    if (!ids.length) return;
-    setBusy(key);
-    try {
-      const res = await bulk.mutateAsync(ids);
-      if (res.approved.length) toast.success(`${res.approved.length} invoice${res.approved.length === 1 ? '' : 's'} approved`);
-      if (res.failed.length) toast.error(`${res.failed.length} could not be approved: ${res.failed[0].reason}`);
-      setSelected((s) => { const n = new Set(s); res.approved.forEach((id) => n.delete(id)); return n; });
-    } catch (err) { toast.error(apiErrorMessage(err, 'Could not approve.')); } finally { setBusy(null); }
-  };
-
-  const makePayouts = async (rows: AllVendorInvoice[], key: string) => {
-    if (!rows.length) return;
-    const byVendor = new Map<string, string[]>();
-    for (const r of rows) byVendor.set(r.vendorId, [...(byVendor.get(r.vendorId) ?? []), r._id]);
-    setBusy(key);
-    let made = 0;
-    try {
-      for (const [vendorId, ids] of byVendor) {
-        try { await createPayout.mutateAsync({ vendorId, vendorInvoiceIds: ids }); made += 1; setSelected((s) => { const n = new Set(s); ids.forEach((id) => n.delete(id)); return n; }); }
-        catch (err) { toast.error(`${vendorName(vendorId)}: ${apiErrorMessage(err, 'payout failed')}`); }
-      }
-      if (made) { toast.success(`${made} payout${made === 1 ? '' : 's'} created. Pay them and add the UTR.`); setTab('PAYOUTS'); setPayFilter('OPEN'); }
-    } finally { setBusy(null); }
-  };
-
-  const exportInvoices = () => downloadCsv(`vendor-invoices-${new Date().toISOString().slice(0, 10)}.csv`,
-    ['Invoice', 'Vendor', 'Jobs', 'Gross', 'Commission %', 'Commission', 'Net payable', 'Status', 'Created'],
-    shownInvoices.map((i) => [i.number, vendorName(i.vendorId), String(i.serviceRequestIds.length), String(i.commissionBreakup?.grossAmount ?? i.amount), String(i.commissionBreakup?.commissionRate ?? 0), String(i.commissionBreakup?.commissionAmount ?? 0), String(i.commissionBreakup?.netPayable ?? i.amount), i.status, day(i.createdAt)]),
-  );
-  const exportCash = () => downloadCsv(`field-cash-${new Date().toISOString().slice(0, 10)}.csv`,
-    ['Receipt', 'Collected on', 'Technician', 'Mobile', 'Job', 'Customer', 'Invoice', 'Amount', 'Received on', 'Note'],
-    shownCash.map((c) => [c.number, when(c.createdAt), c.collector.name, c.collector.mobile ?? '', c.jobNumber ?? '', c.customerName ?? '', c.invoiceNumber ?? '', String(c.amount), when(c.handover?.receivedAt), c.handover?.note ?? '']),
-  );
-  const exportPayouts = () => downloadCsv(`vendor-payouts-${new Date().toISOString().slice(0, 10)}.csv`,
-    ['Payout', 'Vendor', 'Invoices', 'Amount', 'Status', 'Paid on', 'UTR', 'Created'],
-    shownPayouts.map((p) => [p.number, vendorName(p.vendorId), String(p.vendorInvoiceIds.length), String(p.amount), p.status, day(p.paidAt), p.reference ?? '', day(p.createdAt)]),
-  );
+  const monthStart = `${today().slice(0, 7)}-01`;
+  const show = (state: PayoutState, from?: string) => go({ tab: undefined, state, from, to: undefined, page: undefined }, true);
+  const active = (state: PayoutState) => tab === 'payouts' && filters.state === state;
+  const can = summary.data?.can;
+  const tabs: { value: Tab; label: string; count?: number }[] = [
+    { value: 'payouts', label: 'Payouts' },
+    { value: 'bank', label: 'Bank account changes', count: bank.data?.pending },
+    { value: 'check', label: 'Check for problems' },
+    { value: 'cash', label: 'Cash with staff', count: cash.data?.summary.withStaffCount },
+  ];
 
   return (
-    <AdminPage
-      title="Vendor Payouts"
-      subtitle="Partner settlements are made by themselves when a job is paid: approve them, pay out with the UTR. Cash our technicians collect is counted in under Cash with staff."
-      actions={<ActionButton tone="outline" icon={<Download className="h-4 w-4" />} onClick={tab === 'INVOICES' ? exportInvoices : tab === 'PAYOUTS' ? exportPayouts : exportCash}>Export CSV</ActionButton>}
-    >
-      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <StatBox label="Cash with staff" value={cashQ.isLoading ? '–' : rupees(cashQ.data?.summary.withStaffAmount ?? 0)} hint={`${cashQ.data?.summary.withStaffCount ?? 0} bill(s) to count in`} tone="orange" active={tab === 'CASH' && cashState === 'WITH_STAFF'} onClick={() => { setTab('CASH'); setCashState('WITH_STAFF'); }} />
-        <StatBox label="Invoices to approve" value={invoicesQ.isLoading ? '–' : stats.pending} hint={rupees(stats.pendingAmt)} tone="orange" active={tab === 'INVOICES' && invFilter === 'PENDING'} onClick={() => { setTab('INVOICES'); setInvFilter('PENDING'); }} />
-        <StatBox label="Approved, not in payout" value={invoicesQ.isLoading ? '–' : stats.ready} hint={rupees(stats.readyAmt)} active={tab === 'INVOICES' && invFilter === 'APPROVED'} onClick={() => { setTab('INVOICES'); setInvFilter('APPROVED'); }} />
-        <StatBox label="Payouts to pay" value={payoutsQ.isLoading ? '–' : stats.openPayouts} hint={rupees(stats.openAmt)} tone="purple" active={tab === 'PAYOUTS' && payFilter === 'OPEN'} onClick={() => { setTab('PAYOUTS'); setPayFilter('OPEN'); }} />
-        <StatBox label="Paid this month" value={payoutsQ.isLoading ? '–' : rupees(stats.paidMonthAmt)} tone="green" active={tab === 'PAYOUTS' && payFilter === 'PAID'} onClick={() => { setTab('PAYOUTS'); setPayFilter('PAID'); }} />
+    <AdminPage title="Vendor Payouts" subtitle="Every paid partner job shows up here by itself. Approve it, make a payout, pay it in your bank, then record the bank reference."
+      actions={<>
+        {can?.approve && <ActionButton tone="outline" icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Bonus or deduction</ActionButton>}
+        <ActionButton tone="outline" icon={<Download className="h-4 w-4" />} disabled={!summary.data} onClick={() => setExporting(true)}>Excel</ActionButton>
+      </>}>
+      {summary.isError && <Notice tone="red" className="mb-4">{apiErrorMessage(summary.error, 'Could not load the totals.')} <button type="button" className="underline" onClick={() => void summary.refetch()}>Try again</button></Notice>}
+      <div className={`mb-6 grid gap-4 ${mayCountCash ? 'lg:grid-cols-[2fr_3fr_1fr_1fr]' : 'lg:grid-cols-[2fr_3fr_1fr]'}`}>
+        <Group title="Earned, not agreed yet" help="Work is done. We have not said yes to the amount.">
+          <Tile label="To approve" tone="orange" tile={summary.data?.PENDING} active={active('PENDING')} onClick={() => show('PENDING')} />
+          <Tile label="On hold" tone="navy" tile={summary.data?.ON_HOLD} active={active('ON_HOLD')} onClick={() => show('ON_HOLD')} />
+        </Group>
+        <Group title="We owe vendors" help="Agreed, but the money has not reached them.">
+          <Tile label="Approved" tone="blue" tile={summary.data?.APPROVED} extra={summary.data && summary.data.readyToPay.count > 0 ? `${summary.data.readyToPay.count} ready to pay` : undefined} active={active('APPROVED')} onClick={() => show('APPROVED')} />
+          <Tile label="Sent to bank" tone="purple" tile={summary.data?.PROCESSING} active={active('PROCESSING')} onClick={() => show('PROCESSING')} />
+          <Tile label="Bank failed" tone="red" tile={summary.data?.FAILED} active={active('FAILED')} onClick={() => show('FAILED')} />
+        </Group>
+        <Group title="Settled" help="Paid and recorded.">
+          <Tile label="Paid this month" tone="green" tile={summary.data?.PAID_THIS_MONTH} active={active('PAID')} onClick={() => show('PAID', monthStart)} />
+        </Group>
+        {mayCountCash && <Group title="Our own staff" help="Cash to count in.">
+          <Tile label="Cash with staff" tone="orange" tile={cash.data && { count: cash.data.summary.withStaffCount, amount: cash.data.summary.withStaffAmount }} active={tab === 'cash'} onClick={() => go({ tab: 'cash' }, true)} />
+        </Group>}
       </div>
 
-      <NavyPanel
-        title={tab === 'INVOICES' ? 'Vendor invoices' : tab === 'PAYOUTS' ? 'Payouts' : 'Cash with staff'}
-        icon={tab === 'INVOICES' ? <FileSpreadsheet className="h-5 w-5" /> : tab === 'PAYOUTS' ? <Wallet className="h-5 w-5" /> : <Banknote className="h-5 w-5" />}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex border-2 border-white/30">
-              {(['INVOICES', 'PAYOUTS', 'CASH'] as Tab[]).map((t) => (
-                <button key={t} type="button" onClick={() => { setTab(t); setSelected(new Set()); setCashPicked(new Set()); }} className={`px-3 py-1.5 text-xs font-bold ${tab === t ? 'bg-white text-[#233D4D]' : 'text-white/80 hover:text-white'}`}>{t === 'INVOICES' ? 'Invoices' : t === 'PAYOUTS' ? 'Payouts' : 'Cash with staff'}</button>
-              ))}
-            </div>
-            <SearchBox value={search} onChange={setSearch} placeholder={tab === 'CASH' ? 'Technician, job, customer…' : 'Search number or vendor…'} className="w-56" />
-          </div>
-        }
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-gray-100 px-4 py-3">
-          {tab === 'INVOICES'
-            ? <FilterChips<InvFilter> value={invFilter} onChange={(v) => { setInvFilter(v); setSelected(new Set()); }} options={[{ value: 'PENDING', label: 'To approve', count: stats.pending }, { value: 'APPROVED', label: 'Approved' }, { value: 'PAID', label: 'Paid' }, { value: 'ALL', label: 'All' }]} />
-            : tab === 'PAYOUTS'
-              ? <FilterChips<PayFilter> value={payFilter} onChange={setPayFilter} options={[{ value: 'OPEN', label: 'To pay', count: stats.openPayouts }, { value: 'PAID', label: 'Paid' }, { value: 'ALL', label: 'All' }]} />
-              : <FilterChips<CashState> value={cashState} onChange={(v) => { setCashState(v); setCashPicked(new Set()); }} options={[{ value: 'WITH_STAFF', label: 'With staff', count: cashState === 'WITH_STAFF' ? cashItems.length : undefined }, { value: 'RECEIVED', label: 'Received' }, { value: 'ALL', label: 'All' }]} />}
-          {tab === 'CASH' && (
-            <div className="flex flex-wrap items-center gap-2">
-              {cashSel.length > 0 && <span className="text-xs font-bold text-gray-500">{cashSel.length} selected · {rupees(cashSel.reduce((sum, c) => sum + c.amount, 0))}</span>}
-              <ActionButton size="sm" tone="green" icon={<CheckCheck className="h-3.5 w-3.5" />} disabled={!cashSel.length || !!busy} loading={busy === 'cash-bulk'} onClick={() => void markCash(cashSel, 'cash-bulk')}>Mark received {cashSel.length || ''}</ActionButton>
-            </div>
-          )}
-          {tab === 'INVOICES' && (
-            <div className="flex flex-wrap items-center gap-2">
-              {selectedRows.length > 0 && <span className="text-xs font-bold text-gray-500">{selectedRows.length} selected</span>}
-              <ActionButton size="sm" tone="green" icon={<CheckCheck className="h-3.5 w-3.5" />} disabled={!selPending.length || !!busy} loading={busy === 'bulk-approve'} onClick={() => void approve(selPending.map((i) => i._id), 'bulk-approve')}>Approve {selPending.length || ''}</ActionButton>
-              <ActionButton size="sm" tone="navy" icon={<IndianRupee className="h-3.5 w-3.5" />} disabled={!selApproved.length || !!busy} loading={busy === 'bulk-payout'} onClick={() => void makePayouts(selApproved, 'bulk-payout')}>Create payout {selApproved.length || ''}</ActionButton>
-            </div>
-          )}
-        </div>
-        <div className="overflow-x-auto">
-          {tab === 'INVOICES' ? (
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className={THEAD_ROW}>
-                  <Th className="w-10"><input type="checkbox" className="h-4 w-4 accent-[#DE802B]" checked={allChecked} disabled={!allShownSelectable.length} onChange={toggleAll} aria-label="Select all" /></Th>
-                  <Th>Invoice</Th><Th>Vendor</Th><Th>Jobs</Th><Th>Gross</Th><Th>Commission</Th><Th>Net payable</Th><Th>Status</Th><Th>Action</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                <TableState colSpan={9} loading={invoicesQ.isLoading} error={invoicesQ.isError} empty={!invoicesQ.isLoading && !invoicesQ.isError && shownInvoices.length === 0} emptyText={invFilter === 'PENDING' ? 'No invoices waiting. All caught up.' : 'No invoices here.'} />
-                {!invoicesQ.isLoading && shownInvoices.map((i) => {
-                  const inPayout = stats.inPayout.has(i._id);
-                  const selectable = i.status === 'PENDING' || (i.status === 'APPROVED' && !inPayout);
-                  return (
-                    <tr key={i._id} className={`hover:bg-gray-50 ${selected.has(i._id) ? 'bg-[#DE802B]/5' : ''}`}>
-                      <td className="px-4 py-3"><input type="checkbox" className="h-4 w-4 accent-[#DE802B]" checked={selected.has(i._id)} disabled={!selectable || !!busy} onChange={() => toggle(i._id)} aria-label={`Select ${i.number}`} /></td>
-                      <td className="px-4 py-3"><p className="font-mono text-xs font-bold text-[#233D4D]">{i.number}</p><p className="text-[11px] text-gray-500">{day(i.createdAt)}</p></td>
-                      <td className="px-4 py-3"><Link href={`/dashboard/vendors/${i.vendorId}`} className="font-semibold text-[#4B1426] hover:underline">{vendorName(i.vendorId)}</Link></td>
-                      <td className="px-4 py-3 text-sm text-gray-600">{i.serviceRequestIds.length}</td>
-                      <td className="px-4 py-3 text-sm text-gray-700">{rupees(i.commissionBreakup?.grossAmount ?? i.amount)}{!!i.commissionBreakup?.cashKept && <span className="block text-[11px] text-gray-500">Cash kept by vendor {rupees(i.commissionBreakup.cashKept)}</span>}</td>
-                      <td className="px-4 py-3 text-sm text-gray-700">{rupees(i.commissionBreakup?.commissionAmount ?? 0)} <span className="text-[11px] text-gray-400">({i.commissionBreakup?.commissionRate ?? 0}%)</span></td>
-                      <td className={`px-4 py-3 text-sm font-bold ${(i.commissionBreakup?.netPayable ?? i.amount) < 0 ? 'text-[#dc2626]' : 'text-[#334155]'}`}>{signed(i.commissionBreakup?.netPayable ?? i.amount)}</td>
-                      <td className="px-4 py-3"><Pill tone={INV_TONE[i.status]}>{i.status === 'APPROVED' && inPayout ? 'IN PAYOUT' : i.status}</Pill></td>
-                      <td className="px-4 py-3">
-                        {i.status === 'PENDING' && <ActionButton size="sm" tone="green" disabled={!!busy} loading={busy === `a:${i._id}`} onClick={() => void approve([i._id], `a:${i._id}`)}>Approve</ActionButton>}
-                        {i.status === 'APPROVED' && !inPayout && <ActionButton size="sm" tone="navy" disabled={!!busy} loading={busy === `p:${i._id}`} onClick={() => void makePayouts([i], `p:${i._id}`)}>Payout</ActionButton>}
-                        {(i.status === 'PAID' || i.status === 'DISPUTED' || inPayout) && <span className="text-xs text-gray-400">—</span>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : tab === 'CASH' ? (
-            <>
-              {cashState === 'WITH_STAFF' && (cashQ.data?.summary.byCollector.length ?? 0) > 0 && (
-                <div className="flex flex-wrap gap-2 border-b-2 border-gray-100 px-4 py-3">
-                  {cashQ.data!.summary.byCollector.map((c) => (
-                    <button key={c.id} type="button" onClick={() => setSearch(c.name)} className="border-2 border-amber-300 bg-amber-50 px-3 py-1.5 text-left text-xs hover:border-amber-400">
-                      <span className="block font-bold text-amber-900">{c.name}</span>
-                      <span className="text-amber-800">{rupees(c.amount)} · {c.count} bill{c.count === 1 ? '' : 's'}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className={THEAD_ROW}>
-                    <Th className="w-10"><input type="checkbox" className="h-4 w-4 accent-[#DE802B]" checked={cashAllChecked} disabled={!cashOpen.length} onChange={() => setCashPicked(cashAllChecked ? new Set() : new Set(cashOpen.map((c) => c._id)))} aria-label="Select all cash" /></Th>
-                    <Th>Receipt</Th><Th>Technician</Th><Th>Job</Th><Th>Customer</Th><Th>Amount</Th><Th>Status</Th><Th>Action</Th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  <TableState colSpan={8} loading={cashQ.isLoading} error={cashQ.isError} empty={!cashQ.isLoading && !cashQ.isError && shownCash.length === 0} emptyText={cashState === 'WITH_STAFF' ? 'No cash waiting. Every rupee our technicians collected is counted in.' : 'Nothing here.'} />
-                  {!cashQ.isLoading && shownCash.map((c) => (
-                    <tr key={c._id} className={`hover:bg-gray-50 ${cashPicked.has(c._id) ? 'bg-[#DE802B]/5' : ''}`}>
-                      <td className="px-4 py-3"><input type="checkbox" className="h-4 w-4 accent-[#DE802B]" checked={cashPicked.has(c._id)} disabled={!!c.handover || !!busy} onChange={() => toggleCash(c._id)} aria-label={`Select ${c.number}`} /></td>
-                      <td className="px-4 py-3"><p className="font-mono text-xs font-bold text-[#233D4D]">{c.number}</p><p className="text-[11px] text-gray-500">{when(c.createdAt)}</p></td>
-                      <td className="px-4 py-3 text-sm"><p className="font-semibold text-[#334155]">{c.collector.name}</p>{c.collector.mobile && <p className="text-[11px] text-gray-500">{c.collector.mobile}</p>}</td>
-                      <td className="px-4 py-3 text-sm">{c.serviceRequestId ? <Link href={`/dashboard/service-requests/${c.serviceRequestId}`} className="font-mono text-xs font-bold text-[#4B1426] hover:underline">{c.jobNumber ?? 'Job'}</Link> : '—'}{c.invoiceNumber && <p className="text-[11px] text-gray-500">{c.invoiceNumber}</p>}</td>
-                      <td className="px-4 py-3 text-sm text-gray-700">{c.customerName ?? '—'}</td>
-                      <td className="px-4 py-3 text-sm font-bold text-[#334155]">{rupees(c.amount)}</td>
-                      <td className="px-4 py-3">{c.handover ? <><Pill tone="green">RECEIVED</Pill><span className="mt-0.5 block text-[11px] text-gray-500">{when(c.handover.receivedAt)}{c.handover.note ? ` · ${c.handover.note}` : ''}</span></> : <Pill tone="amber">WITH STAFF</Pill>}</td>
-                      <td className="px-4 py-3">{c.handover ? <span className="text-xs text-gray-400">—</span> : <ActionButton size="sm" tone="green" disabled={!!busy} loading={busy === `c:${c._id}`} onClick={() => void markCash([c], `c:${c._id}`)}>Received</ActionButton>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          ) : (
-            <table className="w-full border-collapse text-left">
-              <thead><tr className={THEAD_ROW}><Th>Payout</Th><Th>Vendor</Th><Th>Invoices</Th><Th>Amount</Th><Th>Status</Th><Th>Paid / created</Th><Th>Mark paid</Th></tr></thead>
-              <tbody className="divide-y divide-gray-100">
-                <TableState colSpan={7} loading={payoutsQ.isLoading} error={payoutsQ.isError} empty={!payoutsQ.isLoading && !payoutsQ.isError && shownPayouts.length === 0} emptyText={payFilter === 'OPEN' ? 'No payouts waiting to be paid.' : 'No payouts here.'} />
-                {!payoutsQ.isLoading && shownPayouts.map((p) => <PayRow key={p._id} p={p} vendorName={vendorName(p.vendorId)} />)}
-              </tbody>
-            </table>
-          )}
-        </div>
-        <div className="border-t border-[#e8e5df] bg-[#fafafa] px-4 py-2 text-[11px] text-gray-500">Shows the latest 100 invoices and payouts (300 cash entries). Commission is taken only from partner vendors, never from our own staff. Cash a partner vendor keeps is taken off their invoice, so it never shows under Cash with staff.</div>
-      </NavyPanel>
+      <div role="tablist" className="mb-4 flex flex-wrap gap-1 border-b-2 border-gray-200">
+        {tabs.filter(({ value }) => allowed[value]).map(({ value, label, count }) => (
+          <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => go({ tab: value === 'payouts' ? undefined : value }, true)}
+            className={`-mb-0.5 border-b-2 px-4 py-2 text-sm font-bold ${tab === value ? 'border-[#DE802B] text-[#233D4D]' : 'border-transparent text-gray-500 hover:text-[#233D4D]'}`}>
+            {label}{!!count && <span className="ml-1.5 rounded-md bg-[#fef3c7] px-1.5 py-0.5 text-[11px] text-[#92400e]">{count}</span>}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'payouts' && <PayoutList filters={filters} page={page} summary={summary.data} onChange={changeFilters} onOpen={open} onClear={() => go(NO_FILTERS)} />}
+      {tab === 'bank' && <BankChanges />}
+      {tab === 'check' && <PayoutCheck onOpen={open} />}
+      {tab === 'cash' && <StaffCash />}
+
+      <PayoutDrawer id={openId} onClose={() => go({ open: undefined })} onOpen={open} onVendor={(vendor) => go({ ...NO_FILTERS, vendor, tab: undefined, state: undefined, open: undefined }, true)} />
+      {adding && <AdjustmentDialog onNextPayout onClose={() => setAdding(false)} onDone={() => setAdding(false)} />}
+      {exporting && <ExportDialog filters={filters} mayHaveFull={can?.pay ?? false} onClose={() => setExporting(false)} />}
     </AdminPage>
+  );
+}
+
+function Group({ title, help, children }: { title: string; help: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col border-2 border-gray-200 p-3">
+      <h2 className="text-sm font-bold text-[#233D4D]">{title}</h2>
+      <p className="mb-2 text-xs text-gray-500">{help}</p>
+      <div className="mt-auto grid auto-cols-fr grid-flow-col gap-2">{children}</div>
+    </section>
+  );
+}
+
+function Tile({ label, tone, tile, extra, active, onClick }: { label: string; tone: 'orange' | 'navy' | 'blue' | 'purple' | 'red' | 'green'; tile?: MoneyTile; extra?: string; active: boolean; onClick: () => void }) {
+  return <StatBox label={label} tone={tone} active={active} onClick={onClick} value={tile ? money(tile.amount) : '–'} hint={tile ? [`${tile.count} ${tile.count === 1 ? 'entry' : 'entries'}`, extra].filter(Boolean).join(' · ') : undefined} />;
+}
+
+function ExportDialog({ filters, mayHaveFull, onClose }: { filters: PayoutFilters; mayHaveFull: boolean; onClose: () => void }) {
+  const [full, setFull] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try { await downloadPayouts(filters, full); onClose(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not make the Excel file.'); setSaving(false); }
+  };
+  return (
+    <PayoutDialog title="Download as Excel" confirm="Download" tone="navy" saving={saving} error={error} onSave={() => void save()} onClose={onClose}>
+      <p>The file has everything that matches the filters you set on the Payouts tab, with every step of the calculation. Your name and the time are written down.</p>
+      {mayHaveFull && (
+        <label className="flex items-start gap-2 font-semibold">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#DE802B]" checked={full} disabled={saving} onChange={(e) => setFull(e.target.checked)} />
+          <span>Include full bank account numbers<span className="block text-xs font-normal text-gray-500">Only for paying in the bank. Without this only the last 4 digits are shown.</span></span>
+        </label>
+      )}
+      {full && <Notice tone="amber">Keep this file private and delete it after paying.</Notice>}
+    </PayoutDialog>
   );
 }

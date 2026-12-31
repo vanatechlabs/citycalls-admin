@@ -11,7 +11,8 @@ import { PhoneCall } from 'lucide-react';
 import { useState } from 'react';
 import { FormSheet } from '@/components/ui/FormSheet';
 import { RefreshCcw } from 'lucide-react';
-import { useHappyCalls, useReassignHappyCall, HappyCall, serviceRequestNumber, assignedToName } from '@/lib/hooks/useHappyCalls';
+import { useHappyCalls, useReassignHappyCall, HappyCall, HAPPY_OUTCOME, happyOutcome, serviceRequestNumber, assignedToName } from '@/lib/hooks/useHappyCalls';
+import { AllCustomersLink, PageNote } from '@/components/customer-workspace/PageNote';
 import { useUsers } from '@/lib/hooks/useUsers';
 
 function ReassignForm({ happyCallId, onClose }: { happyCallId: string; onClose: () => void }) {
@@ -49,14 +50,16 @@ export default function HappyCallsPage() {
       <div className="flex items-center justify-between pb-1 mb-1.5 border-b border-border/50">
         <div>
           <h1 className="text-lg font-medium tracking-tight text-foreground">Happy Calls</h1>
-          <p className="text-[13px] text-muted-foreground">Follow up with customers on recently closed service requests.</p>
+          <p className="text-[13px] text-muted-foreground">Ask customers how the finished work was. A job never waits for its happy call.</p>
         </div>
       </div>
 
+      <PageNote>All follow-up calls in one list. You can also write down a call on the customer’s request in <AllCustomersLink show="HAPPY_CALLS_DUE" />.</PageNote>
+
       <Card>
         <CardHeader>
-          <CardTitle>Pending Follow-ups</CardTitle>
-          <CardDescription>Tickets that were recently closed and need a satisfaction check.</CardDescription>
+          <CardTitle>Follow-up calls</CardTitle>
+          <CardDescription>Every call after a finished job, with how it went.</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -73,13 +76,13 @@ export default function HappyCallsPage() {
                 { key: 'serviceRequestId', header: 'Service Request', render: (item) => serviceRequestNumber(item) },
                 { key: 'assignedTo', header: 'Assigned To', render: (item) => assignedToName(item) },
                 { key: 'retryCount', header: 'Attempts' },
-                { key: 'createdAt', header: 'Scheduled On', render: (item) => new Date(item.createdAt).toLocaleDateString() },
+                { key: 'createdAt', header: 'Call on', render: (item) => new Date(item.nextFollowUpDate ?? item.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) },
                 {
                   key: 'status',
                   header: 'Status',
                   render: (item) => (
                     <div className="flex items-center gap-1.5">
-                      <StatusBadge label={item.status} category={item.status === 'COMPLETED' ? 'success' : 'warning'} />
+                      <StatusBadge label={HAPPY_OUTCOME[happyOutcome(item)].label} category={HAPPY_OUTCOME[happyOutcome(item)].tone} />
                       {item.status !== 'COMPLETED' && item.customerSatisfaction && (
                         <span className="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5">Customer responded in-app</span>
                       )}
@@ -91,9 +94,9 @@ export default function HappyCallsPage() {
                   header: 'Action',
                   render: (item) => (
                     <div className="flex items-center gap-1">
-                      {item.status !== 'COMPLETED' ? (
+                      {happyOutcome(item) !== 'SUCCESSFUL' ? (
                         <Button size="sm" variant="outline" className="gap-2" render={<Link href={`/dashboard/happy-calls/entry?id=${item._id}`} />}>
-                          <PhoneCall className="w-3 h-3" /> Log Call
+                          <PhoneCall className="w-3 h-3" /> Write down call
                         </Button>
                       ) : (
                         <span className="text-sm text-muted-foreground">Done</span>

@@ -10,6 +10,7 @@ import {
   useHiGlowServices, useRegistrationServices, useRegistrationStats, Registration, RegistrationFilters,
 } from '@/lib/hooks/useRegistrations';
 import { usePermission } from '@/lib/hooks/useAuth';
+import { AllCustomersLink, PageNote } from '@/components/customer-workspace/PageNote';
 import { ownerGroups } from '@/lib/registrations/callOwner';
 import {
   ALL_CATEGORIES, HELP_NOW_CALL_SERVICES, helpNowCallListPath, higlowCallListPath, registrationListPath, STAGE_BY_SLUG, STAGE_PART_PENDING, STAGE_TITLE, StageSlug,
@@ -264,6 +265,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
       description={STAGE_DESCRIPTION[stageSlug]}
       actions={<RegistrationFilterControls filters={filters} onChange={changeFilters} services={serviceOptions} owners={ownerOptions} />}
     >
+      <PageNote>Website and phone calls by status. To give a call to a technician and follow the visit, use <AllCustomersLink />.</PageNote>
       <div className="space-y-8">
         <RegistrationStatsCards
           stats={stats}

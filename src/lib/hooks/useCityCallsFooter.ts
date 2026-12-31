@@ -37,6 +37,15 @@ export interface FooterSaved extends FooterInput {
   updatedAt: string | null;
 }
 
+/** The saved footer without who saved it, as the server wants it back. */
+export function footerInput(saved: FooterSaved): FooterInput {
+  const input: Partial<FooterSaved> = { ...saved };
+  delete input.saved;
+  delete input.updatedBy;
+  delete input.updatedAt;
+  return input as FooterInput;
+}
+
 const PATH = '/websites/city-calls/footer';
 const KEY = ['city-calls-footer'];
 

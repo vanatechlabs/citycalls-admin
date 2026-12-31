@@ -6,28 +6,100 @@ import Swal from 'sweetalert2';
 import {
   MAX_SEO_FILE_BYTES, RESERVED_SEO_FILES, SEO_FILE_NAME, SeoFile, useDeleteSeoFile, useSaveSeoFile, useSeoFiles,
 } from '@/lib/hooks/useSeoFiles';
+import { WebsiteNotConnected } from '@/components/settings/WebsiteNotConnected';
+import { useMe } from '@/lib/hooks/useAuth';
+import { type SiteSettingsResponse, useSiteSettings, useUpdateSiteSettings } from '@/lib/hooks/useSiteSettings';
 import { WEBSITE_ORIGIN } from '@/lib/hooks/useSeoMeta';
 import { errorMessage } from '@/components/help-now/HelpNowShared';
 import { formatDate } from '@/lib/registrations/format';
 
 const sizeLabel = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
 
+function ScriptsCard() {
+  const settings = useSiteSettings();
+  if (settings.isError) return <p className="border-2 border-gray-200 p-5 text-sm font-semibold text-red-700">Could not load the scripts. Reload the page to try again.</p>;
+  if (!settings.data) return <div className="h-72 animate-pulse bg-gray-100" aria-busy />;
+  return <ScriptsForm key={settings.data.updatedAt ?? 'default'} saved={settings.data} />;
+}
+
+function ScriptsForm({ saved }: { saved: SiteSettingsResponse }) {
+  const update = useUpdateSiteSettings();
+  const isSaving = update.isPending;
+  const canEdit = useMe().data?.role === 'SUPER_ADMIN';
+  const [scripts, setScripts] = useState({ gaMeasurementId: saved.gaMeasurementId, headerScripts: saved.headerScripts, footerScripts: saved.footerScripts });
+
+  const handleSaveScripts = async () => {
+    try {
+      await update.mutateAsync({ ...scripts, gaMeasurementId: scripts.gaMeasurementId.trim().toUpperCase() });
+      void Swal.fire({ icon: 'success', title: 'Saved!', confirmButtonColor: '#3e8914', timer: 1800, showConfirmButton: false });
+    } catch (error) {
+      void Swal.fire({ icon: 'error', title: 'Not saved', text: errorMessage(error), confirmButtonColor: '#3e8914' });
+    }
+  };
+
+  return (
+    <div className="border-2 border-gray-200 bg-white p-5 shadow-lg">
+      <div className="mb-3 flex items-center gap-2">
+        <div className="bg-[#3e8914]/10 p-1.5">
+          <FileCode className="h-3.5 w-3.5 text-[#3e8914]" />
+        </div>
+        <h2 className="text-sm font-semibold text-gray-900">Global Script Configuration</h2>
+      </div>
+
+      <WebsiteNotConnected />
+      <div className="mb-4 space-y-1.5">
+        <label htmlFor="ga-id" className="block text-[11px] font-bold uppercase tracking-tight text-gray-700">Google Analytics ID</label>
+        <input id="ga-id" value={scripts.gaMeasurementId} disabled={!canEdit} onChange={(e) => setScripts((prev) => ({ ...prev, gaMeasurementId: e.target.value }))} placeholder="G-XXXXXXXXXX" className="w-full rounded border-2 border-gray-200 px-3 py-2 font-mono text-xs outline-none focus:border-[#3e8914] disabled:bg-gray-100 sm:w-64" />
+        <p className="text-[10px] italic text-gray-400">Empty: no visitor counting. Do not paste the same Analytics code below as well, or every visit counts twice.</p>
+      </div>
+
+      <div className="mb-4 space-y-1.5">
+        <label className="block text-[11px] font-bold uppercase tracking-tight text-gray-700">Header Scripts (Inside &lt;head&gt;)</label>
+        <p className="mb-1.5 text-[10px] italic text-gray-400">Paste Google Tag Manager or Pixel codes here</p>
+        <textarea
+          value={scripts.headerScripts}
+          onChange={(e) => setScripts((prev) => ({ ...prev, headerScripts: e.target.value }))}
+          placeholder="<!-- Paste <script> tags here -->"
+          spellCheck={false}
+          disabled={!canEdit}
+          className="min-h-[140px] w-full overflow-auto rounded border-2 border-gray-200 bg-[#1e1e1e] p-3 font-mono text-[10px] text-[#d4d4d4] shadow-inner outline-none focus:ring-2 focus:ring-[#3e8914]"
+        />
+      </div>
+
+      <div className="mb-4 space-y-1.5">
+        <label className="block text-[11px] font-bold uppercase tracking-tight text-gray-700">Footer Scripts (Before &lt;/body&gt;)</label>
+        <p className="mb-1.5 text-[10px] italic text-gray-400">Scripts that should load after page content</p>
+        <textarea
+          value={scripts.footerScripts}
+          onChange={(e) => setScripts((prev) => ({ ...prev, footerScripts: e.target.value }))}
+          placeholder="<!-- Paste <script> tags here -->"
+          spellCheck={false}
+          disabled={!canEdit}
+          className="min-h-[140px] w-full overflow-auto rounded border-2 border-gray-200 bg-[#1e1e1e] p-3 font-mono text-[10px] text-[#d4d4d4] shadow-inner outline-none focus:ring-2 focus:ring-[#3e8914]"
+        />
+      </div>
+
+      <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-3">
+        {!canEdit && <span className="text-xs text-gray-500">Only a Super Admin can change these.</span>}
+        <button
+          onClick={() => void handleSaveScripts()}
+          disabled={isSaving || !canEdit}
+          className="flex items-center gap-1.5 bg-[#4B1426] px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-white shadow-lg transition-all hover:bg-[#3a0f1d] hover:shadow-xl disabled:opacity-50"
+        >
+          {isSaving ? <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Save className="h-3.5 w-3.5" />}
+          <span>Save Scripts</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function AdvancedSeoPage() {
-  const [scripts, setScripts] = useState({ headerScripts: '', footerScripts: '' });
-  const [isSaving, setIsSaving] = useState(false);
   // SEO files are saved in the backend and served at citycalls.in/<name>.
   const { data: seoFiles = [], isLoading: filesLoading } = useSeoFiles();
   const saveFile = useSaveSeoFile();
   const deleteFile = useDeleteSeoFile();
   const uploading = saveFile.isPending;
-
-  const handleSaveScripts = () => {
-    setIsSaving(true);
-    setTimeout(() => {
-      setIsSaving(false);
-      void Swal.fire({ icon: 'success', title: 'Saved!', text: 'Global scripts updated successfully', confirmButtonColor: '#3e8914', timer: 1500, showConfirmButton: false });
-    }, 400);
-  };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -101,49 +173,7 @@ export default function AdvancedSeoPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* LEFT: SCRIPT EDITORS */}
         <div className="space-y-5 lg:col-span-2">
-          <div className="border-2 border-gray-200 bg-white p-5 shadow-lg">
-            <div className="mb-3 flex items-center gap-2">
-              <div className="bg-[#3e8914]/10 p-1.5">
-                <FileCode className="h-3.5 w-3.5 text-[#3e8914]" />
-              </div>
-              <h2 className="text-sm font-semibold text-gray-900">Global Script Configuration</h2>
-            </div>
-
-            <div className="mb-4 space-y-1.5">
-              <label className="block text-[11px] font-bold uppercase tracking-tight text-gray-700">Header Scripts (Inside &lt;head&gt;)</label>
-              <p className="mb-1.5 text-[10px] italic text-gray-400">Paste Google Analytics, GTM, or Pixel codes here</p>
-              <textarea
-                value={scripts.headerScripts}
-                onChange={(e) => setScripts((prev) => ({ ...prev, headerScripts: e.target.value }))}
-                placeholder="<!-- Paste <script> tags here -->"
-                spellCheck={false}
-                className="min-h-[140px] w-full overflow-auto rounded border-2 border-gray-200 bg-[#1e1e1e] p-3 font-mono text-[10px] text-[#d4d4d4] shadow-inner outline-none focus:ring-2 focus:ring-[#3e8914]"
-              />
-            </div>
-
-            <div className="mb-4 space-y-1.5">
-              <label className="block text-[11px] font-bold uppercase tracking-tight text-gray-700">Footer Scripts (Before &lt;/body&gt;)</label>
-              <p className="mb-1.5 text-[10px] italic text-gray-400">Scripts that should load after page content</p>
-              <textarea
-                value={scripts.footerScripts}
-                onChange={(e) => setScripts((prev) => ({ ...prev, footerScripts: e.target.value }))}
-                placeholder="<!-- Paste <script> tags here -->"
-                spellCheck={false}
-                className="min-h-[140px] w-full overflow-auto rounded border-2 border-gray-200 bg-[#1e1e1e] p-3 font-mono text-[10px] text-[#d4d4d4] shadow-inner outline-none focus:ring-2 focus:ring-[#3e8914]"
-              />
-            </div>
-
-            <div className="flex justify-end border-t border-gray-100 pt-3">
-              <button
-                onClick={handleSaveScripts}
-                disabled={isSaving}
-                className="flex items-center gap-1.5 bg-[#4B1426] px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-white shadow-lg transition-all hover:bg-[#3a0f1d] hover:shadow-xl disabled:opacity-50"
-              >
-                {isSaving ? <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Save className="h-3.5 w-3.5" />}
-                <span>Save Scripts</span>
-              </button>
-            </div>
-          </div>
+          <ScriptsCard />
         </div>
 
         {/* RIGHT: FILE UPLOADS */}
