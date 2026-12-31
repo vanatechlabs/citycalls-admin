@@ -93,10 +93,10 @@ export function RequestList({ filters, page, pageSize = 20, onPage, emptyText = 
       )}
       <div className={list.isPlaceholderData ? 'opacity-60' : undefined} aria-busy={list.isPlaceholderData}>
         <div className="hidden overflow-x-auto lg:block">
-          <table className="w-full min-w-245 border-collapse text-left text-[11px]">
+          <table className="w-full min-w-220 border-collapse text-left text-[11px]">
             <thead>
               <tr className="bg-[#233D4D] text-[10px] font-bold uppercase tracking-wider text-white">
-                {['S.No', 'Request', ...(hideCustomer ? [] : ['Customer']), 'Service', 'Visit', 'Address', 'Status', 'Technician'].map((h) => <th key={h} className="whitespace-nowrap px-2 py-1.5">{h}</th>)}
+                {['S.No', 'Request', ...(hideCustomer ? [] : ['Customer']), 'Service', 'Visit', 'Address', 'Status', 'Technician'].map((h) => <th key={h} className={`whitespace-nowrap px-2 py-1.5 ${h === 'Address' ? 'hidden 2xl:table-cell' : ''}`}>{h}</th>)}
                 <th className="sticky right-0 bg-[#233D4D] px-2 py-1.5 text-right">Action</th>
               </tr>
             </thead>
@@ -106,16 +106,19 @@ export function RequestList({ filters, page, pageSize = 20, onPage, emptyText = 
                   <td className="px-2 py-1.25 font-bold text-[#3e8914]">{(page - 1) * pageSize + i + 1}</td>
                   <td className="whitespace-nowrap px-2 py-1.25"><button type="button" onClick={() => open(row, 'DETAILS')} className="font-mono text-[10.5px] font-bold text-[#3e8914] hover:underline">{row.number}</button><span className="mt-0.5 block"><Pill tone={SOURCE[row.source].tone}>{row.sourceLabel}</Pill></span></td>
                   {!hideCustomer && (
-                      <td className="max-w-40 px-2 py-1.25">
+                      <td className="max-w-34 px-2 py-1.25 2xl:max-w-40">
                         {row.customer.code
                           ? <Link href={customerProfilePath(row.customer.code)} title={row.customer.name} className="block truncate font-bold capitalize text-[#4B1426] hover:underline">{row.customer.name}</Link>
                           : <span className="block truncate font-bold capitalize text-[#4B1426]" title={row.customer.name}>{row.customer.name}</span>}
                         <span className="block whitespace-nowrap text-[10px] font-semibold text-slate-600">{row.customer.phone}</span>
                       </td>
                   )}
-                  <td className="max-w-40 truncate px-2 py-1.25 font-semibold text-slate-800" title={row.service}>{row.service ?? 'Not chosen'}</td>
+                  <td className="max-w-44 px-2 py-1.25 leading-tight">
+                    <span className="block truncate font-semibold text-slate-800" title={row.service}>{row.service ?? 'Not chosen'}</span>
+                    <span className="mt-0.5 block truncate text-[9.5px] text-slate-500 2xl:hidden" title={placeText(row)}>{placeText(row)}</span>
+                  </td>
                   <td className="whitespace-nowrap px-2 py-1.25 leading-tight text-slate-700">{visitDay(row.scheduled.date)}<span className="block text-[9.5px] text-slate-500">{row.scheduled.slot}</span>{row.scheduled.toConfirm && <ToConfirm />}</td>
-                  <td className="max-w-40 truncate px-2 py-1.25 text-slate-700" title={placeText(row)}>{placeText(row) || '—'}</td>
+                  <td className="hidden max-w-60 truncate px-2 py-1.25 text-slate-700 2xl:table-cell" title={placeText(row)}>{placeText(row) || '—'}</td>
                   <td className="px-2 py-1.25"><Status row={row} /></td>
                   <td className="max-w-36 px-2 py-1.25"><LatestTechnician row={row} />{row.statusGroup === 'UNASSIGNED' && row.autoAssignAt && <AutoTime at={row.autoAssignAt} />}</td>
                   <td className="sticky right-0 bg-white px-2 py-1.25 shadow-[-6px_0_8px_-6px_rgba(35,61,77,0.18)] group-hover:bg-slate-50">

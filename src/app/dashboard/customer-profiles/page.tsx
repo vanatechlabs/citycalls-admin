@@ -487,7 +487,7 @@ function AllCustomers() {
   return (
     <PageShell
       title="All Requests"
-      description="Every request from the websites, the app and the phone in one place. Assign a technician, follow the visit and answer the customer from here."
+      description="Every booking on its own line. Assign a technician and follow the visit from here."
       actions={
         <div className="flex flex-wrap items-center gap-2">
         <Link href="/dashboard/customer-profiles" className="flex items-center gap-1.5 rounded-[6px] border border-[#233D4D] bg-white px-4 py-2 text-xs font-bold text-[#233D4D] hover:bg-slate-50"><ChevronLeft className="h-3.5 w-3.5" /> All Customers</Link>
