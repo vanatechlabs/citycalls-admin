@@ -56,6 +56,9 @@ const SOURCE_STYLE: Record<NonNullable<CustomerRow['source']>['kind'], string> =
 };
 
 const STATUS_FILTERS = (Object.keys(CUSTOMER_STATUS_META) as CustomerStatus[]).map((s) => ({ value: s, label: CUSTOMER_STATUS_META[s].label }));
+// Status pill in the table: brand green, red only for a cancelled call.
+const GREEN_PILL = 'border-[#a5d6a7] bg-[#e8f5e9] text-[#23714a]';
+const statusPill = (s: CustomerStatus) => (s === 'CANCELLED' ? CUSTOMER_STATUS_META.CANCELLED.className : GREEN_PILL);
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 /** Only enquiries so far, no call or job. */
 const enquiryOnly = (c: CustomerRow) => !c.latestCall && !c.latestJob;
@@ -482,7 +485,7 @@ function CustomersView() {
                             disabled={setStatus.isPending}
                             aria-label={`Status of ${c.name}`}
                             title={c.latestCall ? `Latest call ${c.latestCall.registrationNo}` : 'Only enquiries so far'}
-                            className={`h-6.5 cursor-pointer rounded-full border px-2 text-[10.5px] font-bold outline-none ${statusMeta.className}`}
+                            className={`h-6.5 cursor-pointer rounded-full border px-2 text-[10.5px] font-bold outline-none ${statusPill(c.status)}`}
                           >
                             <option value="" disabled>{statusMeta.label}</option>
                             {moves.map((m) => (
@@ -490,7 +493,7 @@ function CustomersView() {
                             ))}
                           </select>
                         ) : (
-                          <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${statusMeta.className}`} title={c.request ? statusWords(c.request) : undefined}>
+                          <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${statusPill(c.status)}`} title={c.request ? statusWords(c.request) : undefined}>
                             {c.latestJob && c.request ? statusWords(c.request) : statusMeta.label}
                           </span>
                         )}
