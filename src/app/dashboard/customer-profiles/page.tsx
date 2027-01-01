@@ -341,7 +341,7 @@ function CustomersView() {
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#e5e7eb] bg-[#f8fafc] px-4 py-2">
+        <div className="flex flex-wrap items-center gap-2 list-filters border-b border-[#c6dea9] bg-gradient-to-r from-[#e2efcf] to-[#eef6e2] px-4 py-2">
           <select
             value={status}
             onChange={(e) => showStatus(e.target.value as CustomerStatus | '')}
@@ -409,7 +409,7 @@ function CustomersView() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-225 border-collapse text-left text-[12px]">
             <thead>
-              <tr className="border-b border-[#e5e7eb] bg-white text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+              <tr className="list-head bg-gradient-to-r from-[#1f3d17] via-[#2a5a17] to-[#2f6b0f] text-[10.5px] font-bold uppercase tracking-wider text-white">
                 {canDelete && (
                   <th className="w-9 px-3 py-2.5">
                     <RowCheck checked={selection.all} indeterminate={selection.some} onChange={selection.toggleAll} label="Select all customers on this page" />
@@ -423,7 +423,7 @@ function CustomersView() {
                 <th className="px-3 py-2.5">Status</th>
                 <th className="px-3 py-2.5">Technician</th>
                 <th className="px-3 py-2.5">Last Activity</th>
-                <th className="sticky right-0 bg-white px-3 py-2.5 text-right">Actions</th>
+                <th className="sticky right-0 bg-[#2f6b0f] px-3 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className={`transition-opacity ${isFetching && !isLoading ? 'opacity-60' : ''}`}>

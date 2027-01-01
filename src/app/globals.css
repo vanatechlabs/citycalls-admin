@@ -506,6 +506,10 @@
 .beauty .bg-\[\#233D4D\] .text-white,
 .beauty .bg-\[\#233D4D\].text-white { color: var(--bt-gold-bright); }
 .beauty .bg-\[\#233D4D\] .text-slate-200 { color: var(--bt-muted); }
+/* Coloured list filters + table header (All Customer List) */
+.beauty .list-filters { background-image: linear-gradient(90deg, #1f190f, #19140c) !important; border-color: #3a2f1c !important; }
+.beauty .list-head { background-image: linear-gradient(90deg, #3a2d17, #4a3a1c) !important; color: var(--bt-gold-bright) !important; }
+.beauty .list-head th.sticky { background-color: #4a3a1c !important; }
 .beauty .bg-\[\#3e8914\]\/10,
 .beauty .bg-\[\#3e8914\]\/5,
 .beauty .bg-\[\#e8f5e9\],
