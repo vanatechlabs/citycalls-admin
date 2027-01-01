@@ -18,8 +18,11 @@ const SOURCES = Object.keys(SOURCE) as RequestSource[];
 const GROUPS = Object.keys(GROUP) as RequestGroup[];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** All Customers → Requests. Filters live in the address bar, so Back and a refresh keep them. */
-export function RequestsPanel() {
+/**
+ * All Bookings (and the older All Customers → Requests address). Filters live in the
+ * address bar, so Back and a refresh keep them; `urlBase` is kept in it too.
+ */
+export function RequestsPanel({ urlBase = { view: 'requests' }, selectable = false }: { urlBase?: Record<string, string>; selectable?: boolean } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -34,17 +37,20 @@ export function RequestsPanel() {
   const [from, setFrom] = useState(day('from'));
   const [to, setTo] = useState(day('to'));
   const [page, setPage] = useState(Math.max(1, Number(params.get('page')) || 1));
+  // (a new call made to be assigned straight away: its Assign opens)
+  const [openKey] = useState(params.get('assign') ?? undefined);
   const [more, setMore] = useState(!!(source || status || category || from || to));
   const q = useDebouncedValue(text.trim(), 350);
   const rangeValid = !from || !to || from <= to;
   const active = [source, status, category, from || to].filter(Boolean).length;
 
   useEffect(() => {
-    const next = new URLSearchParams({ view: 'requests' });
+    const next = new URLSearchParams(urlBase);
     const put = (name: string, value: string) => { if (value) next.set(name, value); };
     put('q', q); put('show', view === 'ALL' ? '' : view); put('source', source); put('status', status); put('category', category); put('from', from); put('to', to);
     if (page > 1) next.set('page', String(page));
     router.replace(`${pathname}?${next}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- urlBase is fixed per page
   }, [q, view, source, status, category, from, to, page, pathname, router]);
 
   /** Every filter starts again at page 1. */
@@ -85,7 +91,7 @@ export function RequestsPanel() {
           {!rangeValid && <p className="text-xs font-semibold text-red-700 sm:col-span-2 xl:col-span-5">The From day must be before the To day.</p>}
         </div>
       )}
-      <RequestList filters={{ ...base, ...(view !== 'ALL' ? { view } : {}) }} page={page} onPage={setPage} />
+      <RequestList filters={{ ...base, ...(view !== 'ALL' ? { view } : {}) }} page={page} onPage={setPage} selectable={selectable} openKey={openKey} />
       </div>
     </div>
   );

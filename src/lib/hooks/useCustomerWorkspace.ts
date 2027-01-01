@@ -134,6 +134,27 @@ export async function refreshRequest(queryClient: QueryClient, key: string) {
   void Promise.all(others.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
 
+/** All Bookings → select → Delete (Super Admin). Jobs with a payment, invoice or estimate are kept. */
+export interface BookingDeleteResult {
+  deleted: number;
+  keptWithMoney: number;
+  notFound: number;
+}
+
+export function useDeleteBookings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (keys: string[]) =>
+      (await apiClient.post<ApiSuccessEnvelope<BookingDeleteResult>>(`${REQUESTS}/bulk-delete`, { keys }, { skipGlobalToast: true })).data.data,
+    onSuccess: () => {
+      for (const queryKey of [workspaceKeys.all, ['customer-profiles'], ['registrations'], ['service-requests']]) void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+}
+
+/** Where a booking's own page is (All Bookings → View). */
+export const bookingPath = (key: string) => `/dashboard/bookings/${encodeURIComponent(key)}`;
+
 export function useRefreshRequest() {
   const queryClient = useQueryClient();
   return useCallback((key: string) => refreshRequest(queryClient, key), [queryClient]);

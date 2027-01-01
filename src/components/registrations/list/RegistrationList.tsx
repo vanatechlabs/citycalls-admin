@@ -265,7 +265,7 @@ export function RegistrationList({ categorySlug, stageSlug, helpNow = false, hig
       description={STAGE_DESCRIPTION[stageSlug]}
       actions={<RegistrationFilterControls filters={filters} onChange={changeFilters} services={serviceOptions} owners={ownerOptions} />}
     >
-      <PageNote>Website and phone calls by status. To give a call to a technician and follow the visit, use <AllCustomersLink />.</PageNote>
+      <PageNote>Website and phone calls by status. To give a call to a technician and follow the visit, use <AllCustomersLink bookings />.</PageNote>
       <div className="space-y-8">
         <RegistrationStatsCards
           stats={stats}

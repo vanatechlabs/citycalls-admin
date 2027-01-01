@@ -43,13 +43,13 @@ export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 // Call lifecycle (same as the backend): every move is made with a note.
-//   New → Active / Pending / Cancelled
+//   New → Active / Pending / Closed / Cancelled
 //   Active ⇄ Pending, either → Closed (work done)
 //   Closed → Reopened → Active / Pending / Closed
 export const REGISTRATION_STATUSES: RegistrationStatus[] = ['NEW', 'ACTIVE', 'PENDING', 'REOPENED', 'CLOSED', 'CANCELLED'];
 
 export const STATUS_TRANSITIONS: Record<RegistrationStatus, MoveStatus[]> = {
-  NEW: ['ACTIVE', 'PENDING', 'CANCELLED'],
+  NEW: ['ACTIVE', 'PENDING', 'CLOSED', 'CANCELLED'],
   ACTIVE: ['PENDING', 'CLOSED'],
   PENDING: ['ACTIVE', 'CLOSED'],
   REOPENED: ['ACTIVE', 'PENDING', 'CLOSED'],
@@ -217,9 +217,11 @@ const PENDING_PARTS_META = {
 export const moveMeta = (move: CallMove) => (move === 'PENDING_PARTS' ? PENDING_PARTS_META : STATUS_META[move]);
 
 // Where a call can go next: its status moves, with Pending Parts beside
-// Pending — and a Pending call can switch between the two.
-export function callMoves(r: { status: RegistrationStatus; partPending?: boolean }): CallMove[] {
-  const moves: CallMove[] = STATUS_TRANSITIONS[r.status].flatMap((s): CallMove[] => (s === 'PENDING' ? ['PENDING', 'PENDING_PARTS'] : [s]));
-  if (r.status === 'PENDING') moves.unshift(r.partPending ? 'PENDING' : 'PENDING_PARTS');
+// Pending — and a Pending call can switch between the two. Pending Parts only
+// for Home Appliance calls (when the call's category is known).
+export function callMoves(r: { status: RegistrationStatus; partPending?: boolean; serviceCategory?: string }): CallMove[] {
+  const parts = r.serviceCategory === undefined || /appliance/i.test(r.serviceCategory);
+  const moves: CallMove[] = STATUS_TRANSITIONS[r.status].flatMap((s): CallMove[] => (s === 'PENDING' ? (parts ? ['PENDING', 'PENDING_PARTS'] : ['PENDING']) : [s]));
+  if (r.status === 'PENDING' && (parts || r.partPending)) moves.unshift(r.partPending ? 'PENDING' : 'PENDING_PARTS');
   return moves;
 }

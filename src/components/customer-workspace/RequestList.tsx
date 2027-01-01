@@ -3,11 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Eye, Hourglass, MapPin, RefreshCw } from 'lucide-react';
+import Swal from 'sweetalert2';
 import { ActionButton, EmptyNote, Pagination, Pill, TableState } from '@/components/admin-kit/AdminKit';
+import { BulkBar, RowCheck, useRowSelection } from '@/components/ui/RowSelection';
+import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
 import { durationText, useNow } from '@/components/dispatch/AutoAssignLine';
 import { HAPPY_OUTCOME, type HappyCallOutcome } from '@/lib/hooks/useHappyCalls';
 import { customerProfilePath } from '@/lib/hooks/useCustomerProfiles';
-import { useRequests, type RequestAction, type RequestFilters, type RequestRow } from '@/lib/hooks/useCustomerWorkspace';
+import { bookingPath, useDeleteBookings, useRequests, type RequestAction, type RequestFilters, type RequestRow } from '@/lib/hooks/useCustomerWorkspace';
 import { apiErrorMessage } from '@/lib/hooks/useStorefront';
 import { LatestRequestButtons, LatestTechnician } from './LatestRequest';
 import { ACTION, RequestSheet, type SheetTarget, type SheetView } from './RequestSheet';
@@ -30,7 +33,7 @@ function RowButtons({ row, open, wide }: { row: RequestRow; open: Open; wide?: b
             icon={<Icon className="h-3.5 w-3.5" />} aria-label={`${label}: ${row.number}, ${row.customer.name}`} onClick={() => open(row, action)}>{label}</ActionButton>
         );
       })}
-      <ActionButton size={wide ? 'md' : 'sm'} tone="outline" icon={<Eye className="h-3.5 w-3.5" />} aria-label={`Open ${row.number}, ${row.customer.name}`} onClick={() => open(row, 'DETAILS')}>Open</ActionButton>
+      <Link href={bookingPath(row.key)} aria-label={`View ${row.number}, ${row.customer.name}`} className="flex items-center justify-center gap-1.5 border-2 border-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-[#233D4D] hover:bg-gray-50"><Eye className="h-3.5 w-3.5" /> View</Link>
     </div>
   );
 }
@@ -72,16 +75,39 @@ const Customer = ({ row }: { row: RequestRow }) => (
   </>
 );
 
-/** Requests as a table on wide screens and as cards on phones. */
-export function RequestList({ filters, page, pageSize = 20, onPage, emptyText = 'No request matches these filters.', hideCustomer }: {
-  filters: RequestFilters; page: number; pageSize?: number; onPage: (page: number) => void; emptyText?: string; hideCustomer?: boolean;
+/** Requests as a table on wide screens and as cards on phones. `selectable`: tick boxes to delete many (Super Admin). */
+export function RequestList({ filters, page, pageSize = 20, onPage, emptyText = 'No request matches these filters.', hideCustomer, selectable, openKey }: {
+  filters: RequestFilters; page: number; pageSize?: number; onPage: (page: number) => void; emptyText?: string; hideCustomer?: boolean; selectable?: boolean;
+  /** A request whose Assign opens as soon as the list does. */
+  openKey?: string;
 }) {
-  const [target, setTarget] = useState<SheetTarget | null>(null);
+  const [target, setTarget] = useState<SheetTarget | null>(openKey ? { key: openKey, view: 'ASSIGN' } : null);
   const list = useRequests({ ...filters, page, limit: pageSize });
   const rows = list.data?.items ?? [];
   const meta = list.data?.meta;
   const open: Open = (row, view) => setTarget({ key: row.key, view, row });
-  const columns = hideCustomer ? 8 : 9;
+  const canDelete = useIsSuperAdmin() && !!selectable;
+  const selection = useRowSelection(rows.map((r) => r.key));
+  const remove = useDeleteBookings();
+  const columns = (hideCustomer ? 8 : 9) + (canDelete ? 1 : 0);
+
+  const deleteSelected = async () => {
+    const picked = rows.filter((r) => selection.selected.has(r.key));
+    const ok = await Swal.fire({
+      title: `Delete ${picked.length} booking${picked.length === 1 ? '' : 's'}?`,
+      html: `<p class="text-[13px] text-gray-600">${picked.slice(0, 6).map((r) => `<b>${r.number}</b> · ${r.customer.name.replace(/[<>&]/g, '')}`).join('<br>')}${picked.length > 6 ? `<br>…and ${picked.length - 6} more` : ''}</p><p class="mt-2 text-[12px] text-gray-500">A job that has a payment, invoice or estimate is kept. This cannot be undone.</p>`,
+      icon: 'warning', showCancelButton: true, confirmButtonText: 'Yes, delete', confirmButtonColor: '#dc2626', cancelButtonColor: '#6B7280',
+    });
+    if (!ok.isConfirmed) return;
+    try {
+      const result = await remove.mutateAsync(picked.map((r) => r.key));
+      selection.clear();
+      const kept = result.keptWithMoney ? ` ${result.keptWithMoney} kept (payment, invoice or estimate).` : '';
+      void Swal.fire({ icon: result.deleted ? 'success' : 'info', title: `${result.deleted} deleted`, text: kept.trim() || undefined, confirmButtonColor: '#3e8914' });
+    } catch (error) {
+      void Swal.fire({ icon: 'error', title: 'Could not delete', text: apiErrorMessage(error, 'Please try again.'), confirmButtonColor: '#3e8914' });
+    }
+  };
 
   return (
     <>
@@ -91,18 +117,21 @@ export function RequestList({ filters, page, pageSize = 20, onPage, emptyText = 
           <ActionButton size="sm" tone="outline" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={list.isFetching} onClick={() => void list.refetch()}>Try again</ActionButton>
         </div>
       )}
+      {canDelete && <BulkBar count={selection.selected.size} noun="booking" busy={remove.isPending} onDelete={() => void deleteSelected()} onClear={selection.clear} />}
       <div className={list.isPlaceholderData ? 'opacity-60' : undefined} aria-busy={list.isPlaceholderData}>
         <div className="hidden overflow-x-auto lg:block">
           <table className="w-full min-w-220 border-collapse text-left text-[11px]">
             <thead>
               <tr className="bg-[#233D4D] text-[10px] font-bold uppercase tracking-wider text-white">
+                {canDelete && <th className="w-8 px-2 py-1.5"><RowCheck checked={selection.all} indeterminate={selection.some} onChange={selection.toggleAll} label="Select all bookings on this page" /></th>}
                 {['S.No', 'Request', ...(hideCustomer ? [] : ['Customer']), 'Service', 'Visit', 'Address', 'Status', 'Technician'].map((h) => <th key={h} className={`whitespace-nowrap px-2 py-1.5 ${h === 'Address' ? 'hidden 2xl:table-cell' : ''}`}>{h}</th>)}
                 <th className="sticky right-0 bg-[#233D4D] px-2 py-1.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {rows.map((row, i) => (
-                <tr key={row.key} className="group transition hover:bg-slate-50">
+                <tr key={row.key} className={`group transition hover:bg-slate-50 ${selection.selected.has(row.key) ? 'bg-red-50/60' : ''}`}>
+                  {canDelete && <td className="px-2 py-1.25"><RowCheck checked={selection.selected.has(row.key)} onChange={() => selection.toggle(row.key)} label={`Select ${row.number}`} /></td>}
                   <td className="px-2 py-1.25 font-bold text-[#3e8914]">{(page - 1) * pageSize + i + 1}</td>
                   <td className="whitespace-nowrap px-2 py-1.25"><button type="button" onClick={() => open(row, 'DETAILS')} className="font-mono text-[10.5px] font-bold text-[#3e8914] hover:underline">{row.number}</button><span className="mt-0.5 block"><Pill tone={SOURCE[row.source].tone}>{row.sourceLabel}</Pill></span></td>
                   {!hideCustomer && (
@@ -124,7 +153,7 @@ export function RequestList({ filters, page, pageSize = 20, onPage, emptyText = 
                   <td className="sticky right-0 bg-white px-2 py-1.25 shadow-[-6px_0_8px_-6px_rgba(35,61,77,0.18)] group-hover:bg-slate-50">
                     <div className="flex items-center justify-end gap-1.5">
                       <LatestRequestButtons row={row} onOpen={open} />
-                      <button type="button" title="Open request" aria-label={`Open ${row.number}, ${row.customer.name}`} onClick={() => open(row, 'DETAILS')} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20"><Eye className="h-3 w-3" /></button>
+                      <Link href={bookingPath(row.key)} title="View booking" aria-label={`View ${row.number}, ${row.customer.name}`} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border border-blue-400/30 bg-blue-500/10 text-blue-600 hover:bg-blue-500/20"><Eye className="h-3 w-3" /></Link>
                     </div>
                   </td>
                 </tr>
@@ -137,9 +166,10 @@ export function RequestList({ filters, page, pageSize = 20, onPage, emptyText = 
           {list.isLoading && Array.from({ length: 3 }, (_, i) => <div key={i} className="h-40 animate-pulse bg-gray-100" />)}
           {!list.isLoading && !list.isError && rows.length === 0 && <EmptyNote title={emptyText} />}
           {rows.map((row) => (
-            <article key={row.key} className="space-y-3 border-2 border-gray-200 bg-white p-3 text-sm">
+            <article key={row.key} className={`space-y-3 border-2 bg-white p-3 text-sm ${selection.selected.has(row.key) ? 'border-red-300' : 'border-gray-200'}`}>
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                {canDelete && <RowCheck checked={selection.selected.has(row.key)} onChange={() => selection.toggle(row.key)} label={`Select ${row.number}`} />}
+                <div className="min-w-0 flex-1">
                   {!hideCustomer && <Customer row={row} />}
                   <span className="block font-mono text-xs font-bold text-gray-500">{row.number}</span>
                 </div>

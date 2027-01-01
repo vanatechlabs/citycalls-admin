@@ -10,11 +10,13 @@ import { useCustomerProfile } from '@/lib/hooks/useCustomerProfiles';
 // `?enquiryId=…` (Call Enquiry List → "Move to Service Call") opens the form
 // with that enquiry's name, mobile, service and source filled in.
 // `?customer=CC-000123` (customer profile → New Service Call) fills in that
-// customer's contact details and latest address.
+// customer's contact details and latest address. `&then=assign` (All Customer
+// List → Assign on an open enquiry): once saved, the call's Assign opens.
 function NewRegistrationInner() {
   const params = useSearchParams();
   const enquiryId = params.get('enquiryId');
   const customerCode = enquiryId ? null : params.get('customer');
+  const thenAssign = params.get('then') === 'assign';
   const { data: enquiry, isLoading, isError } = useCallEnquiry(enquiryId);
   const { data: profile, isLoading: customerLoading, isError: customerError } = useCustomerProfile(customerCode);
   const customer = profile?.customer;
@@ -24,7 +26,7 @@ function NewRegistrationInner() {
   else if (enquiryId && (isError || !enquiry)) body = <p className="py-16 text-center text-sm font-bold text-red-600">Enquiry not found.</p>;
   else if (customerCode && customerLoading) body = <p className="py-16 text-center text-sm text-[#6c7587]">Loading customer...</p>;
   else if (customerCode && (customerError || !customer)) body = <p className="py-16 text-center text-sm font-bold text-red-600">Customer not found.</p>;
-  else body = <RegistrationForm key={enquiry?._id ?? customer?.customerCode ?? 'new'} enquiry={enquiry} customer={customer} />;
+  else body = <RegistrationForm key={enquiry?._id ?? customer?.customerCode ?? 'new'} enquiry={enquiry} customer={customer} thenAssign={thenAssign} />;
 
   return (
     <PageShell

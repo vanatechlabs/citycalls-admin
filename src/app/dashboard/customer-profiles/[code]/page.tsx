@@ -1,10 +1,10 @@
 'use client';
 
-import { use, useState } from 'react';
+import { Suspense, use, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  ArrowLeft, CalendarRange, Loader2, Mail, NotebookPen, MapPin, Phone, PhoneIncoming, Printer, UserRound, Wrench,
+  ArrowLeft, CalendarRange, History, Loader2, Mail, NotebookPen, MapPin, Phone, PhoneIncoming, Printer, UserRound, Wrench,
 } from 'lucide-react';
 
 import { DetailTable, SectionHeading, Td, Th } from '@/components/registrations/overview/DetailTable';
@@ -132,6 +132,17 @@ function ProfileView({ profile }: { profile: CustomerProfile }) {
   const { customer: c, stats } = profile;
   const kind = CUSTOMER_KIND_META[profile.kind];
   const enquiryHref = `/dashboard/call-enquiries/add?${new URLSearchParams({ phone: c.phone, name: c.name })}`;
+  const latestAddress = profile.addresses[0];
+  // Profile or Full Flow & History; kept in the address so Back and a refresh keep it.
+  const params = useSearchParams();
+  const [tab, setTab] = useState<'profile' | 'flow'>(params.get('tab') === 'flow' ? 'flow' : 'profile');
+  const showTab = (next: 'profile' | 'flow') => {
+    setTab(next);
+    const query = new URLSearchParams(params.toString());
+    if (next === 'flow') query.set('tab', 'flow');
+    else query.delete('tab');
+    router.replace(query.size ? `?${query}` : window.location.pathname, { scroll: false });
+  };
 
   return (
     <div className="-ml-3 -mt-3 min-h-[calc(100vh-100px)] w-[calc(100%+12px)] bg-slate-50 p-5 pb-10 print:m-0 print:w-full print:bg-white print:p-0">
@@ -143,7 +154,7 @@ function ProfileView({ profile }: { profile: CustomerProfile }) {
           </button>
           <span className="truncate">
             <Link href="/dashboard" className="hover:underline">Dashboard</Link> /{' '}
-            <Link href="/dashboard/customer-profiles" className="hover:underline">All Customers</Link> / <span className="capitalize">{c.name}</span>
+            <Link href="/dashboard/customer-profiles" className="hover:underline">All Customer List</Link> / <span className="capitalize">{c.name}</span>
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -167,7 +178,30 @@ function ProfileView({ profile }: { profile: CustomerProfile }) {
       </div>
 
       <div className="space-y-5 border-2 border-gray-200 bg-white p-5 shadow-sm">
-        <SectionHeading action={<Pill className={kind.className}>{kind.label} customer</Pill>}>Customer Overview</SectionHeading>
+        <SectionHeading
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill className={kind.className}>{kind.label} customer</Pill>
+              {/* Profile first; the whole flow one click away */}
+              <div role="tablist" aria-label="Customer view" className="flex rounded-[8px] border border-slate-200 bg-slate-50 p-0.5 print:hidden">
+                {([['profile', 'Profile', UserRound], ['flow', 'Full Flow & History', History]] as const).map(([value, label, Icon]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === value}
+                    onClick={() => showTab(value)}
+                    className={`flex items-center gap-1.5 rounded-[6px] px-3 py-1 text-[11.5px] font-bold transition-colors ${tab === value ? 'bg-[#23471d] text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900'}`}
+                  >
+                    <Icon className="h-3.5 w-3.5" /> {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          }
+        >
+          Customer Overview
+        </SectionHeading>
 
         {/* Who they are */}
         <div className="flex flex-col gap-4 border-2 border-emerald-200 bg-[#f0fdf4] p-4 md:flex-row md:items-center md:justify-between">
@@ -186,6 +220,14 @@ function ProfileView({ profile }: { profile: CustomerProfile }) {
                 {c.email && <a href={`mailto:${c.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail className="h-3 w-3 text-[#3e8914]" /> {c.email}</a>}
                 {c.city && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3 text-[#3e8914]" /> {[c.city, c.state].filter(Boolean).join(', ')}</span>}
               </p>
+              {latestAddress && (
+                <p className="mt-1 max-w-2xl text-[11.5px] text-slate-600">
+                  <b className="text-slate-700">Address:</b> {[latestAddress.address, latestAddress.city, latestAddress.state].filter(Boolean).join(', ')}{latestAddress.pincode ? ` – ${latestAddress.pincode}` : ''}
+                </p>
+              )}
+              <p className="mt-1 text-[11.5px] font-semibold text-emerald-900">
+                {stats.services} service{stats.services === 1 ? '' : 's'} · {stats.completed} completed · {stats.open} open{stats.reopens ? ` · ${stats.reopens} reopened` : ''} · {stats.callEnquiries + stats.websiteEnquiries} enquir{stats.callEnquiries + stats.websiteEnquiries === 1 ? 'y' : 'ies'}
+              </p>
             </div>
           </div>
           <div className="text-[11px] font-medium text-emerald-900 md:text-right">
@@ -194,9 +236,10 @@ function ProfileView({ profile }: { profile: CustomerProfile }) {
           </div>
         </div>
 
+        {tab === 'profile' ? (
+          <>
         <div className="flex flex-wrap gap-2 print:hidden"><ContactLinks phone={c.phone} name={c.name} /></div>
         <PossibleDuplicates code={c.customerCode} />
-        <RequestsAndHistory code={c.customerCode} />
 
         {/* Numbers */}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8">
@@ -262,6 +305,36 @@ function ProfileView({ profile }: { profile: CustomerProfile }) {
           </div>
         </div>
 
+        {/* Contact & addresses */}
+        <div>
+          <SectionHeading>Contact &amp; Addresses</SectionHeading>
+          <DetailTable>
+            <tr>
+              <Th>Mobile Number</Th>
+              <Td className="font-semibold">{c.phone}{c.altPhone && <span className="ml-1 text-[11px] font-medium text-slate-500">(Alt: {c.altPhone})</span>}</Td>
+              <Th>Email Address</Th>
+              <Td>{c.email}</Td>
+            </tr>
+            {profile.addresses.length === 0 ? (
+              <tr><Th>Address</Th><Td colSpan={3} /></tr>
+            ) : (
+              profile.addresses.map((a, i) => (
+                <tr key={`${a.address}-${a.pincode}`}>
+                  <Th>{i === 0 ? 'Latest Address' : `Address ${i + 1}`}</Th>
+                  <Td colSpan={3}>
+                    {a.address}, {a.city}, {a.state} – {a.pincode}
+                    <span className="ml-2 text-[11px] text-slate-500">used {a.times}× · last {formatDate(a.lastUsedAt)}</span>
+                  </Td>
+                </tr>
+              ))
+            )}
+          </DetailTable>
+        </div>
+          </>
+        ) : (
+          <>
+        {/* Everything that happened, in order: requests, notes, calls and enquiries */}
+        <RequestsAndHistory code={c.customerCode} />
         {/* Every service call */}
         <div>
           <SectionHeading>Service History ({profile.services.length})</SectionHeading>
@@ -336,31 +409,8 @@ function ProfileView({ profile }: { profile: CustomerProfile }) {
           </Panel>
         </div>
 
-        {/* Contact & addresses */}
-        <div>
-          <SectionHeading>Contact &amp; Addresses</SectionHeading>
-          <DetailTable>
-            <tr>
-              <Th>Mobile Number</Th>
-              <Td className="font-semibold">{c.phone}{c.altPhone && <span className="ml-1 text-[11px] font-medium text-slate-500">(Alt: {c.altPhone})</span>}</Td>
-              <Th>Email Address</Th>
-              <Td>{c.email}</Td>
-            </tr>
-            {profile.addresses.length === 0 ? (
-              <tr><Th>Address</Th><Td colSpan={3} /></tr>
-            ) : (
-              profile.addresses.map((a, i) => (
-                <tr key={`${a.address}-${a.pincode}`}>
-                  <Th>{i === 0 ? 'Latest Address' : `Address ${i + 1}`}</Th>
-                  <Td colSpan={3}>
-                    {a.address}, {a.city}, {a.state} – {a.pincode}
-                    <span className="ml-2 text-[11px] text-slate-500">used {a.times}× · last {formatDate(a.lastUsedAt)}</span>
-                  </Td>
-                </tr>
-              ))
-            )}
-          </DetailTable>
-        </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -378,9 +428,10 @@ export default function CustomerProfilePage({ params }: { params: Promise<{ code
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
         <p className="text-sm font-bold text-red-600">Customer “{key}” not found.</p>
-        <Link href="/dashboard/customer-profiles" className="bg-[#3e8914] px-4 py-2 text-xs font-bold text-white hover:bg-[#347311]">All Customers</Link>
+        <Link href="/dashboard/customer-profiles" className="bg-[#3e8914] px-4 py-2 text-xs font-bold text-white hover:bg-[#347311]">All Customer List</Link>
       </div>
     );
   }
-  return <ProfileView profile={profile} />;
+  // (the tab lives in the address: useSearchParams needs a Suspense boundary)
+  return <Suspense fallback={null}><ProfileView profile={profile} /></Suspense>;
 }

@@ -79,7 +79,8 @@ export interface RegistrationCustomerPrefill {
 // `enquiry`: a call enquiry being moved to a Service Call — its name, mobile,
 // service and source start filled in, and it's marked Converted once saved.
 // `customer`: a returning customer — their contact details and last address start filled in.
-export function RegistrationForm({ registration, enquiry, customer }: { registration?: Registration; enquiry?: CallEnquiry; customer?: RegistrationCustomerPrefill }) {
+// thenAssign: after a new call is saved, go to All Bookings with its Assign open.
+export function RegistrationForm({ registration, enquiry, customer, thenAssign = false }: { registration?: Registration; enquiry?: CallEnquiry; customer?: RegistrationCustomerPrefill; thenAssign?: boolean }) {
   const router = useRouter();
   const mode = registration ? 'edit' : 'create';
 
@@ -288,6 +289,11 @@ export function RegistrationForm({ registration, enquiry, customer }: { registra
     }
 
     const many = done.length > 1;
+    if (thenAssign && !many) {
+      void Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Call ${first.registrationNo} created — choose who should go`, timer: 2500, showConfirmButton: false });
+      router.push(`/dashboard/bookings?assign=${encodeURIComponent(`registration:${first._id}`)}`);
+      return;
+    }
     const result = await Swal.fire({
       icon: photoFailed ? 'warning' : 'success',
       title: many ? `${done.length} registrations created` : 'Registration created',

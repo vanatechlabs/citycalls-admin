@@ -1,5 +1,7 @@
 'use client';
 
+import { tintVars } from '@/lib/tintCard';
+
 import { useMemo, useState } from 'react';
 import type { AxiosError } from 'axios';
 import {
@@ -329,8 +331,8 @@ export function TestimonialsManager() {
           return (
             <div
               key={item.title}
-              className="relative flex h-[90px] flex-col overflow-hidden rounded-[10px] border bg-white p-2 transition-all hover:translate-y-[-1px]"
-              style={{ background: item.gradient, borderColor: item.borderColor, boxShadow: 'rgba(0, 0, 0, 0.02) 0px 1px 3px 0px, rgba(27, 31, 35, 0.15) 0px 0px 0px 1px' }}
+              className="tint-card relative flex h-[90px] flex-col overflow-hidden rounded-[10px] border bg-white p-2 transition-all hover:translate-y-[-1px]"
+              style={{ ...tintVars(item.borderColor, item.numColor), background: item.gradient, borderColor: item.borderColor, boxShadow: 'rgba(0, 0, 0, 0.02) 0px 1px 3px 0px, rgba(27, 31, 35, 0.15) 0px 0px 0px 1px' }}
             >
               <div className="flex items-start gap-1.5">
                 <div className={`grid h-[28px] w-[28px] shrink-0 place-items-center rounded-full bg-white/80 shadow-xs ring-1 ${toneClass[item.tone]}`}>
@@ -339,7 +341,7 @@ export function TestimonialsManager() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[11px] font-semibold tracking-[0.01em] text-slate-900">{item.title}</p>
                   <div className="mt-1 flex items-end gap-1">
-                    <span className="text-[19px] font-semibold leading-none tracking-[-0.04em]" style={{ color: item.numColor }}>{item.value}</span>
+                    <span className="tint-num text-[19px] font-semibold leading-none tracking-[-0.04em]" style={{ color: item.numColor }}>{item.value}</span>
                     {item.suffix && <span className="mb-0.5 text-[11px] font-bold text-slate-500">{item.suffix}</span>}
                   </div>
                 </div>

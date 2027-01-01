@@ -1,5 +1,7 @@
 'use client';
 
+import { tintVars } from '@/lib/tintCard';
+
 import { useMemo, useState } from 'react';
 import {
   ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Copy, Download, Eye, Inbox, Mail, MessageCircle,
@@ -390,8 +392,9 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
             return (
               <div
                 key={item.title}
-                className="relative flex h-21.5 flex-col overflow-hidden rounded-[10px] border bg-white p-2 transition-all hover:-translate-y-px"
+                className="tint-card relative flex h-21.5 flex-col overflow-hidden rounded-[10px] border bg-white p-2 transition-all hover:-translate-y-px"
                 style={{
+                  ...tintVars(item.borderColor, item.numColor),
                   background: item.gradient,
                   borderColor: item.borderColor,
                   boxShadow: 'rgba(0, 0, 0, 0.02) 0px 1px 3px 0px, rgba(27, 31, 35, 0.15) 0px 0px 0px 1px',
@@ -403,7 +406,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[11px] font-semibold tracking-[0.01em] text-slate-900">{item.title}</p>
-                    <span className="mt-1 block text-[18px] font-semibold leading-none tracking-[-0.04em]" style={{ color: item.numColor }}>
+                    <span className="tint-num mt-1 block text-[18px] font-semibold leading-none tracking-[-0.04em]" style={{ color: item.numColor }}>
                       {item.value}
                     </span>
                   </div>

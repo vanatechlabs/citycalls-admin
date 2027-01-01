@@ -30,7 +30,6 @@ import {
   Building2,
   Network,
   Users2,
-  UserSquare2,
   Wrench,
   Tags,
   Phone,
@@ -171,7 +170,9 @@ export function childMenuKey(group: string, child: { title: string; accessKey?: 
 // (Employees / Availability / Vendors left Workforce, Teams left
 // Organization — all now live under Vendor App; the Blog Section menus are
 // now the Blogs and Locations dropdowns of Website Section).
-const MOVED_MENUS: Record<string, string> = {
+const MOVED_MENUS: Record<string, string | string[]> = {
+  // All Customers (with its Requests view) became All Customer List + All Bookings.
+  'Customer Section::All Customers': ['Customer Section::All Customer List', 'Customer Section::All Bookings'],
   'Workforce::Employees': 'Vendor App::Employees',
   'Workforce::Availability': 'Vendor App::Availability',
   'Workforce::Vendors': 'Vendor App::Vendors',
@@ -188,7 +189,7 @@ const MOVED_MENUS: Record<string, string> = {
 /** A saved Menu Access list as a set, with moved menus under their new key. */
 export function menuAccessSet(list: string[]): Set<string> {
   const set = new Set(list);
-  for (const [old, now] of Object.entries(MOVED_MENUS)) if (set.has(old)) set.add(now);
+  for (const [old, now] of Object.entries(MOVED_MENUS)) if (set.has(old)) for (const key of [now].flat()) set.add(key);
   return set;
 }
 
@@ -300,7 +301,7 @@ export const navItems: { group: string; items: NavItem[] }[] = [
       },
       {
         // The Help Now site (helpnow.citycalls.in), now called ClapPro.
-        title: 'ClapPro',
+        title: 'ClapPro Web',
         icon: HelpCircle,
         module: 'marketing',
         childAccess: true,
@@ -319,7 +320,7 @@ export const navItems: { group: string; items: NavItem[] }[] = [
       },
       {
         // The whole HiGlow website (higlow.in), one editor per section.
-        title: 'HiGlow',
+        title: 'HiGlow Web',
         icon: Sparkles,
         module: 'marketing',
         childAccess: true,
@@ -354,40 +355,6 @@ export const navItems: { group: string; items: NavItem[] }[] = [
           { title: 'Sub Location Page List', url: '/dashboard/sub-location-pages/list', module: 'marketing' },
         ],
       },
-    ],
-  },
-  {
-    group: 'Customer App',
-    items: [
-      { title: 'App Themes', url: '/dashboard/customer-app/themes', icon: Palette, module: 'marketing' },
-      { title: 'App Storefront', url: '/dashboard/customer-app/storefront', icon: LayoutTemplate, module: 'marketing' },
-      { title: 'App Tips', url: '/dashboard/customer-app/tips', icon: Lightbulb, module: 'marketing' },
-      { title: 'App Updates', url: '/dashboard/customer-app/updates', icon: CloudDownload, module: 'config', action: 'manageSettings' },
-      { title: 'App Payments', url: '/dashboard/customer-app/payments', icon: CreditCard, module: 'finance' },
-      { title: 'Home Banner', url: '/dashboard/customer-app/home-banner', icon: Smartphone, module: 'marketing' },
-      { title: 'HiGlow Banner', url: '/dashboard/customer-app/salon-banner', icon: Sparkles, module: 'marketing' },
-      { title: 'ClapPro Banner', url: '/dashboard/customer-app/helpnow-banner', icon: HelpCircle, module: 'marketing' },
-    ],
-  },
-  {
-    // The whole field force on the CityCalls Field app: our own employees,
-    // partner vendors, and teams that mix both (any of them can be given a
-    // job), plus who joins, KYC, who is out now, coverage, payouts and how
-    // the app looks and behaves.
-    group: 'Vendor App',
-    items: [
-      { title: 'Employees', url: '/dashboard/employees', icon: Briefcase, module: 'employees' },
-      { title: 'Availability', url: '/dashboard/employees/availability', icon: CalendarDays, module: 'employees' },
-      { title: 'Vendors', url: '/dashboard/vendors', icon: Store, module: 'vendors' },
-      { title: 'Teams', url: '/dashboard/organization/teams', icon: Users2, module: 'organization' },
-      { title: 'Live Technicians', url: '/dashboard/vendor-app/live', icon: Radar, module: 'serviceRequests', action: 'assign' },
-      { title: 'Partner Requests', url: '/dashboard/vendor-app/signups', icon: UserPlus, module: 'vendors', action: 'create' },
-      { title: 'KYC Review', url: '/dashboard/vendor-app/kyc', icon: ShieldCheck, module: 'vendors', action: 'edit' },
-      { title: 'Coverage Map', url: '/dashboard/vendor-app/coverage', icon: MapIcon, module: 'vendors' },
-      { title: 'Payouts', url: '/dashboard/vendor-app/payouts', icon: Wallet, module: 'vendors', action: 'viewFinancial' },
-      { title: 'App Themes', url: '/dashboard/vendor-app/themes', icon: Palette, module: 'vendors', action: 'edit' },
-      { title: 'App Updates', url: '/dashboard/vendor-app/updates', icon: CloudDownload, module: 'config', action: 'manageSettings' },
-      { title: 'App Settings', url: '/dashboard/vendor-app/settings', icon: SlidersHorizontal, module: 'vendors', action: 'edit' },
     ],
   },
   {
@@ -427,6 +394,40 @@ export const navItems: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
+    group: 'Customer App',
+    items: [
+      { title: 'App Themes', url: '/dashboard/customer-app/themes', icon: Palette, module: 'marketing' },
+      { title: 'App Storefront', url: '/dashboard/customer-app/storefront', icon: LayoutTemplate, module: 'marketing' },
+      { title: 'App Tips', url: '/dashboard/customer-app/tips', icon: Lightbulb, module: 'marketing' },
+      { title: 'App Updates', url: '/dashboard/customer-app/updates', icon: CloudDownload, module: 'config', action: 'manageSettings' },
+      { title: 'App Payments', url: '/dashboard/customer-app/payments', icon: CreditCard, module: 'finance' },
+      { title: 'Home Banner', url: '/dashboard/customer-app/home-banner', icon: Smartphone, module: 'marketing' },
+      { title: 'HiGlow Banner', url: '/dashboard/customer-app/salon-banner', icon: Sparkles, module: 'marketing' },
+      { title: 'ClapPro Banner', url: '/dashboard/customer-app/helpnow-banner', icon: HelpCircle, module: 'marketing' },
+    ],
+  },
+  {
+    // The whole field force on the CityCalls Field app: our own employees,
+    // partner vendors, and teams that mix both (any of them can be given a
+    // job), plus who joins, KYC, who is out now, coverage, payouts and how
+    // the app looks and behaves.
+    group: 'Vendor App',
+    items: [
+      { title: 'Employees', url: '/dashboard/employees', icon: Briefcase, module: 'employees' },
+      { title: 'Availability', url: '/dashboard/employees/availability', icon: CalendarDays, module: 'employees' },
+      { title: 'Vendors', url: '/dashboard/vendors', icon: Store, module: 'vendors' },
+      { title: 'Teams', url: '/dashboard/organization/teams', icon: Users2, module: 'organization' },
+      { title: 'Live Technicians', url: '/dashboard/vendor-app/live', icon: Radar, module: 'serviceRequests', action: 'assign' },
+      { title: 'Partner Requests', url: '/dashboard/vendor-app/signups', icon: UserPlus, module: 'vendors', action: 'create' },
+      { title: 'KYC Review', url: '/dashboard/vendor-app/kyc', icon: ShieldCheck, module: 'vendors', action: 'edit' },
+      { title: 'Coverage Map', url: '/dashboard/vendor-app/coverage', icon: MapIcon, module: 'vendors' },
+      { title: 'Payouts', url: '/dashboard/vendor-app/payouts', icon: Wallet, module: 'vendors', action: 'viewFinancial' },
+      { title: 'App Themes', url: '/dashboard/vendor-app/themes', icon: Palette, module: 'vendors', action: 'edit' },
+      { title: 'App Updates', url: '/dashboard/vendor-app/updates', icon: CloudDownload, module: 'config', action: 'manageSettings' },
+      { title: 'App Settings', url: '/dashboard/vendor-app/settings', icon: SlidersHorizontal, module: 'vendors', action: 'edit' },
+    ],
+  },
+  {
     group: 'Service Call Section',
     items: [
       { title: 'Add New Call', url: '/dashboard/registrations/new', icon: ClipboardPlus, module: 'customers', action: 'create' },
@@ -453,11 +454,13 @@ export const navItems: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
-    // One profile per mobile number across Service Calls and enquiries
-    // (also opened from the top-bar customer search).
+    // All Customer List: one profile per customer — website, app and phone
+    // (also opened from the top-bar search). All Bookings: every booking from
+    // the websites, the app and the phone, with assigning and tracking.
     group: 'Customer Section',
     items: [
-      { title: 'All Customers', url: '/dashboard/customer-profiles', icon: UsersRound, module: 'customers' },
+      { title: 'All Customer List', url: '/dashboard/customer-profiles', icon: UsersRound, module: 'customers' },
+      { title: 'All Bookings', url: '/dashboard/bookings', icon: CalendarCheck2, module: 'customers' },
     ],
   },
   {
@@ -483,7 +486,6 @@ export const navItems: { group: string; items: NavItem[] }[] = [
   {
     group: 'Customers',
     items: [
-      { title: 'Customer List', url: '/dashboard/customers', icon: UserSquare2, module: 'customers' },
       { title: 'Duplicate Review', url: '/dashboard/customers/duplicate-review', icon: Users2, module: 'customers' },
     ],
   },

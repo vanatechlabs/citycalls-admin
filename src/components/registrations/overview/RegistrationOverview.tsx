@@ -89,7 +89,8 @@ function PaymentDetails({ payment: p }: { payment: RegistrationPayment }) {
   );
 }
 
-export function RegistrationOverview({ registration: r }: { registration: Registration }) {
+// back: where Back and the breadcrumb go instead of the call's own list (e.g. All Bookings).
+export function RegistrationOverview({ registration: r, back }: { registration: Registration; back?: { href: string; label: string } }) {
   const router = useRouter();
   const { changeStatus, isPending } = useStageTransition();
   const { mutate: markViewed } = useMarkRegistrationViewed();
@@ -106,7 +107,8 @@ export function RegistrationOverview({ registration: r }: { registration: Regist
   // the website (not edited here).
   const higlow = isHiGlowCall(r);
   const helpNow = isHelpNowCall(r) || higlow;
-  const listPath = callListPathFor(r, categorySlug);
+  const listPath = back?.href ?? callListPathFor(r, categorySlug);
+  const listTitle = back?.label ?? stage.listTitle;
 
   return (
     <div className="-ml-3 -mt-3 min-h-[calc(100vh-100px)] w-[calc(100%+12px)] bg-slate-50 p-5 pb-10 print:m-0 print:w-full print:bg-white print:p-0">
@@ -118,7 +120,7 @@ export function RegistrationOverview({ registration: r }: { registration: Regist
           </button>
           <span>
             <Link href="/dashboard" className="hover:underline">Dashboard</Link> /{' '}
-            <Link href={listPath} className="hover:underline">{stage.listTitle}</Link> / {r.fullName}
+            <Link href={listPath} className="hover:underline">{listTitle}</Link> / {r.fullName}
           </span>
         </div>
         <div className="flex items-center gap-2.5">

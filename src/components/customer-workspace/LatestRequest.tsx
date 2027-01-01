@@ -1,5 +1,6 @@
 'use client';
 
+import { HardHat, Repeat2, type LucideIcon } from 'lucide-react';
 import type { RequestRow } from '@/lib/hooks/useCustomerWorkspace';
 import { ACTION, type SheetView } from './RequestSheet';
 import { technicianOf } from './requestText';
@@ -31,10 +32,25 @@ const LOOK = {
   HAPPY_CALL: 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100',
 } as const;
 
-export function LatestRequestButtons({ row, onOpen }: { row?: RequestRow | null; onOpen: (row: RequestRow, view: SheetView) => void }) {
+// Icon-only buttons (All Customer List): Assign is a hard hat — a technician — so it reads at a glance.
+const ICONS: Partial<Record<keyof typeof LOOK, LucideIcon>> = { ASSIGN: HardHat, REASSIGN: Repeat2 };
+const WORDS: Partial<Record<keyof typeof LOOK, string>> = { ASSIGN: 'Assign technician', REASSIGN: 'Give to another technician', TRACK: 'Track the visit' };
+
+export function LatestRequestButtons({ row, onOpen, iconOnly = false }: { row?: RequestRow | null; onOpen: (row: RequestRow, view: SheetView) => void; iconOnly?: boolean }) {
   if (!row) return null;
   return (Object.keys(LOOK) as (keyof typeof LOOK)[]).filter((action) => row.actions.includes(action)).map((action) => {
-    const { label, icon: Icon } = ACTION[action];
+    const { label, icon } = ACTION[action];
+    if (iconOnly) {
+      const Icon = ICONS[action] ?? icon;
+      const words = WORDS[action] ?? label;
+      return (
+        <button key={action} type="button" title={`${words}: ${row.number}`} aria-label={`${words}: ${row.number}, ${row.customer.name}`} onClick={() => onOpen(row, action)}
+          className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] border shadow-xs transition-all hover:scale-105 active:scale-95 ${LOOK[action]}`}>
+          <Icon className="h-3.5 w-3.5" />
+        </button>
+      );
+    }
+    const Icon = icon;
     return (
       <button key={action} type="button" title={`${label}: ${row.number}`} aria-label={`${label}: ${row.number}, ${row.customer.name}`} onClick={() => onOpen(row, action)}
         className={`flex h-6 items-center gap-1 whitespace-nowrap rounded-[6px] border px-2 text-[10px] font-bold transition-colors ${LOOK[action]}`}>

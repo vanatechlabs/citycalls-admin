@@ -116,7 +116,7 @@ function ServiceRequestsPageContent() {
         </div>
       }
     >
-      <PageNote>Only jobs, with every detail. Website and phone calls, and assigning and tracking for all of them, are in <AllCustomersLink />.</PageNote>
+      <PageNote>Only jobs, with every detail. Website and phone calls, and assigning and tracking for all of them, are in <AllCustomersLink bookings />.</PageNote>
       <QuitRequestsStrip />
 
       {/* After the list loads (it reads the signed-in user, which the server doesn't know) */}

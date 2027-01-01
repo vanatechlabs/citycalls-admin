@@ -1,5 +1,7 @@
 'use client';
 
+import { tintVars } from '@/lib/tintCard';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -40,8 +42,9 @@ function StatCard({ title, value, icon: Icon, tint, num, active, onClick }: {
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="flex items-center gap-2 overflow-hidden rounded-[10px] border px-2.5 py-2 text-left transition-all hover:-translate-y-px"
+      className="tint-card flex items-center gap-2 overflow-hidden rounded-[10px] border px-2.5 py-2 text-left transition-all hover:-translate-y-px"
       style={{
+        ...tintVars(tint, num),
         background: `linear-gradient(135deg, #ffffff 0%, #ffffff 42%, ${tint} 100%)`,
         borderColor: active ? num : tint,
         boxShadow: active ? `0 0 0 1px ${num}, 0 6px 14px -8px ${num}` : 'rgba(0,0,0,0.02) 0px 1px 3px 0px, rgba(27,31,35,0.15) 0px 0px 0px 1px',
@@ -52,7 +55,7 @@ function StatCard({ title, value, icon: Icon, tint, num, active, onClick }: {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[10px] font-semibold uppercase text-slate-900">{title}</span>
-        <span className="text-[18px] font-semibold leading-none tracking-[-0.04em]" style={{ color: num }}>
+        <span className="tint-num text-[18px] font-semibold leading-none tracking-[-0.04em]" style={{ color: num }}>
           {value !== undefined ? value.toLocaleString('en-IN') : '—'}
         </span>
       </span>

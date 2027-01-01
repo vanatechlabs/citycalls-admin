@@ -82,7 +82,7 @@ function CustomersPageContent() {
         </div>
       </div>
 
-      <PageNote>The customer records behind bookings: addresses, products and message choices. For requests, assigning and history use <AllCustomersLink />.</PageNote>
+      <PageNote>The customer records behind bookings: addresses, products and message choices. For bookings and assigning use <AllCustomersLink bookings />; for history, <AllCustomersLink />.</PageNote>
 
       {isLoading ? (
         <div className="flex justify-center p-8 text-muted-foreground">Loading customers...</div>
