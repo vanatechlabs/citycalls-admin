@@ -4,12 +4,13 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { AxiosError } from 'axios';
 import Swal from 'sweetalert2';
+import { Plus } from 'lucide-react';
 
 import type { ApiErrorEnvelope } from '@/lib/api/client';
 import { useBrands } from '@/lib/hooks/useBrands';
 import { CallEnquiry, useSaveCallEnquiry } from '@/lib/hooks/useCallEnquiries';
 import { useUploadFile } from '@/lib/hooks/useFiles';
-import { useOffers, useOfferStrip } from '@/lib/hooks/useHomeOffers';
+import { usePublicCoupons } from '@/lib/hooks/useHomeOffers';
 import {
   useCreateRegistration, useRegistrationServices, useUpdateRegistration, Registration,
 } from '@/lib/hooks/useRegistrations';
@@ -35,13 +36,16 @@ function errorMessage(error: unknown) {
 }
 
 // The part of the form that belongs to one service. A new registration can be
-// for several services at once: each has its own copy of these (and its own
-// photos), and is saved as its own registration under that service's category.
+// for several services at once — and the same service more than once (a split
+// and a window AC) — each has its own copy of these (and its own photos), and
+// is saved as its own registration under that service's category.
 const ISSUE_KEYS = ['brand', 'modelNumber', 'applianceType', 'capacity', 'issues', 'issueDescription', 'issueFrequency', 'safetyConcern'] as const;
 type IssueKey = (typeof ISSUE_KEYS)[number];
 type IssueFields = Pick<RegistrationFormState, IssueKey>;
 
 interface ServiceEntry {
+  // Tells apart two entries of the same service.
+  key: string;
   serviceId: string;
   issue: IssueFields;
   pendingPhotos: PendingPhoto[];
@@ -57,8 +61,9 @@ function issueFieldsOf(form: RegistrationFormState): IssueFields {
   };
 }
 
+let entryCount = 0;
 const newEntry = (serviceId: string): ServiceEntry => ({
-  serviceId, issue: issueFieldsOf(emptyFormState()), pendingPhotos: [], collapsed: false, error: false,
+  key: `${serviceId}:${++entryCount}`, serviceId, issue: issueFieldsOf(emptyFormState()), pendingPhotos: [], collapsed: false, error: false,
 });
 
 const isIssueKey = (key: keyof RegistrationFormState): key is IssueKey => (ISSUE_KEYS as readonly string[]).includes(key);
@@ -119,8 +124,7 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
 
   const { data: menus = [], isLoading: servicesLoading } = useRegistrationServices();
   const { data: brandList } = useBrands();
-  const { data: offers } = useOffers({ status: 'ACTIVE' });
-  const { data: offerStrip } = useOfferStrip();
+  const { data: coupons } = usePublicCoupons();
   const createRegistration = useCreateRegistration();
   const updateRegistration = useUpdateRegistration();
   const saveEnquiry = useSaveCallEnquiry();
@@ -129,8 +133,8 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
 
   const update: UpdateField = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
-  const patchEntry = (serviceId: string, patch: (entry: ServiceEntry) => ServiceEntry) =>
-    setEntries((prev) => prev.map((entry) => (entry.serviceId === serviceId ? patch(entry) : entry)));
+  const patchEntry = (key: string, patch: (entry: ServiceEntry) => ServiceEntry) =>
+    setEntries((prev) => prev.map((entry) => (entry.key === key ? patch(entry) : entry)));
 
   // ─── Service id → the service and its issue fields ─────────────────────────
   // Editing a registration whose navbar link was removed: keep its stored copy.
@@ -153,16 +157,34 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
     setEntries([{ ...newEntry(serviceId), issue: { ...entries[0]?.issue ?? newEntry('').issue, applianceType: '', capacity: '', issues: [] }, pendingPhotos: entries[0]?.pendingPhotos ?? [] }]);
   }
 
-  // Create: tick / untick a service.
+  // Create: tick / untick a service (unticking drops every entry of it).
   function toggleService(serviceId: string) {
     setEntries((prev) => {
-      const existing = prev.find((e) => e.serviceId === serviceId);
-      if (existing) {
-        existing.pendingPhotos.forEach((p) => URL.revokeObjectURL(p.preview));
+      const existing = prev.filter((e) => e.serviceId === serviceId);
+      if (existing.length) {
+        existing.forEach((e) => e.pendingPhotos.forEach((p) => URL.revokeObjectURL(p.preview)));
         return prev.filter((e) => e.serviceId !== serviceId);
       }
       // Fold the ones already filled in so the new one is easy to find.
       return [...prev.map((e) => ({ ...e, collapsed: e.collapsed || e.issue.issues.length > 0 })), newEntry(serviceId)];
+    });
+  }
+
+  // Create: one more of the same service (e.g. a second AC), right after the last one.
+  function addAnother(serviceId: string) {
+    const entry = newEntry(serviceId);
+    setEntries((prev) => {
+      const folded = prev.map((e) => ({ ...e, collapsed: e.collapsed || e.issue.issues.length > 0 }));
+      const last = folded.map((e) => e.serviceId).lastIndexOf(serviceId);
+      return [...folded.slice(0, last + 1), entry, ...folded.slice(last + 1)];
+    });
+    setTimeout(() => document.getElementById(`issue-details-${entry.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }
+
+  function removeEntry(key: string) {
+    setEntries((prev) => {
+      prev.find((e) => e.key === key)?.pendingPhotos.forEach((p) => URL.revokeObjectURL(p.preview));
+      return prev.filter((e) => e.key !== key);
     });
   }
 
@@ -174,14 +196,15 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
   // Known codes from Offers & Promotions: the deal cards plus the top strip.
   const knownCoupons = useMemo(() => {
     const codes = new Map<string, string>();
-    for (const offer of offers ?? []) {
+    for (const offer of coupons?.offers ?? []) {
       if (offer.couponCode) codes.set(offer.couponCode.toUpperCase(), offer.title);
     }
-    if (offerStrip?.couponCode && offerStrip.status === 'ACTIVE') {
-      codes.set(offerStrip.couponCode.toUpperCase(), `${offerStrip.discountText} (offer strip)`);
+    const strip = coupons?.strip;
+    if (strip?.couponCode && strip.status === 'ACTIVE') {
+      codes.set(strip.couponCode.toUpperCase(), `${strip.discountText} (offer strip)`);
     }
     return codes;
-  }, [offers, offerStrip]);
+  }, [coupons]);
 
   function resetForm() {
     entries.forEach((entry) => entry.pendingPhotos.forEach((p) => URL.revokeObjectURL(p.preview)));
@@ -197,7 +220,6 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
     if (config.showBrand && !entry.issue.brand) return 'brand';
     if (!entry.issue.applianceType) return config.typeLabel.replace(/ \(.*\)$/, '').toLowerCase();
     if (entry.issue.issues.length === 0) return 'at least one option';
-    if (!entry.issue.issueDescription.trim()) return 'description';
     return null;
   }
 
@@ -219,8 +241,8 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
     const incomplete = chosen.find(({ entry, service }) => missingFor(entry, service));
     if (incomplete) {
       const missing = missingFor(incomplete.entry, incomplete.service);
-      patchEntry(incomplete.entry.serviceId, (en) => ({ ...en, collapsed: false, error: true }));
-      setTimeout(() => document.getElementById(`issue-details-${incomplete.entry.serviceId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+      patchEntry(incomplete.entry.key, (en) => ({ ...en, collapsed: false, error: true }));
+      setTimeout(() => document.getElementById(`issue-details-${incomplete.entry.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
       void Swal.fire({
         toast: true, position: 'top-end', icon: 'warning', timer: 3200, showConfirmButton: false,
         title: `${incomplete.service.name}: please add ${missing}`,
@@ -229,7 +251,7 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
     }
 
     // One registration per service; photos need its id, so they go up after saving.
-    const done: { serviceId: string; name: string; saved: Registration; photoFailed: boolean }[] = [];
+    const done: { key: string; name: string; saved: Registration; photoFailed: boolean }[] = [];
     for (const { entry, service } of chosen) {
       const payload = buildPayload({ ...form, ...entry.issue, serviceId: entry.serviceId }, service, getIssueConfig(service), mode);
       let saved: Registration;
@@ -239,8 +261,8 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
           : await createRegistration.mutateAsync(payload);
       } catch (error) {
         // Keep only what's still unsaved, so trying again can't create duplicates.
-        const savedIds = done.map((d) => d.serviceId);
-        setEntries((prev) => prev.filter((en) => !savedIds.includes(en.serviceId)));
+        const savedKeys = done.map((d) => d.key);
+        setEntries((prev) => prev.filter((en) => !savedKeys.includes(en.key)));
         void Swal.fire({
           icon: 'error',
           title: `Failed to ${mode === 'edit' ? 'update' : 'create'} registration`,
@@ -259,7 +281,7 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
           photoFailed = true;
         }
       }
-      done.push({ serviceId: entry.serviceId, name: service.name, saved, photoFailed });
+      done.push({ key: entry.key, name: service.name, saved, photoFailed });
     }
 
     const photoFailed = done.some((d) => d.photoFailed);
@@ -320,8 +342,11 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
   }
 
   const chosenServices = entries.map((entry) => ({ entry, service: resolveService(entry.serviceId) })).filter((item) => item.service);
+  // "AC Service ×2" when the same service is there twice.
+  const serviceCounts = new Map<string, number>();
+  chosenServices.forEach((c) => serviceCounts.set(c.service!.name, (serviceCounts.get(c.service!.name) ?? 0) + 1));
   const summaryRows: [string, string][] = [
-    [chosenServices.length > 1 ? 'Services' : 'Service', chosenServices.map((c) => c.service!.name).join(', ')],
+    [chosenServices.length > 1 ? 'Services' : 'Service', [...serviceCounts].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name)).join(', ')],
     ['Category', [...new Set(chosenServices.map((c) => c.service!.category).filter(Boolean))].join(', ')],
     ['Customer', form.fullName],
     ['Phone', form.phone ? `+91 ${form.phone}` : ''],
@@ -345,7 +370,7 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
           serviceId={entries[0]?.serviceId ?? ''}
           onChange={handleServiceChange}
           missingService={missingService}
-          multiple={multi ? { selectedIds: entries.map((e) => e.serviceId), onToggle: toggleService } : undefined}
+          multiple={multi ? { selectedIds: [...new Set(entries.map((e) => e.serviceId))], onToggle: toggleService } : undefined}
         />
         <PersonalInfoCard form={form} update={update} />
 
@@ -361,17 +386,20 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
             collapsed
           />
         )}
-        {entries.map((entry) => {
+        {entries.map((entry, index) => {
           const service = resolveService(entry.serviceId);
           const updateIssue: UpdateField = (key, value) => {
-            if (isIssueKey(key)) patchEntry(entry.serviceId, (en) => ({ ...en, error: false, issue: { ...en.issue, [key]: value } }));
+            if (isIssueKey(key)) patchEntry(entry.key, (en) => ({ ...en, error: false, issue: { ...en.issue, [key]: value } }));
             else update(key, value);
           };
+          const sameService = entries.filter((e) => e.serviceId === entry.serviceId);
+          const number = sameService.length > 1 ? ` (${sameService.indexOf(entry) + 1})` : '';
+          const lastOfService = entries[index + 1]?.serviceId !== entry.serviceId;
           return (
+            <div key={entry.key} className="space-y-2">
             <IssueDetailsCard
-              key={entry.serviceId}
-              id={`issue-details-${entry.serviceId}`}
-              title={multi && service ? `Issue Details — ${service.name}` : 'Issue Details'}
+              id={`issue-details-${entry.key}`}
+              title={multi && service ? `Issue Details — ${service.name}${number}` : 'Issue Details'}
               form={{ ...form, ...entry.issue, serviceId: entry.serviceId }}
               update={updateIssue}
               config={getIssueConfig(service)}
@@ -379,30 +407,42 @@ export function RegistrationForm({ registration, enquiry, customer, thenAssign =
               brands={brands}
               issueError={entry.error}
               onToggleIssue={(issue) =>
-                patchEntry(entry.serviceId, (en) => ({
+                patchEntry(entry.key, (en) => ({
                   ...en,
                   error: false,
                   issue: { ...en.issue, issues: en.issue.issues.includes(issue) ? en.issue.issues.filter((i) => i !== issue) : [...en.issue.issues, issue] },
                 }))
               }
               collapsed={multi && entry.collapsed}
-              onToggleCollapse={multi && entries.length > 1 ? () => patchEntry(entry.serviceId, (en) => ({ ...en, collapsed: !en.collapsed })) : undefined}
-              onRemove={multi ? () => toggleService(entry.serviceId) : undefined}
+              onToggleCollapse={multi && entries.length > 1 ? () => patchEntry(entry.key, (en) => ({ ...en, collapsed: !en.collapsed })) : undefined}
+              onRemove={multi ? () => removeEntry(entry.key) : undefined}
               photoUploader={
                 <PhotoUploader
                   existing={mode === 'edit' ? existingPhotos : []}
                   onRemoveExisting={(url) => setExistingPhotos((prev) => prev.filter((p) => p !== url))}
                   pending={entry.pendingPhotos}
-                  onAdd={(photos) => patchEntry(entry.serviceId, (en) => ({ ...en, pendingPhotos: [...en.pendingPhotos, ...photos] }))}
-                  onRemovePending={(index) =>
-                    patchEntry(entry.serviceId, (en) => {
-                      URL.revokeObjectURL(en.pendingPhotos[index].preview);
-                      return { ...en, pendingPhotos: en.pendingPhotos.filter((_, i) => i !== index) };
+                  onAdd={(photos) => patchEntry(entry.key, (en) => ({ ...en, pendingPhotos: [...en.pendingPhotos, ...photos] }))}
+                  onRemovePending={(photoIndex) =>
+                    patchEntry(entry.key, (en) => {
+                      URL.revokeObjectURL(en.pendingPhotos[photoIndex].preview);
+                      return { ...en, pendingPhotos: en.pendingPhotos.filter((_, i) => i !== photoIndex) };
                     })
                   }
                 />
               }
             />
+            {/* Same customer, same service again — e.g. a split AC and a window AC: each becomes its own call. */}
+            {multi && service && lastOfService && (
+              <button
+                type="button"
+                onClick={() => addAnother(entry.serviceId)}
+                className="flex w-full items-center justify-center gap-1.5 border-2 border-dashed border-[#3e8914]/50 bg-[#f4faef] px-3 py-2.5 text-[12px] font-bold text-[#2f6b0f] transition-colors hover:border-[#3e8914] hover:bg-[#e8f5e0]"
+              >
+                <Plus className="h-4 w-4" /> Add another {service.name}
+                <span className="font-semibold text-slate-500">— e.g. a second {service.name.replace(/\s+(service|services|repair|repairs)$/i, '')} — it becomes its own call</span>
+              </button>
+            )}
+            </div>
           );
         })}
 

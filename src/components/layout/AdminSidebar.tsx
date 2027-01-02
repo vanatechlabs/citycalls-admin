@@ -474,8 +474,8 @@ export const navItems: { group: string; items: NavItem[] }[] = [
     // the websites, the app and the phone, with assigning and tracking.
     group: 'Customer Section',
     items: [
-      { title: 'All Customer List', url: '/dashboard/customer-profiles', icon: UsersRound, module: 'customers' },
       { title: 'All Bookings', url: '/dashboard/bookings', icon: CalendarCheck2, module: 'customers' },
+      { title: 'All Customer List', url: '/dashboard/customer-profiles', icon: UsersRound, module: 'customers' },
     ],
   },
   {

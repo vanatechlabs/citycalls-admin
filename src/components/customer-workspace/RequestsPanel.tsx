@@ -23,6 +23,7 @@ import { apiErrorMessage } from '@/lib/hooks/useStorefront';
 import { downloadExcel, excelDate, excelPhone } from '@/lib/excel';
 import { formatDate } from '@/lib/registrations/format';
 import { tintVars } from '@/lib/tintCard';
+import { BrandTabs } from './BrandTabs';
 import { ChannelFilter } from './ChannelFilter';
 import { LatestRequestButtons, LatestTechnician } from './LatestRequest';
 import { RequestSheet, statusView, type SheetTarget } from './RequestSheet';
@@ -101,6 +102,14 @@ export function RequestsPanel() {
   const [from, setFrom] = useState(day('from'));
   const [to, setTo] = useState(day('to'));
   const [page, setPage] = useState(Math.max(1, Number(params.get('page')) || 1));
+  // The header's Booked presets (Today, This Week…) change from / to in the address: follow them.
+  const urlFrom = day('from');
+  const urlTo = day('to');
+  const [urlRange, setUrlRange] = useState(`${urlFrom}|${urlTo}`);
+  if (urlRange !== `${urlFrom}|${urlTo}`) {
+    setUrlRange(`${urlFrom}|${urlTo}`);
+    if (urlFrom !== from || urlTo !== to) { setFrom(urlFrom); setTo(urlTo); setPage(1); }
+  }
   // A new call made to be assigned straight away: its Assign opens.
   const [target, setTarget] = useState<SheetTarget | null>(() => { const key = params.get('assign'); return key ? { key, view: 'ASSIGN' } : null; });
   const [downloading, setDownloading] = useState(false);
@@ -136,7 +145,6 @@ export function RequestsPanel() {
   const categoryLabel = (key?: string | null) => (key ? categories.find((c) => c.key === key)?.label : undefined);
   const brandLabel = CUSTOMER_WEBSITES.find((w) => w.value === brand)?.label;
   const channelLabel = CHANNELS.find((c) => c.value === channel)?.label;
-  const count = (n?: number) => (n === undefined ? '' : ` ${n.toLocaleString('en-IN')}`);
   const clear = () => { setStage(''); setCategory(''); setFrom(''); setTo(''); setText(''); setPage(1); };
   const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1).filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 2);
 
@@ -254,19 +262,7 @@ export function RequestsPanel() {
                 {meta ? `${meta.total.toLocaleString('en-IN')} booking${meta.total === 1 ? '' : 's'}${q ? ` matching “${q}”` : ''}${(from || to) && rangeValid ? ` · booked ${from ? formatDate(from) : '…'} – ${to ? formatDate(to) : '…'}` : ''}` : 'Loading…'}
               </p>
             </div>
-            <div role="group" aria-label="Brand" className="flex h-7 items-center rounded-[4px] border border-white/15 bg-black/20 p-0.5">
-              {[{ value: '' as const, label: 'All' }, ...CUSTOMER_WEBSITES].map((w) => (
-                <button
-                  key={w.value || 'all'}
-                  type="button"
-                  onClick={() => change(setBrand)(w.value)}
-                  aria-pressed={brand === w.value}
-                  className={`h-full rounded-[3px] px-3 text-[11px] font-bold transition-colors ${brand === w.value ? 'bg-[#88be1e] text-[#13240a] shadow-sm' : 'text-slate-200 hover:bg-white/10 hover:text-white'}`}
-                >
-                  {w.label}<span className="ml-1 text-[10px] opacity-60">{count(origins?.brands[w.value || 'ALL'])}</span>
-                </button>
-              ))}
-            </div>
+            <BrandTabs<RequestBrand> value={brand} onChange={change(setBrand)} counts={origins?.brands} />
           </div>
           {/* Call From: website, app or office */}
           <ChannelFilter value={channel} onChange={change(setChannel)} counts={origins?.channels} />
@@ -336,7 +332,7 @@ export function RequestsPanel() {
                     <RowCheck checked={selection.all} indeterminate={selection.some} onChange={selection.toggleAll} label="Select all bookings on this page" />
                   </th>
                 )}
-                <th className="w-8 px-2.5 py-2.5">#</th>
+                <th className="w-12 whitespace-nowrap px-2.5 py-2.5">S.No</th>
                 <th className="px-2.5 py-2.5">Booking</th>
                 <th className="px-2.5 py-2.5">Customer</th>
                 <th className="px-2.5 py-2.5">City</th>

@@ -116,10 +116,9 @@ export function IssueDetailsCard({
           </div>
         </div>
 
-        <Field label="Please describe the issue in detail" required>
+        <Field label="Please describe the issue in detail (Optional)">
           <div className="relative">
             <textarea
-              required
               rows={3}
               value={form.issueDescription}
               onChange={(e) => update('issueDescription', e.target.value.slice(0, 500))}

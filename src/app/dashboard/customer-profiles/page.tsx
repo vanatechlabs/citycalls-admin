@@ -10,8 +10,8 @@ import {
 import Swal from 'sweetalert2';
 
 import { PageShell } from '@/components/registrations/shared/PageShell';
-import { ASSIGN_BUTTON, AssignLabel, LatestRequestButtons, LatestTechnician } from '@/components/customer-workspace/LatestRequest';
-import { RequestSheet, type SheetTarget } from '@/components/customer-workspace/RequestSheet';
+import { BrandTabs } from '@/components/customer-workspace/BrandTabs';
+import { LatestTechnician } from '@/components/customer-workspace/LatestRequest';
 import { statusWords } from '@/components/customer-workspace/requestText';
 import { BulkBar, RowCheck, useRowSelection } from '@/components/ui/RowSelection';
 import { ChannelFilter } from '@/components/customer-workspace/ChannelFilter';
@@ -82,22 +82,20 @@ const enquiryOnly = (c: CustomerRow) => !c.latestCall && !c.latestJob;
 // Customer Section → All Customer List: every customer from the websites
 // (CityCalls, HiGlow, ClapPro), the app (everyone who logged in) and the
 // office, one row per person, newest activity first — with the status of
-// their latest booking or enquiry, who has it, and the next step (assign a
-// technician, or turn an enquiry into a call). Everything else about them is
-// on their profile (View); every booking is in All Bookings.
+// their latest booking or enquiry and who has it. Only to look at: assigning
+// a technician is done in All Bookings. Everything else about them is on their
+// profile (View).
 function CustomersView() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const canEdit = usePermission('customers', 'edit');
-  const canCreate = usePermission('customers', 'create');
   // Deleting is for a Super Admin only; the server checks it too.
   const canDelete = useIsSuperAdmin();
   const deleteCustomer = useDeleteCustomer();
   const deleteCustomers = useDeleteCustomers();
   const setStatus = useSetCustomerStatus();
   const [downloading, setDownloading] = useState(false);
-  const [target, setTarget] = useState<SheetTarget | null>(null);
 
   const [text, setText] = useState(params.get('q') ?? '');
   const [sort, setSort] = useState<CustomerSort>((params.get('sort') as CustomerSort) || 'recent');
@@ -252,7 +250,6 @@ function CustomersView() {
   const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1).filter(
     (p) => p === 1 || p === totalPages || Math.abs(p - page) <= 2
   );
-  const count = (n?: number) => (n === undefined ? '' : ` ${n.toLocaleString('en-IN')}`);
 
   return (
     <PageShell
@@ -337,21 +334,7 @@ function CustomersView() {
               </p>
             </div>
             {/* Brand: anyone with a call or enquiry from that website */}
-            <div role="group" aria-label="Brand" className="flex h-7 items-center rounded-[4px] border border-white/15 bg-black/20 p-0.5">
-              {[{ value: '' as const, label: 'All' }, ...CUSTOMER_WEBSITES].map((w) => (
-                <button
-                  key={w.value || 'all'}
-                  type="button"
-                  onClick={() => showWebsite(w.value)}
-                  aria-pressed={website === w.value}
-                  className={`h-full rounded-[3px] px-3 text-[11px] font-bold transition-colors ${
-                    website === w.value ? 'bg-[#88be1e] text-[#13240a] shadow-sm' : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  {w.label}<span className="ml-1 text-[10px] opacity-60">{count(origins?.brands[w.value || 'ALL'])}</span>
-                </button>
-              ))}
-            </div>
+            <BrandTabs<CustomerWebsite> value={website} onChange={showWebsite} counts={origins?.brands} />
           </div>
           {/* Call From: how they reached us (across all three brands) */}
           <ChannelFilter value={channel} onChange={showChannel} counts={origins?.channels} />
@@ -432,7 +415,7 @@ function CustomersView() {
                     <RowCheck checked={selection.all} indeterminate={selection.some} onChange={selection.toggleAll} label="Select all customers on this page" />
                   </th>
                 )}
-                <th className="w-10 px-3 py-2.5">#</th>
+                <th className="w-12 whitespace-nowrap px-3 py-2.5">S.No</th>
                 <th className="px-3 py-2.5">Customer</th>
                 <th className="px-3 py-2.5">Mobile</th>
                 <th className="px-3 py-2.5">City</th>
@@ -456,7 +439,6 @@ function CustomersView() {
                   const picked = selection.selected.has(c.customerCode);
                   const moves = canEdit ? customerStatusMoves(c) : [];
                   const enquiry = enquiryOnly(c);
-                  const newCall = `/dashboard/registrations/new?customer=${encodeURIComponent(c.customerCode)}`;
                   return (
                     <tr
                       key={c._id}
@@ -513,13 +495,6 @@ function CustomersView() {
                       <td className="max-w-36 px-3 py-2">{enquiry ? <span className="text-slate-300">—</span> : <LatestTechnician row={c.request} />}</td>
                       <td className={`sticky right-0 px-3 py-2 shadow-[-6px_0_8px_-6px_rgba(35,61,77,0.15)] group-hover:bg-[#f6faf3] ${picked ? 'bg-red-50' : 'bg-white'}`}>
                         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                          {enquiry && canCreate && c.status === 'ENQUIRY_OPEN' && (
-                            // An enquiry gets a technician once it is a call: make the call, then Assign opens
-                            <Link href={`${newCall}&then=assign`} title="Assign technician — makes a new call first" aria-label={`Assign technician: ${c.name}`} className={ASSIGN_BUTTON}>
-                              <AssignLabel />
-                            </Link>
-                          )}
-                          <LatestRequestButtons row={c.request} iconOnly onOpen={(row, view) => setTarget({ key: row.key, view, row })} />
                           {moves.length > 0 && (
                             <button
                               type="button"
@@ -578,7 +553,6 @@ function CustomersView() {
           </div>
         )}
       </div>
-      <RequestSheet target={target} onClose={() => setTarget(null)} showHistory={false} />
     </PageShell>
   );
 }

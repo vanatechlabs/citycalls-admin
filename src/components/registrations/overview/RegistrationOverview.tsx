@@ -249,7 +249,7 @@ export function RegistrationOverview({ registration: r, back }: { registration: 
               {r.altPhone && <span className="ml-1 text-[11px] font-medium text-slate-500">(Alt: {r.altPhone})</span>}
             </Td>
             <Th>Email Address</Th>
-            <Td className="font-medium">{r.email}</Td>
+            <Td className="font-medium">{r.email || '—'}</Td>
           </tr>
           <tr>
             <Th>Created By</Th>
@@ -311,7 +311,7 @@ export function RegistrationOverview({ registration: r, back }: { registration: 
               </tr>
               <tr>
                 <Th>Booking Summary</Th>
-                <Td colSpan={3} className="whitespace-pre-wrap leading-relaxed">{r.issueDescription}</Td>
+                <Td colSpan={3} className="whitespace-pre-wrap leading-relaxed">{r.issueDescription || '—'}</Td>
               </tr>
               {/* Plan, home size, extra time and rate from the booking form, two per row */}
               {Array.from({ length: Math.ceil((r.extraDetails?.length ?? 0) / 2) }, (_, i) => r.extraDetails!.slice(i * 2, i * 2 + 2)).map((pair) => (
@@ -354,7 +354,7 @@ export function RegistrationOverview({ registration: r, back }: { registration: 
             </tr>
             <tr>
               <Th>Issue Description</Th>
-              <Td colSpan={3} className="whitespace-pre-wrap leading-relaxed">{r.issueDescription}</Td>
+              <Td colSpan={3} className="whitespace-pre-wrap leading-relaxed">{r.issueDescription || '—'}</Td>
             </tr>
             <tr>
               <Th>How Often</Th>

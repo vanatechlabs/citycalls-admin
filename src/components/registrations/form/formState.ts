@@ -45,13 +45,13 @@ export function formStateFromRegistration(r: Registration): RegistrationFormStat
   // One clock time ("02:30 PM") was typed by hand; everything else is a slot, whatever the office named it.
   const isSlot = !parseClockTime(r.timeSlot ?? '');
   return {
-    fullName: r.fullName, email: r.email, phone: r.phone, altPhone: r.altPhone ?? '',
+    fullName: r.fullName, email: r.email ?? '', phone: r.phone, altPhone: r.altPhone ?? '',
     address: r.address, pincode: r.pincode, city: r.city, state: r.state,
     language: r.language ?? 'English', heardFrom: r.heardFrom ?? '', referenceName: r.referenceName ?? '',
     instructions: r.instructions ?? '',
     serviceId: r.serviceId ?? '',
     brand: r.brand ?? '', modelNumber: r.modelNumber ?? '', applianceType: r.applianceType ?? '', capacity: r.capacity ?? '',
-    issues: r.issues ?? [], issueDescription: r.issueDescription, issueFrequency: r.issueFrequency ?? 'Always',
+    issues: r.issues ?? [], issueDescription: r.issueDescription ?? '', issueFrequency: r.issueFrequency ?? 'Always',
     safetyConcern: r.safetyConcern ?? '',
     preferredDate: toISODate(r.preferredDate),
     timeSlot: isSlot ? (r.timeSlot ?? '') : '',

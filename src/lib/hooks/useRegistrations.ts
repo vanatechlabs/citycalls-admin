@@ -26,7 +26,7 @@ export interface CallOwner extends CallOwnerRef {
 
 export interface RegistrationInput {
   fullName: string;
-  email: string;
+  email?: string;
   phone: string;
   altPhone?: string;
   address: string;
@@ -45,7 +45,7 @@ export interface RegistrationInput {
   applianceType?: string;
   capacity?: string;
   issues: string[];
-  issueDescription: string;
+  issueDescription?: string;
   photos?: string[];
   issueFrequency?: IssueFrequency;
   safetyConcern?: string;

@@ -16,8 +16,8 @@ export function PersonalInfoCard({ form, update }: { form: RegistrationFormState
           <Field label="Full Name" required>
             <input required value={form.fullName} onChange={(e) => update('fullName', e.target.value)} maxLength={120} placeholder="Enter full name" className={FIELD_INPUT} />
           </Field>
-          <Field label="Email Address" required>
-            <input required type="email" value={form.email} onChange={(e) => update('email', e.target.value)} maxLength={160} placeholder="Enter email address" className={FIELD_INPUT} />
+          <Field label="Email Address (Optional)">
+            <input type="email" value={form.email} onChange={(e) => update('email', e.target.value)} maxLength={160} placeholder="Enter email address" className={FIELD_INPUT} />
           </Field>
         </div>
 

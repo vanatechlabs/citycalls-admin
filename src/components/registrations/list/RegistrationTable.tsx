@@ -201,7 +201,7 @@ export function RegistrationTable({
                   {/* Mobile number on top, email below */}
                   <td className={TD}>
                     <a href={`tel:+91${row.phone}`} className="block text-[10px] font-medium text-slate-800 hover:text-[#2f6b0f]">+91 {row.phone}</a>
-                    <a href={`mailto:${row.email}`} title={row.email} className="block max-w-45 truncate text-[9px] text-sky-700 hover:underline">{row.email}</a>
+                    {row.email && <a href={`mailto:${row.email}`} title={row.email} className="block max-w-45 truncate text-[9px] text-sky-700 hover:underline">{row.email}</a>}
                   </td>
 
                   <td className={TD}>

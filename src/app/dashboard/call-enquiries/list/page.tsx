@@ -183,7 +183,7 @@ export default function CallEnquiryListPage() {
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden border border-[#e8e5df] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-[#233D4D] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 list-top border-b border-black/30 bg-[#2d333b] px-4 py-3">
             <div>
               <h2 className="flex items-center gap-2 text-[15px] font-bold text-white">
                 <PhoneIncoming className="h-4 w-4 text-[#3e8914]" /> Call Enquiries
@@ -238,17 +238,17 @@ export default function CallEnquiryListPage() {
           <div className="thin-scrollbar overflow-x-auto">
             <table className="w-full min-w-295 border-collapse text-left">
               <thead>
-                <tr className="bg-[#233D4D] text-[10.5px] font-bold uppercase tracking-wider text-white">
-                  <th className="px-3 py-2">S.No</th>
-                  <th className="px-3 py-2">Name</th>
-                  <th className="px-3 py-2">Mobile</th>
-                  <th className="px-3 py-2">Enquiry For</th>
-                  <th className="px-3 py-2">Source</th>
-                  <th className="px-3 py-2">Remarks</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Received On</th>
-                  <th className="px-3 py-2">Added By</th>
-                  <th className="px-3 py-2 text-right">Actions</th>
+                <tr className="list-head bg-gradient-to-r from-[#1f3d17] via-[#2a5a17] to-[#2f6b0f] text-[10.5px] font-bold uppercase tracking-wider text-white">
+                  <th className="px-3 py-2.5">S.No</th>
+                  <th className="px-3 py-2.5">Name</th>
+                  <th className="px-3 py-2.5">Mobile</th>
+                  <th className="px-3 py-2.5">Enquiry For</th>
+                  <th className="px-3 py-2.5">Source</th>
+                  <th className="px-3 py-2.5">Remarks</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5">Received On</th>
+                  <th className="px-3 py-2.5">Added By</th>
+                  <th className="px-3 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">

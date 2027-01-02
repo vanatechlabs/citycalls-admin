@@ -235,7 +235,7 @@ export default function DashboardPage() {
   const todayDefault = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const [customStartDate, setCustomStartDate] = useState(monthStartDefault);
   const [customEndDate, setCustomEndDate] = useState(todayDefault);
-  const { data: rangeStats } = useDashboardRangeStats({ startDate: customStartDate, endDate: customEndDate });
+  const { data: rangeStats } = useDashboardRangeStats({ startDate: customStartDate, endDate: customEndDate }, { enabled: canReports });
 
   // --- KPI row ---
   const { data: totalCalls, isLoading: callsLoading } = useCallsCount(undefined, { enabled: canCalls });

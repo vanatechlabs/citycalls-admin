@@ -56,6 +56,22 @@ export interface OfferInput {
   status?: OfferStatus;
 }
 
+// The live offers as the website shows them (no Marketing permission needed) —
+// Add New Call's coupon hints, for every office user.
+export function usePublicCoupons() {
+  return useQuery({
+    queryKey: ['public-offer-coupons'],
+    queryFn: async () => {
+      const [deals, strip] = await Promise.all([
+        apiClient.get<ApiSuccessEnvelope<Offer[]>>(`/public${OFFERS_PATH}`, { skipGlobalToast: true }),
+        apiClient.get<ApiSuccessEnvelope<OfferStrip>>(`/public${OFFER_STRIP_PATH}`, { skipGlobalToast: true }),
+      ]);
+      return { offers: deals.data.data, strip: strip.data.data };
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useOfferStrip() {
   return useQuery({
     queryKey: ['home-offer-strip'],
