@@ -25,6 +25,8 @@ export interface Enquiry {
   servicePath?: string;
   subject?: string;
   message?: string;
+  // City Calls Quick Book: area / locality and city.
+  location?: string;
   page?: string;
   status: EnquiryStatus;
   statusUpdatedBy?: { name: string };

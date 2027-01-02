@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { Loader2 } from 'lucide-react';
+import { AlertTriangle, BadgeIndianRupee, CalendarClock, ClipboardList, Loader2, MapPin, Wrench, type LucideIcon } from 'lucide-react';
 import { EmptyNote, INPUT, LABEL, SELECT, SELECT_ARROW } from '@/components/admin-kit/AdminKit';
 import { useAllActiveCatalogServices } from '@/lib/hooks/useCatalogServices';
 import { useConversionPreview, useConvertCall, useOpenSlots, type ConversionPreview, type RequestRow } from '@/lib/hooks/useCustomerWorkspace';
@@ -13,6 +13,45 @@ import { SlotPicker, type Visit } from './SlotPicker';
 import { indiaDay, visitText } from './requestText';
 
 interface Props { row: RequestRow; thenAssign: boolean; onDone: (jobId: string) => void; onCancel: () => void }
+
+/** Step 1 of 2 when Assign makes the job first. */
+function Steps() {
+  return (
+    <ol className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11.5px] font-bold">
+      <li className="flex items-center gap-1.5 text-[#2f6b0f]">
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-[#3e8914] text-[10px] text-white shadow-[0_0_0_3px_rgba(62,137,20,0.18)]">1</span>
+        Check the booking
+      </li>
+      <li aria-hidden className="h-0.5 flex-1 rounded-full bg-gradient-to-r from-[#3e8914] to-slate-200" />
+      <li className="flex items-center gap-1.5 text-slate-400">
+        <span className="grid h-5 w-5 place-items-center rounded-full border-2 border-slate-300 text-[10px]">2</span>
+        Choose who goes
+      </li>
+    </ol>
+  );
+}
+
+/** A titled card for one part of the booking. */
+function Section({ icon: Icon, title, hint, children }: { icon: LucideIcon; title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
+      <header className="flex items-center gap-2 border-b border-slate-100 bg-[#f8faf6] px-3.5 py-2">
+        <span className="grid h-6 w-6 place-items-center rounded-md bg-[#e3f1da] text-[#2f6b0f]"><Icon className="h-3.5 w-3.5" /></span>
+        <h4 className="text-[12.5px] font-bold text-[#23471d]">{title}</h4>
+        {hint && <span className="ml-auto text-[10.5px] font-semibold text-slate-500">{hint}</span>}
+      </header>
+      <div className="space-y-3 p-3.5">{children}</div>
+    </section>
+  );
+}
+
+function Warn({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#b45309]">
+      <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{children}
+    </p>
+  );
+}
 
 /** Turns a website or phone call into a job, filled in as far as the call says. */
 export function ConvertForm(props: Props) {
@@ -71,16 +110,43 @@ function Form({ row, thenAssign, onDone, onCancel, known }: Props & { known: Con
     </div>
   );
 
+  const paid = known.call.payment?.status === 'PAID';
   return (
-    <div className="space-y-5">
-      <div className="border-2 border-gray-100 bg-gray-50 px-3 py-2 text-sm text-[#334155]">
-        <p><b>The customer asked for:</b> {known.call.serviceName}{known.call.issues?.length ? ` (${known.call.issues.join(', ')})` : ''}</p>
-        {known.call.issueDescription && <p className="mt-1 text-xs text-gray-600">{known.call.issueDescription}</p>}
-        {row.scheduled.date && <p className="mt-1 text-xs text-gray-600">Wanted time: {visitText(row)}</p>}
-        {known.call.payment?.status === 'PAID' && <p className="mt-1 text-xs font-bold text-[#23714a]">Already paid online{known.call.payment.amount ? `: ₹${known.call.payment.amount.toLocaleString('en-IN')}` : ''}</p>}
+    <div className="space-y-4">
+      {thenAssign && <Steps />}
+
+      {/* What the customer asked for */}
+      <div className="overflow-hidden rounded-lg border border-emerald-200 bg-gradient-to-br from-[#f0fdf4] via-white to-white">
+        <div className="flex items-center gap-2 border-b border-emerald-100 bg-[#e6f4e1] px-3.5 py-2">
+          <ClipboardList className="h-4 w-4 text-[#2f6b0f]" />
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#23471d]">The customer asked for</p>
+          {paid && (
+            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#23714a] px-2 py-0.5 text-[10.5px] font-bold text-white">
+              <BadgeIndianRupee className="h-3 w-3" /> Paid online{known.call.payment?.amount ? ` ₹${known.call.payment.amount.toLocaleString('en-IN')}` : ''}
+            </span>
+          )}
+        </div>
+        <div className="space-y-2 px-3.5 py-3">
+          <p className="text-[14.5px] font-bold text-[#1e3a5f]">{known.call.serviceName}</p>
+          {known.call.issues?.length ? (
+            <div className="flex flex-wrap gap-1">
+              {known.call.issues.map((issue) => (
+                <span key={issue} className="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#2f6b0f]">{issue}</span>
+              ))}
+            </div>
+          ) : null}
+          {known.call.issueDescription && (
+            <p className="rounded-md border-l-[3px] border-[#88be1e] bg-white px-2.5 py-1.5 text-[12px] italic text-slate-600">“{known.call.issueDescription}”</p>
+          )}
+          {row.scheduled.date && (
+            <p className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700">
+              <CalendarClock className="h-3.5 w-3.5 text-[#DE802B]" /> Wanted time: <span className="text-[#1e3a5f]">{visitText(row)}</span>
+            </p>
+          )}
+        </div>
       </div>
 
-      <div className="space-y-2">
+      <Section icon={Wrench} title="Service" hint={service ? undefined : 'Choose what the technician does'}>
         <label className={LABEL} htmlFor="job-service">Service</label>
         <select id="job-service" className={SELECT} style={{ backgroundImage: SELECT_ARROW }} value={serviceId} disabled={services.isLoading} onChange={(e) => { setServiceId(e.target.value); setOptionKey(''); }}>
           <option value="">{services.isLoading ? 'Loading services…' : 'Choose a service…'}</option>
@@ -98,8 +164,9 @@ function Form({ row, thenAssign, onDone, onCancel, known }: Props & { known: Con
         {hourly && (
           <div className="max-w-40"><label className={LABEL} htmlFor="job-hours">Hours</label><input id="job-hours" type="number" min={1} max={16} className={INPUT} value={hours} onChange={(e) => setHours(Math.min(16, Math.max(1, Math.round(Number(e.target.value)) || 1)))} /></div>
         )}
-      </div>
+      </Section>
 
+      <Section icon={MapPin} title="Visit address">
       <div className="grid gap-3 sm:grid-cols-2">
         {text('line1', 'Address', 'sm:col-span-2')}
         {text('pinCode', 'Pincode')}
@@ -112,17 +179,18 @@ function Form({ row, thenAssign, onDone, onCancel, known }: Props & { known: Con
           </select>
         </div>
       </div>
+      </Section>
 
-      <div>
+      <Section icon={CalendarClock} title="Visit day & time" hint={visit.date ? undefined : 'Optional'}>
         <SlotPicker value={visit} onChange={setVisit} own={wished} {...times} />
-        {!offered && picked.slot && <p className="mt-2 text-xs font-semibold text-[#b45309]">{picked.slot} is not free on this day. Agree another time with the customer.</p>}
+        {!offered && picked.slot && <Warn>{picked.slot} is not free on this day. Agree another time with the customer.</Warn>}
         {visit.date
-          ? <button type="button" className="mt-2 text-xs font-bold text-blue-700 underline" onClick={() => setVisit({ date: '', slot: '' })}>Clear the day</button>
-          : <p className="mt-2 text-xs text-gray-500">Without a day, the time can be agreed later.</p>}
-        {serviceId && preview && !preview.branch && <p className="mt-2 text-xs font-semibold text-[#b45309]">No branch covers this pincode for this service. You choose the branch in the next step.</p>}
-      </div>
+          ? <button type="button" className="text-xs font-bold text-blue-700 underline" onClick={() => setVisit({ date: '', slot: '' })}>Clear the day</button>
+          : <p className="text-xs text-gray-500">Without a day, the time can be agreed later.</p>}
+        {serviceId && preview && !preview.branch && <Warn>No branch covers this pincode for this service. You choose the branch in the next step.</Warn>}
+      </Section>
 
-      {missing && <p className="text-xs font-semibold text-[#b45309]">{missing}</p>}
+      {missing && <Warn>{missing}</Warn>}
       <SaveBar label={thenAssign ? 'Next: choose who goes' : 'Make the job'} saving={convert.isPending} disabled={!!missing} error={convert.error} onSave={submit} onCancel={onCancel} />
     </div>
   );

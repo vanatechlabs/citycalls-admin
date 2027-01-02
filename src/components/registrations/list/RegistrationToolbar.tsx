@@ -75,12 +75,12 @@ export function RegistrationFilterControls({ filters, onChange, services, owners
   );
 }
 
-// The dark bar on top of the Registration List table (same colour as its header row).
+// The dark grey bar on top of the Registration List table (as on All Customer List).
 export function RegistrationToolbar({
   title, filters, onChange, shown, total, exporting, onExport,
 }: RegistrationToolbarProps) {
   return (
-    <div className="border-b border-[#1b3140] bg-[#233D4D] px-3 py-1.5">
+    <div className="list-top border-b border-black/30 bg-[#2d333b] px-3 py-1.5">
       <div className="flex flex-col items-center justify-between gap-2 xl:flex-row">
         <div className="self-start xl:self-auto">
           <h2 className="text-[13px] font-semibold uppercase leading-tight text-white">{title}</h2>

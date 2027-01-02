@@ -4,16 +4,17 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
-  ArrowRight, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, CircleCheckBig, CircleDot, ClipboardPlus, Clock3, Eye, FileSpreadsheet,
-  Globe, HardHat, Headset, Inbox, Loader2, PackageSearch, Phone, Search, Smartphone, Sparkles, Trash2, UserRoundPlus, UsersRound, X, type LucideIcon,
+  ArrowRight, ArrowRightLeft, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, CircleCheckBig, CircleDot, Clock3, Eye, FileSpreadsheet,
+  Globe, Headset, Inbox, Loader2, PackageSearch, Phone, Search, Smartphone, Sparkles, Trash2, UserRoundPlus, UsersRound, X, type LucideIcon,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 import { PageShell } from '@/components/registrations/shared/PageShell';
-import { LatestRequestButtons, LatestTechnician } from '@/components/customer-workspace/LatestRequest';
+import { ASSIGN_BUTTON, AssignLabel, LatestRequestButtons, LatestTechnician } from '@/components/customer-workspace/LatestRequest';
 import { RequestSheet, type SheetTarget } from '@/components/customer-workspace/RequestSheet';
 import { statusWords } from '@/components/customer-workspace/requestText';
 import { BulkBar, RowCheck, useRowSelection } from '@/components/ui/RowSelection';
+import { ChannelFilter } from '@/components/customer-workspace/ChannelFilter';
 import { PermissionGate } from '@/components/ui/PermissionGate';
 import { usePermission } from '@/lib/hooks/useAuth';
 import { useIsSuperAdmin } from '@/lib/hooks/useSkills';
@@ -40,26 +41,41 @@ const SUMMARY_CARDS: { key: 'total' | CustomerStatus; title: string; icon: Lucid
   { key: 'CLOSED', title: 'CLOSED', icon: CircleCheckBig, tint: '#bbf7d0', num: '#15803d', ring: 'text-green-700 ring-green-200' },
 ];
 
-// "Came from" — a channel, shown apart from the brand tabs so it doesn't read as one more brand.
+// "Call From" — a channel, shown apart from the brand tabs so it doesn't read as one more brand.
 const CHANNELS: { value: CustomerChannel; label: string; icon: LucideIcon }[] = [
   { value: 'WEBSITE', label: 'Website', icon: Globe },
   { value: 'MOBILE_APP', label: 'Mobile App', icon: Smartphone },
   { value: 'CRM', label: 'Office', icon: Headset },
 ];
 
-const SOURCE_STYLE: Record<NonNullable<CustomerRow['source']>['kind'], string> = {
-  WEBSITE: 'border-blue-200 bg-blue-50 text-blue-700',
-  ADD_NEW_CALL: 'border-purple-200 bg-purple-50 text-purple-700',
-  CALL_ENQUIRY: 'border-teal-200 bg-teal-50 text-teal-700',
-  MOBILE_APP: 'border-green-200 bg-green-50 text-green-700',
-  CRM: 'border-slate-200 bg-slate-50 text-slate-700',
+// Call From: coloured words, no background.
+type SourceKind = NonNullable<CustomerRow['source']>['kind'];
+const SOURCE_STYLE: Record<SourceKind, string> = {
+  WEBSITE: 'text-[#4f46e5]',
+  ADD_NEW_CALL: 'text-[#be185d]',
+  CALL_ENQUIRY: 'text-[#0f766e]',
+  MOBILE_APP: 'text-[#7c3aed]',
+  CRM: 'text-[#475569]',
 };
+// Source: the channel, as in the "Call From" filter — Website, Mobile App or Office.
+const SOURCE_CHANNEL: Record<SourceKind, { label: string; icon: LucideIcon; color: string }> = {
+  WEBSITE: { label: 'Website', icon: Globe, color: 'text-[#0e7490]' },
+  MOBILE_APP: { label: 'Mobile App', icon: Smartphone, color: 'text-[#a21caf]' },
+  ADD_NEW_CALL: { label: 'Office', icon: Headset, color: 'text-[#c2410c]' },
+  CALL_ENQUIRY: { label: 'Office', icon: Headset, color: 'text-[#c2410c]' },
+  CRM: { label: 'Office', icon: Headset, color: 'text-[#c2410c]' },
+};
+// Call From: the form / lead source; words that would only repeat the Source are swapped.
+const cameFrom = (s: NonNullable<CustomerRow['source']>) =>
+  s.detail ?? (s.kind === 'MOBILE_APP' ? 'App booking' : s.kind === 'CRM' ? 'CRM entry' : s.label);
 
 const STATUS_FILTERS = (Object.keys(CUSTOMER_STATUS_META) as CustomerStatus[]).map((s) => ({ value: s, label: CUSTOMER_STATUS_META[s].label }));
 // Status pill in the table: brand green, red only for a cancelled call.
 const GREEN_PILL = 'border-[#a5d6a7] bg-[#e8f5e9] text-[#23714a]';
 const statusPill = (s: CustomerStatus) => (s === 'CANCELLED' ? CUSTOMER_STATUS_META.CANCELLED.className : GREEN_PILL);
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+/** Where the customer's newest booking or enquiry stands now: a job in its own words, else the call's / enquiry's status. */
+const finalStatus = (c: CustomerRow) => (c.latestJob && c.request ? statusWords(c.request) : CUSTOMER_STATUS_META[c.status].label);
 /** Only enquiries so far, no call or job. */
 const enquiryOnly = (c: CustomerRow) => !c.latestCall && !c.latestJob;
 
@@ -204,6 +220,23 @@ function CustomersView() {
     }
   };
 
+  // Actions → Change status: pick where the customer's latest call (or open enquiry) goes, then the note.
+  const pickStatus = async (c: CustomerRow, moves: CustomerStatusMove[]) => {
+    const picked = await Swal.fire({
+      title: `Change status — ${escapeHtml(c.name)}`,
+      html: `<p class="text-[13px] text-gray-600">Now: <b>${CUSTOMER_STATUS_META[c.status].label}</b>${c.latestCall ? ` · call <b>${escapeHtml(c.latestCall.registrationNo)}</b>` : ''}</p>`,
+      input: 'select',
+      inputOptions: Object.fromEntries(moves.map((m) => [m, m === 'CLOSED' ? 'Close' : CUSTOMER_STATUS_META[m].label])),
+      inputPlaceholder: 'Move to…',
+      inputValidator: (value) => (value ? null : 'Choose a status'),
+      showCancelButton: true,
+      confirmButtonText: 'Next',
+      confirmButtonColor: '#3e8914',
+      cancelButtonColor: '#6B7280',
+    });
+    if (picked.isConfirmed) await changeStatus(c, picked.value as CustomerStatusMove);
+  };
+
   const download = async () => {
     setDownloading(true);
     try {
@@ -282,37 +315,37 @@ function CustomersView() {
         })}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-[#dfe3e8] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[4px] border border-[#dfe3e8] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
         {/* Title, brand tabs and "came from" */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#233D4D] px-4 py-2">
+        <div className="list-top flex flex-wrap items-center justify-between gap-3 bg-[#2d333b] px-4 pb-1.5 pt-2.5">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <div>
               <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-white">
                 <UsersRound className="h-4 w-4 text-[#88be1e]" /> {[websiteLabel, channelLabel].filter(Boolean).join(' · ') || 'All'} Customers
                 {status && (
-                  <span className="flex items-center gap-1 rounded bg-white/15 px-1.5 py-px text-[10px] font-bold">
+                  <span className="flex items-center gap-1 rounded-[3px] bg-white/15 px-1.5 py-px text-[10px] font-bold text-white">
                     {CUSTOMER_STATUS_META[status].label}
                     <button type="button" onClick={() => showStatus('')} aria-label="Show all statuses" className="rounded-full hover:bg-white/20">
                       <X className="h-3 w-3" />
                     </button>
                   </span>
                 )}
-                {isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-300" />}
+                {isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />}
               </h2>
               <p className="text-[10px] leading-tight text-slate-300">
                 {meta ? `${meta.total.toLocaleString('en-IN')} customer${meta.total === 1 ? '' : 's'}${q ? ` matching “${q}”` : ''}${hasRange ? ` · ${dateField === 'firstSeenAt' ? 'joined' : 'active'} ${from ? formatDate(from) : '…'} – ${to ? formatDate(to) : '…'}` : ''}` : 'Loading…'}
               </p>
             </div>
             {/* Brand: anyone with a call or enquiry from that website */}
-            <div role="group" aria-label="Brand" className="flex h-7 items-center rounded-[7px] bg-white p-0.5 shadow-xs">
+            <div role="group" aria-label="Brand" className="flex h-7 items-center rounded-[4px] border border-white/15 bg-black/20 p-0.5">
               {[{ value: '' as const, label: 'All' }, ...CUSTOMER_WEBSITES].map((w) => (
                 <button
                   key={w.value || 'all'}
                   type="button"
                   onClick={() => showWebsite(w.value)}
                   aria-pressed={website === w.value}
-                  className={`h-full rounded-[5px] px-3 text-[11px] font-bold transition-colors ${
-                    website === w.value ? 'bg-[#233D4D] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  className={`h-full rounded-[3px] px-3 text-[11px] font-bold transition-colors ${
+                    website === w.value ? 'bg-[#88be1e] text-[#13240a] shadow-sm' : 'text-slate-200 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   {w.label}<span className="ml-1 text-[10px] opacity-60">{count(origins?.brands[w.value || 'ALL'])}</span>
@@ -320,35 +353,16 @@ function CustomersView() {
               ))}
             </div>
           </div>
-          {/* Came from: how they reached us (across all three brands) */}
-          <div role="group" aria-label="Came from" className="flex items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">Came from</span>
-            {CHANNELS.map((c) => {
-              const Icon = c.icon;
-              const on = channel === c.value;
-              return (
-                <button
-                  key={c.value}
-                  type="button"
-                  onClick={() => showChannel(on ? '' : c.value)}
-                  aria-pressed={on}
-                  className={`flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition-colors ${
-                    on ? 'border-[#88be1e] bg-[#88be1e] text-[#13240a]' : 'border-white/30 text-white hover:border-white/60 hover:bg-white/10'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" /> {c.label}<span className="text-[10px] opacity-70">{count(origins?.channels[c.value])}</span>
-                </button>
-              );
-            })}
-          </div>
+          {/* Call From: how they reached us (across all three brands) */}
+          <ChannelFilter value={channel} onChange={showChannel} counts={origins?.channels} />
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2 list-filters border-b border-[#c6dea9] bg-gradient-to-r from-[#e2efcf] to-[#eef6e2] px-4 py-2">
+        <div className="list-filters flex flex-wrap items-center gap-2 border-b border-black/30 bg-[#2d333b] px-4 pb-2.5 pt-1.5">
           <select
             value={status}
             onChange={(e) => showStatus(e.target.value as CustomerStatus | '')}
-            className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-[11.5px] font-semibold text-gray-800 outline-none focus:border-[#3e8914]"
+            className="h-8 rounded-[4px] border border-gray-300 bg-white px-2 text-[11.5px] font-semibold text-gray-800 outline-none focus:border-[#3e8914]"
             aria-label="Status"
           >
             <option value="">All statuses</option>
@@ -356,7 +370,7 @@ function CustomersView() {
               <option key={s.value} value={s.value}>{s.label}{counts ? ` (${counts[s.value].toLocaleString('en-IN')})` : ''}</option>
             ))}
           </select>
-          <div className={`flex h-8 items-center gap-1 rounded-[6px] border bg-white px-2 ${rangeValid ? 'border-gray-300' : 'border-red-400'}`} title={rangeValid ? undefined : 'From date must be before the To date'}>
+          <div className={`flex h-8 items-center gap-1 rounded-[4px] border bg-white px-2 ${rangeValid ? 'border-gray-300' : 'border-red-400'}`} title={rangeValid ? undefined : 'From date must be before the To date'}>
             <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#3e8914]" />
             <select
               value={dateField}
@@ -379,7 +393,7 @@ function CustomersView() {
           <select
             value={sort}
             onChange={(e) => { setSort(e.target.value as CustomerSort); setPage(1); }}
-            className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-[11.5px] font-semibold text-gray-800 outline-none focus:border-[#3e8914]"
+            className="h-8 rounded-[4px] border border-gray-300 bg-white px-2 text-[11.5px] font-semibold text-gray-800 outline-none focus:border-[#3e8914]"
             aria-label="Sort customers"
           >
             <option value="recent">Latest activity</option>
@@ -392,7 +406,7 @@ function CustomersView() {
               value={text}
               onChange={(e) => { setText(e.target.value.slice(0, 100)); setPage(1); }}
               placeholder="Search mobile, name, email, CC ID, Reg No, city…"
-              className="h-8 w-full rounded-[6px] border border-gray-300 bg-white pl-8 pr-2 text-[12px] text-gray-800 outline-none focus:border-[#3e8914]"
+              className="h-8 w-full rounded-[4px] border border-gray-300 bg-white pl-8 pr-2 text-[12px] text-gray-800 outline-none focus:border-[#3e8914]"
             />
           </div>
           {/* Every customer matching the filters, not just this page */}
@@ -400,7 +414,7 @@ function CustomersView() {
             type="button"
             onClick={() => void download()}
             disabled={downloading || !meta?.total}
-            className="flex h-8 items-center gap-1.5 rounded-[6px] border border-[#3e8914] bg-white px-3 text-[11.5px] font-bold text-[#2f6b0f] shadow-xs transition-colors hover:bg-[#3e8914] hover:text-white disabled:opacity-50"
+            className="flex h-8 items-center gap-1.5 rounded-[4px] border border-[#3e8914] bg-white px-3 text-[11.5px] font-bold text-[#2f6b0f] shadow-xs transition-colors hover:bg-[#3e8914] hover:text-white disabled:opacity-50"
           >
             {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}
             Export Excel
@@ -422,10 +436,10 @@ function CustomersView() {
                 <th className="px-3 py-2.5">Customer</th>
                 <th className="px-3 py-2.5">Mobile</th>
                 <th className="px-3 py-2.5">City</th>
-                <th className="px-3 py-2.5">Came From</th>
+                <th className="px-3 py-2.5">Source</th>
+                <th className="px-3 py-2.5">Call From</th>
                 <th className="px-3 py-2.5">Status</th>
                 <th className="px-3 py-2.5">Technician</th>
-                <th className="px-3 py-2.5">Last Activity</th>
                 <th className="sticky right-0 bg-[#2f6b0f] px-3 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
@@ -441,7 +455,6 @@ function CustomersView() {
                   const href = customerProfilePath(c.customerCode);
                   const picked = selection.selected.has(c.customerCode);
                   const moves = canEdit ? customerStatusMoves(c) : [];
-                  const statusMeta = CUSTOMER_STATUS_META[c.status];
                   const enquiry = enquiryOnly(c);
                   const newCall = `/dashboard/registrations/new?customer=${encodeURIComponent(c.customerCode)}`;
                   return (
@@ -457,66 +470,68 @@ function CustomersView() {
                       )}
                       <td className="px-3 py-2 font-semibold text-slate-400">{start + i + 1}</td>
                       <td className="max-w-48 px-3 py-2">
-                        <Link href={href} onClick={(e) => e.stopPropagation()} className="block truncate font-bold capitalize text-[#4B1426] hover:underline" title={c.name}>{c.name}</Link>
-                        <span className="font-mono text-[10px] font-bold text-[#3e8914]">{c.customerCode}</span>
+                        <Link href={href} onClick={(e) => e.stopPropagation()} className="block truncate font-bold capitalize text-[#1e3a5f] hover:underline" title={c.name}>{c.name}</Link>
+                        <span className="font-mono text-[10px] font-bold text-[#166534]">{c.customerCode}</span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
-                        <a href={`tel:+91${c.phone}`} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 font-semibold text-slate-800 hover:text-[#3e8914] hover:underline">
-                          <Phone className="h-3 w-3 text-[#3e8914]" /> {c.phone}
+                        <a href={`tel:+91${c.phone}`} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 font-semibold text-[#0f172a] hover:text-[#0e7490] hover:underline">
+                          <Phone className="h-3 w-3 text-[#0e7490]" /> {c.phone}
                         </a>
                       </td>
                       <td className="max-w-32 truncate px-3 py-2 text-slate-700" title={c.city}>{c.city || <span className="text-slate-300">—</span>}</td>
+                      {/* Website, Mobile App or Office */}
+                      <td className="whitespace-nowrap px-3 py-2">
+                        {c.source ? (() => {
+                          const channel = SOURCE_CHANNEL[c.source.kind];
+                          return (
+                            <span className={`inline-flex items-center gap-1 text-[11.5px] font-bold ${channel.color}`}>
+                              <channel.icon className="h-3.5 w-3.5" /> {channel.label}
+                            </span>
+                          );
+                        })() : <span className="text-slate-300">—</span>}
+                      </td>
                       {/* Where their latest booking / enquiry came from; who added it and when on hover */}
                       <td className="max-w-52 px-3 py-2">
                         {c.source ? (
                           <span
                             title={[c.source.label, c.source.detail, c.source.ref, c.source.by ?? 'Online', `${formatDate(c.source.at)} ${formatTime(c.source.at)}`].filter(Boolean).join(' · ')}
-                            className={`inline-block max-w-full truncate align-middle rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${SOURCE_STYLE[c.source.kind]}`}
+                            className={`inline-block max-w-full truncate align-middle text-[11.5px] font-bold ${SOURCE_STYLE[c.source.kind]}`}
                           >
-                            {c.source.detail ?? c.source.label}
+                            {cameFrom(c.source)}
                           </span>
                         ) : <span className="text-slate-300">—</span>}
                       </td>
-                      <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                        {moves.length ? (
-                          <select
-                            value=""
-                            onChange={(e) => void changeStatus(c, e.target.value as CustomerStatusMove)}
-                            disabled={setStatus.isPending}
-                            aria-label={`Status of ${c.name}`}
-                            title={c.latestCall ? `Latest call ${c.latestCall.registrationNo}` : 'Only enquiries so far'}
-                            className={`h-6.5 cursor-pointer rounded-full border px-2 text-[10.5px] font-bold outline-none ${statusPill(c.status)}`}
-                          >
-                            <option value="" disabled>{statusMeta.label}</option>
-                            {moves.map((m) => (
-                              <option key={m} value={m} className="bg-white text-slate-800">→ {m === 'CLOSED' ? 'Close' : CUSTOMER_STATUS_META[m].label}</option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${statusPill(c.status)}`} title={c.request ? statusWords(c.request) : undefined}>
-                            {c.latestJob && c.request ? statusWords(c.request) : statusMeta.label}
-                          </span>
-                        )}
+                      {/* Where their newest booking / enquiry stands now (change it from Actions) */}
+                      <td className="px-3 py-2">
+                        <span
+                          className={`inline-block whitespace-nowrap rounded-[4px] border px-2 py-0.5 text-[10.5px] font-bold ${statusPill(c.status)}`}
+                          title={c.latestJob ? `Job ${c.latestJob.number}` : c.latestCall ? `Call ${c.latestCall.registrationNo}` : 'Only enquiries so far'}
+                        >
+                          {finalStatus(c)}
+                        </span>
                       </td>
                       <td className="max-w-36 px-3 py-2">{enquiry ? <span className="text-slate-300">—</span> : <LatestTechnician row={c.request} />}</td>
-                      <td className="whitespace-nowrap px-3 py-2 text-slate-700">
-                        {formatDate(c.lastSeenAt)}
-                        <span className="block text-[10px] text-slate-400">since {formatDate(c.firstSeenAt)}</span>
-                      </td>
                       <td className={`sticky right-0 px-3 py-2 shadow-[-6px_0_8px_-6px_rgba(35,61,77,0.15)] group-hover:bg-[#f6faf3] ${picked ? 'bg-red-50' : 'bg-white'}`}>
                         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                           {enquiry && canCreate && c.status === 'ENQUIRY_OPEN' && (
-                            <>
-                              {/* An enquiry gets a technician once it is a call: make the call, then Assign opens */}
-                              <Link href={`${newCall}&then=assign`} title="Assign technician — makes a new call first" aria-label={`Assign technician: ${c.name}`} className={`${ICON_BUTTON} border-[#3e8914] bg-[#3e8914] text-white hover:bg-[#347311]`}>
-                                <HardHat className="h-3.5 w-3.5" />
-                              </Link>
-                              <Link href={newCall} title="Add New Call (move to a service call)" aria-label={`Add New Call: ${c.name}`} className={`${ICON_BUTTON} border-amber-400 bg-amber-50 text-amber-700 hover:bg-amber-100`}>
-                                <ClipboardPlus className="h-3.5 w-3.5" />
-                              </Link>
-                            </>
+                            // An enquiry gets a technician once it is a call: make the call, then Assign opens
+                            <Link href={`${newCall}&then=assign`} title="Assign technician — makes a new call first" aria-label={`Assign technician: ${c.name}`} className={ASSIGN_BUTTON}>
+                              <AssignLabel />
+                            </Link>
                           )}
                           <LatestRequestButtons row={c.request} iconOnly onOpen={(row, view) => setTarget({ key: row.key, view, row })} />
+                          {moves.length > 0 && (
+                            <button
+                              type="button"
+                              title="Change status (with a note)"
+                              aria-label={`Change status: ${c.name}`}
+                              disabled={setStatus.isPending}
+                              onClick={() => void pickStatus(c, moves)}
+                              className={`${ICON_BUTTON} border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50`}
+                            >
+                              <ArrowRightLeft className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                           <Link href={href} title="View profile" aria-label={`View profile: ${c.name}`} className={`${ICON_BUTTON} border-blue-300 bg-blue-50 text-blue-600 hover:bg-blue-100`}>
                             <Eye className="h-3.5 w-3.5" />
                           </Link>

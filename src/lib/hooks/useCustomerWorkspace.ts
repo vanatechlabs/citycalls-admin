@@ -23,6 +23,19 @@ export type RequestAction =
   | 'DECIDE_CANCELLATION' | 'REOPEN' | 'DECIDE_REOPEN' | 'HAPPY_CALL' | 'NOTE' | 'CONTACT';
 export type OfficeStep = 'ACCEPTED' | 'EN_ROUTE' | 'ARRIVED' | 'WORK_STARTED' | 'ON_HOLD' | 'COMPLETED' | 'CUSTOMER_UNAVAILABLE';
 
+export type CallStage = 'NEW' | 'ACTIVE' | 'PENDING' | 'PART_PENDING' | 'REOPENED' | 'CLOSED' | 'CANCELLED';
+/** All Bookings → Status, in the Service Call section's words. */
+export const CALL_STAGES: { value: CallStage; label: string }[] = [
+  { value: 'NEW', label: 'New' },
+  { value: 'ACTIVE', label: 'Open' },
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'PART_PENDING', label: 'Part Pending' },
+  { value: 'REOPENED', label: 'Reopen' },
+  { value: 'CLOSED', label: 'Closed' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
+export const stageLabel = (stage?: CallStage | '') => CALL_STAGES.find((s) => s.value === stage)?.label;
+
 export interface RequestRow {
   /** "job:<id>" or "registration:<id>". */
   key: string;
@@ -42,6 +55,8 @@ export interface RequestRow {
   status: string;
   partPending?: boolean;
   statusGroup: RequestGroup;
+  /** The status in a call's words: New, Open, Pending, Part Pending, Reopen, Closed, Cancelled. */
+  stage?: CallStage;
   branch?: { id: string; name: string } | null;
   assignee: { type: string; id: string; name: string; phone?: string; technician?: { name: string; phone?: string } } | null;
   autoAssignAt?: string | null;
@@ -61,6 +76,7 @@ export interface RequestFilters {
   source?: RequestSource;
   brand?: RequestBrand;
   status?: RequestGroup;
+  stage?: CallStage;
   assigned?: 'yes' | 'no';
   from?: string;
   to?: string;

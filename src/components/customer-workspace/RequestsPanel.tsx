@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight, Ban, CalendarCheck2, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, CircleCheckBig, ClipboardList, Eye, FileSpreadsheet, Globe, Headset,
-  Hourglass, IndianRupee, Loader2, Phone, PhoneCall, RotateCcw, Search, Smartphone, Timer, Trash2, UserRoundX, X, type LucideIcon,
+  ArrowRightLeft, Hourglass, IndianRupee, Loader2, Phone, PhoneCall, RotateCcw, Search, Smartphone, Timer, Trash2, UserRoundX, X, type LucideIcon,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { toast } from 'sonner';
@@ -15,17 +15,18 @@ import { BulkBar, RowCheck, useRowSelection } from '@/components/ui/RowSelection
 import { usePermission } from '@/lib/hooks/useAuth';
 import { CUSTOMER_WEBSITES, customerProfilePath, useDebouncedValue } from '@/lib/hooks/useCustomerProfiles';
 import {
-  bookingPath, fetchAllRequests, useDeleteBookings, useRequestCounts, useRequestOrigins, useRequests, useSaveWorkspaceSettings, useWorkspaceSettings,
-  type RequestBrand, type RequestChannel, type RequestFilters, type RequestGroup, type RequestRow, type RequestView,
+  bookingPath, CALL_STAGES, fetchAllRequests, stageLabel, useDeleteBookings, useRequestCounts, useRequestOrigins, useRequests, useSaveWorkspaceSettings, useWorkspaceSettings,
+  type CallStage, type RequestBrand, type RequestChannel, type RequestFilters, type RequestRow, type RequestView,
 } from '@/lib/hooks/useCustomerWorkspace';
 import { useIsSuperAdmin, useOnboardingOptions } from '@/lib/hooks/useSkills';
 import { apiErrorMessage } from '@/lib/hooks/useStorefront';
 import { downloadExcel, excelDate, excelPhone } from '@/lib/excel';
 import { formatDate } from '@/lib/registrations/format';
 import { tintVars } from '@/lib/tintCard';
+import { ChannelFilter } from './ChannelFilter';
 import { LatestRequestButtons, LatestTechnician } from './LatestRequest';
 import { RequestSheet, type SheetTarget } from './RequestSheet';
-import { GROUP, placeText, statusWords, visitDay } from './requestText';
+import { placeText, statusWords, visitDay } from './requestText';
 
 const PAGE_SIZE = 20;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -48,22 +49,22 @@ const VIEW_LABEL: Record<RequestView | 'ALL', string> = {
   CANCELLATION_REQUESTS: 'Wants to cancel', REOPEN_REQUESTS: 'Wants another visit', HAPPY_CALLS_DUE: 'Happy call due',
 };
 
-// "Came from" — a channel, apart from the brand tabs (as in All Customer List).
+// "Call From" — a channel, apart from the brand tabs (as in All Customer List).
 const CHANNELS: { value: RequestChannel; label: string; icon: LucideIcon }[] = [
   { value: 'WEBSITE', label: 'Website', icon: Globe },
   { value: 'MOBILE_APP', label: 'Mobile App', icon: Smartphone },
   { value: 'CRM', label: 'Office', icon: Headset },
 ];
 
+// Call From: coloured words, no background (as in All Customer List).
 const SOURCE_STYLE: Record<RequestRow['source'], string> = {
-  WEBSITE: 'border-blue-200 bg-blue-50 text-blue-700',
-  MOBILE_APP: 'border-green-200 bg-green-50 text-green-700',
-  CRM: 'border-purple-200 bg-purple-50 text-purple-700',
-  REOPEN: 'border-violet-200 bg-violet-50 text-violet-700',
+  WEBSITE: 'text-[#0e7490]',
+  MOBILE_APP: 'text-[#a21caf]',
+  CRM: 'text-[#c2410c]',
+  REOPEN: 'text-[#be185d]',
 };
 const sourceText = (row: RequestRow) => (row.source === 'CRM' ? 'Office' : row.sourceLabel);
 
-const GROUPS = Object.keys(GROUP) as RequestGroup[];
 // Status pill: brand green, red only for a cancelled booking (as in All Customer List).
 const GREEN_PILL = 'border-[#a5d6a7] bg-[#e8f5e9] text-[#23714a]';
 const RED_PILL = 'border-red-300 bg-red-50 text-red-700';
@@ -78,7 +79,7 @@ function AutoTime({ at }: { at: string }) {
 /**
  * Customer Section → All Bookings: every booking from the websites (CityCalls,
  * HiGlow, ClapPro), the app and the office, one per line, in All Customer
- * List's look — cards for the quick filters, brand tabs and "Came from" on the
+ * List's look — cards for the quick filters, brand tabs and "Call From" on the
  * title bar, tick boxes, and Assign / Reassign / Track as icons. Filters live
  * in the address bar, so Back and a refresh keep them.
  */
@@ -95,7 +96,7 @@ export function RequestsPanel() {
   const [view, setView] = useState<RequestView | 'ALL'>(oneOf(params.get('show'), CARDS.map((c) => c.view)) ?? 'ALL');
   const [brand, setBrand] = useState<RequestBrand | ''>(oneOf(params.get('brand'), CUSTOMER_WEBSITES.map((w) => w.value)) ?? '');
   const [channel, setChannel] = useState<RequestChannel | ''>(oneOf(params.get('source'), CHANNELS.map((c) => c.value)) ?? '');
-  const [status, setStatus] = useState<RequestGroup | ''>(oneOf(params.get('status'), GROUPS) ?? '');
+  const [stage, setStage] = useState<CallStage | ''>(oneOf(params.get('stage'), CALL_STAGES.map((s) => s.value)) ?? '');
   const [category, setCategory] = useState(params.get('category') ?? '');
   const [from, setFrom] = useState(day('from'));
   const [to, setTo] = useState(day('to'));
@@ -109,16 +110,16 @@ export function RequestsPanel() {
   useEffect(() => {
     const next = new URLSearchParams();
     const put = (name: string, value: string) => { if (value) next.set(name, value); };
-    put('q', q); put('show', view === 'ALL' ? '' : view); put('brand', brand); put('source', channel); put('status', status); put('category', category); put('from', from); put('to', to);
+    put('q', q); put('show', view === 'ALL' ? '' : view); put('brand', brand); put('source', channel); put('stage', stage); put('category', category); put('from', from); put('to', to);
     if (page > 1) next.set('page', String(page));
     const query = next.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  }, [q, view, brand, channel, status, category, from, to, page, pathname, router]);
+  }, [q, view, brand, channel, stage, category, from, to, page, pathname, router]);
 
   /** Every filter starts again at page 1. */
   const change = <T,>(set: (value: T) => void) => (value: T) => { set(value); setPage(1); };
   const base: Omit<RequestFilters, 'view'> = {
-    ...(q ? { q } : {}), ...(brand ? { brand } : {}), ...(channel ? { source: channel } : {}), ...(status ? { status } : {}), ...(category ? { businessCategory: category } : {}),
+    ...(q ? { q } : {}), ...(brand ? { brand } : {}), ...(channel ? { source: channel } : {}), ...(stage ? { stage } : {}), ...(category ? { businessCategory: category } : {}),
     ...(rangeValid && from ? { from } : {}), ...(rangeValid && to ? { to } : {}),
   };
   const filters: RequestFilters = { ...base, ...(view !== 'ALL' ? { view } : {}) };
@@ -131,12 +132,12 @@ export function RequestsPanel() {
   const start = (page - 1) * PAGE_SIZE;
   const selection = useRowSelection(rows.map((r) => r.key));
   const columns = canDelete ? 11 : 10;
-  const filtered = !!(q || brand || channel || status || category || from || to || view !== 'ALL');
+  const filtered = !!(q || brand || channel || stage || category || from || to || view !== 'ALL');
   const categoryLabel = (key?: string | null) => (key ? categories.find((c) => c.key === key)?.label : undefined);
   const brandLabel = CUSTOMER_WEBSITES.find((w) => w.value === brand)?.label;
   const channelLabel = CHANNELS.find((c) => c.value === channel)?.label;
   const count = (n?: number) => (n === undefined ? '' : ` ${n.toLocaleString('en-IN')}`);
-  const clear = () => { setStatus(''); setCategory(''); setFrom(''); setTo(''); setText(''); setPage(1); };
+  const clear = () => { setStage(''); setCategory(''); setFrom(''); setTo(''); setText(''); setPage(1); };
   const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1).filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 2);
 
   const confirmDelete = async (picked: RequestRow[]) => {
@@ -163,7 +164,7 @@ export function RequestsPanel() {
       await downloadExcel({
         fileName: `citycalls_bookings_${new Date().toISOString().slice(0, 10)}.xlsx`,
         title: 'All Bookings',
-        subtitle: [brandLabel, channelLabel, view !== 'ALL' ? VIEW_LABEL[view] : '', status ? GROUP[status].label : '', categoryLabel(category), q ? `“${q}”` : '', total > all.length ? `first ${all.length} of ${total}` : '']
+        subtitle: [brandLabel, channelLabel, view !== 'ALL' ? VIEW_LABEL[view] : '', stageLabel(stage) ?? '', categoryLabel(category), q ? `“${q}”` : '', total > all.length ? `first ${all.length} of ${total}` : '']
           .filter(Boolean).join(' · ') || undefined,
         rows: all,
         columns: [
@@ -174,12 +175,13 @@ export function RequestsPanel() {
           { header: 'CC ID', value: (r) => r.customer.code ?? '' },
           { header: 'Mobile', value: (r) => excelPhone(r.customer.phone) },
           { header: 'City', value: (r) => r.address.city ?? '' },
-          { header: 'Came From', value: (r) => sourceText(r) },
+          { header: 'Call From', value: (r) => sourceText(r) },
           { header: 'Service', value: (r) => r.service ?? 'Not chosen' },
           { header: 'Business', value: (r) => categoryLabel(r.businessCategory) ?? '' },
           { header: 'Visit Day', value: (r) => (r.scheduled.date ? visitDay(r.scheduled.date) : '') },
           { header: 'Time Slot', value: (r) => r.scheduled.slot ?? '' },
-          { header: 'Status', value: (r) => statusWords(r) },
+          { header: 'Status', value: (r) => stageLabel(r.stage) ?? statusWords(r) },
+          { header: 'Status Detail', value: (r) => statusWords(r) },
           { header: 'Technician', value: (r) => r.assignee?.technician?.name ?? r.assignee?.name ?? (r.statusGroup === 'UNASSIGNED' ? 'Not assigned' : '') },
           { header: 'Address', value: (r) => placeText(r), wrap: true, width: 40 },
         ],
@@ -233,80 +235,64 @@ export function RequestsPanel() {
         })}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-[#dfe3e8] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[4px] border border-[#dfe3e8] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
         {/* Title, brand tabs and "came from" */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#233D4D] px-4 py-2">
+        <div className="list-top flex flex-wrap items-center justify-between gap-3 bg-[#2d333b] px-4 pb-1.5 pt-2.5">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <div>
               <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-white">
                 <ClipboardList className="h-4 w-4 text-[#88be1e]" /> {[brandLabel, channelLabel].filter(Boolean).join(' · ') || 'All'} Bookings
                 {view !== 'ALL' && (
-                  <span className="flex items-center gap-1 rounded bg-white/15 px-1.5 py-px text-[10px] font-bold">
+                  <span className="flex items-center gap-1 rounded-[3px] bg-white/15 px-1.5 py-px text-[10px] font-bold text-white">
                     {VIEW_LABEL[view]}
                     <button type="button" onClick={() => change(setView)('ALL')} aria-label="Show all bookings" className="rounded-full hover:bg-white/20"><X className="h-3 w-3" /></button>
                   </span>
                 )}
-                {list.isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-300" />}
+                {list.isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />}
               </h2>
               <p className="text-[10px] leading-tight text-slate-300">
                 {meta ? `${meta.total.toLocaleString('en-IN')} booking${meta.total === 1 ? '' : 's'}${q ? ` matching “${q}”` : ''}${(from || to) && rangeValid ? ` · booked ${from ? formatDate(from) : '…'} – ${to ? formatDate(to) : '…'}` : ''}` : 'Loading…'}
               </p>
             </div>
-            <div role="group" aria-label="Brand" className="flex h-7 items-center rounded-[7px] bg-white p-0.5 shadow-xs">
+            <div role="group" aria-label="Brand" className="flex h-7 items-center rounded-[4px] border border-white/15 bg-black/20 p-0.5">
               {[{ value: '' as const, label: 'All' }, ...CUSTOMER_WEBSITES].map((w) => (
                 <button
                   key={w.value || 'all'}
                   type="button"
                   onClick={() => change(setBrand)(w.value)}
                   aria-pressed={brand === w.value}
-                  className={`h-full rounded-[5px] px-3 text-[11px] font-bold transition-colors ${brand === w.value ? 'bg-[#233D4D] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+                  className={`h-full rounded-[3px] px-3 text-[11px] font-bold transition-colors ${brand === w.value ? 'bg-[#88be1e] text-[#13240a] shadow-sm' : 'text-slate-200 hover:bg-white/10 hover:text-white'}`}
                 >
                   {w.label}<span className="ml-1 text-[10px] opacity-60">{count(origins?.brands[w.value || 'ALL'])}</span>
                 </button>
               ))}
             </div>
           </div>
-          <div role="group" aria-label="Came from" className="flex items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">Came from</span>
-            {CHANNELS.map((c) => {
-              const Icon = c.icon;
-              const on = channel === c.value;
-              return (
-                <button
-                  key={c.value}
-                  type="button"
-                  onClick={() => change(setChannel)(on ? '' : c.value)}
-                  aria-pressed={on}
-                  className={`flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition-colors ${on ? 'border-[#88be1e] bg-[#88be1e] text-[#13240a]' : 'border-white/30 text-white hover:border-white/60 hover:bg-white/10'}`}
-                >
-                  <Icon className="h-3.5 w-3.5" /> {c.label}<span className="text-[10px] opacity-70">{count(origins?.channels[c.value])}</span>
-                </button>
-              );
-            })}
-          </div>
+          {/* Call From: website, app or office */}
+          <ChannelFilter value={channel} onChange={change(setChannel)} counts={origins?.channels} />
         </div>
 
         {/* Filters */}
-        <div className="list-filters flex flex-wrap items-center gap-2 border-b border-[#c6dea9] bg-gradient-to-r from-[#e2efcf] to-[#eef6e2] px-4 py-2">
+        <div className="list-filters flex flex-wrap items-center gap-2 border-b border-black/30 bg-[#2d333b] px-4 pb-2.5 pt-1.5">
           <select
-            value={status}
-            onChange={(e) => change(setStatus)(e.target.value as RequestGroup | '')}
-            className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-[11.5px] font-semibold text-gray-800 outline-none focus:border-[#3e8914]"
+            value={stage}
+            onChange={(e) => change(setStage)(e.target.value as CallStage | '')}
+            className="h-8 rounded-[4px] border border-gray-300 bg-white px-2 text-[11.5px] font-semibold text-gray-800 outline-none focus:border-[#3e8914]"
             aria-label="Status"
           >
             <option value="">All statuses</option>
-            {GROUPS.map((g) => <option key={g} value={g}>{GROUP[g].label}</option>)}
+            {CALL_STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
           <select
             value={category}
             onChange={(e) => change(setCategory)(e.target.value)}
-            className="h-8 max-w-48 rounded-[6px] border border-gray-300 bg-white px-2 text-[11.5px] font-semibold text-gray-800 outline-none focus:border-[#3e8914]"
+            className="h-8 max-w-48 rounded-[4px] border border-gray-300 bg-white px-2 text-[11.5px] font-semibold text-gray-800 outline-none focus:border-[#3e8914]"
             aria-label="Business"
           >
             <option value="">All services</option>
             {categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>
-          <div className={`flex h-8 items-center gap-1 rounded-[6px] border bg-white px-2 ${rangeValid ? 'border-gray-300' : 'border-red-400'}`} title={rangeValid ? 'Booked on' : 'From date must be before the To date'}>
+          <div className={`flex h-8 items-center gap-1 rounded-[4px] border bg-white px-2 ${rangeValid ? 'border-gray-300' : 'border-red-400'}`} title={rangeValid ? 'Booked on' : 'From date must be before the To date'}>
             <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#3e8914]" />
             <span className="text-[11px] font-semibold text-gray-700">Booked</span>
             <input type="date" value={from} max={to || undefined} onChange={(e) => change(setFrom)(e.target.value)} aria-label="Booked from" className="w-27 bg-transparent text-[11px] font-semibold text-gray-800 outline-none" />
@@ -319,11 +305,11 @@ export function RequestsPanel() {
               value={text}
               onChange={(e) => change(setText)(e.target.value.slice(0, 100))}
               placeholder="Search name, mobile, booking no, address…"
-              className="h-8 w-full rounded-[6px] border border-gray-300 bg-white pl-8 pr-2 text-[12px] text-gray-800 outline-none focus:border-[#3e8914]"
+              className="h-8 w-full rounded-[4px] border border-gray-300 bg-white pl-8 pr-2 text-[12px] text-gray-800 outline-none focus:border-[#3e8914]"
             />
           </div>
-          {(status || category || from || to || text) && (
-            <button type="button" onClick={clear} className="flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-[11.5px] font-bold text-slate-600 hover:bg-slate-50">
+          {(stage || category || from || to || text) && (
+            <button type="button" onClick={clear} className="flex h-8 items-center gap-1 rounded-[4px] border border-gray-300 bg-white px-2.5 text-[11.5px] font-bold text-slate-600 hover:bg-slate-50">
               <X className="h-3.5 w-3.5" /> Clear
             </button>
           )}
@@ -332,7 +318,7 @@ export function RequestsPanel() {
             type="button"
             onClick={() => void download()}
             disabled={downloading || !meta?.total}
-            className="flex h-8 items-center gap-1.5 rounded-[6px] border border-[#3e8914] bg-white px-3 text-[11.5px] font-bold text-[#2f6b0f] shadow-xs transition-colors hover:bg-[#3e8914] hover:text-white disabled:opacity-50"
+            className="flex h-8 items-center gap-1.5 rounded-[4px] border border-[#3e8914] bg-white px-3 text-[11.5px] font-bold text-[#2f6b0f] shadow-xs transition-colors hover:bg-[#3e8914] hover:text-white disabled:opacity-50"
           >
             {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}
             Export Excel
@@ -354,7 +340,7 @@ export function RequestsPanel() {
                 <th className="px-2.5 py-2.5">Booking</th>
                 <th className="px-2.5 py-2.5">Customer</th>
                 <th className="px-2.5 py-2.5">City</th>
-                <th className="px-2.5 py-2.5">Came From</th>
+                <th className="px-2.5 py-2.5">Call From</th>
                 <th className="px-2.5 py-2.5">Service</th>
                 <th className="px-2.5 py-2.5">Visit</th>
                 <th className="px-2.5 py-2.5">Status</th>
@@ -389,7 +375,7 @@ export function RequestsPanel() {
                       <td className="px-2.5 py-2 font-semibold text-slate-400">{start + i + 1}</td>
                       <td className="whitespace-nowrap px-2.5 py-2">
                         <Link href={href} onClick={(e) => e.stopPropagation()} className="font-mono text-[10.5px] font-bold text-[#3e8914] hover:underline">{row.number}</Link>
-                        <span className="block text-[10px] text-slate-400">{formatDate(row.createdAt)}</span>
+                        <span className="block text-[10px] font-medium text-slate-900">{formatDate(row.createdAt)}</span>
                       </td>
                       {/* Name (their profile) and mobile (tap to call) */}
                       <td className="max-w-40 px-2.5 py-2">
@@ -404,7 +390,7 @@ export function RequestsPanel() {
                       </td>
                       <td className="max-w-28 truncate px-2.5 py-2 text-slate-700" title={placeText(row)}>{row.address.city || <span className="text-slate-300">—</span>}</td>
                       <td className="px-2.5 py-2">
-                        <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${SOURCE_STYLE[row.source]}`}>{sourceText(row)}</span>
+                        <span className={`inline-block whitespace-nowrap text-[11.5px] font-bold ${SOURCE_STYLE[row.source]}`}>{sourceText(row)}</span>
                       </td>
                       <td className="max-w-40 px-2.5 py-2 leading-tight">
                         <span className="block truncate font-semibold text-slate-800" title={row.service}>{row.service ?? <span className="text-slate-400">Not chosen</span>}</span>
@@ -416,7 +402,8 @@ export function RequestsPanel() {
                         {row.scheduled.toConfirm && <span className="block text-[10px] font-bold text-[#b45309]">Time to be agreed</span>}
                       </td>
                       <td className="max-w-36 px-2.5 py-2">
-                        <span className={`inline-block rounded-[10px] border px-2 py-0.5 text-[10.5px] font-bold leading-tight ${cancelled ? RED_PILL : GREEN_PILL}`}>{statusWords(row)}</span>
+                        {/* New / Open / Pending / Part Pending / Reopen / Closed / Cancelled; the exact step on hover */}
+                        <span title={statusWords(row)} className={`inline-block rounded-[4px] border px-2 py-0.5 text-[10.5px] font-bold leading-tight ${cancelled ? RED_PILL : GREEN_PILL}`}>{stageLabel(row.stage) ?? statusWords(row)}</span>
                         {row.cancellationRequest && <span className="mt-0.5 block text-[10px] font-bold text-rose-600">Wants to cancel</span>}
                         {row.reopenRequest && <span className="mt-0.5 block text-[10px] font-bold text-violet-600">Wants another visit</span>}
                         {row.quitRequest && <span className="mt-0.5 block text-[10px] font-bold text-amber-700">Technician gives it back</span>}
@@ -428,6 +415,12 @@ export function RequestsPanel() {
                       <td className={`sticky right-0 px-2.5 py-2 shadow-[-6px_0_8px_-6px_rgba(35,61,77,0.15)] group-hover:bg-[#f6faf3] ${picked ? 'bg-red-50' : 'bg-white'}`}>
                         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <LatestRequestButtons row={row} iconOnly onOpen={(r, v) => setTarget({ key: r.key, view: v, row: r })} />
+                          {row.actions.includes('MOVE_CALL') && (
+                            // Website / phone calls: Open, Pending, Part Pending, Closed or Cancelled, with a note
+                            <button type="button" title="Change status (with a note)" aria-label={`Change status: ${row.number}`} onClick={() => setTarget({ key: row.key, view: 'MOVE_CALL', row })} className={`${ICON_BUTTON} border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}>
+                              <ArrowRightLeft className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                           <Link href={href} title="View booking" aria-label={`View ${row.number}, ${row.customer.name}`} className={`${ICON_BUTTON} border-blue-300 bg-blue-50 text-blue-600 hover:bg-blue-100`}>
                             <Eye className="h-3.5 w-3.5" />
                           </Link>

@@ -59,11 +59,12 @@ export function MoveCallForm({ row, onDone, onCancel }: Props) {
   const [note, setNote] = useState('');
   const submit = () => {
     if (!move || !note.trim()) return;
-    save.mutate({ row, input: { move, note: note.trim() } }, { onSuccess: () => { toast.success(`Moved to ${moveMeta(move).label}`); onDone(); } });
+    save.mutate({ row, input: { move, note: note.trim() } }, { onSuccess: () => { toast.success(`Moved to ${move === 'ACTIVE' ? 'Open' : moveMeta(move).label}`); onDone(); } });
   };
   return (
     <div className="space-y-4">
-      <Choices<CallMove> label="Move to" value={move} onChange={setMove} options={callMoves({ status: row.status as RegistrationStatus, partPending: row.partPending }).map((m) => ({ value: m, label: moveMeta(m).action }))} />
+      {/* Pending Parts only for home appliances; "Active" is called Open here */}
+      <Choices<CallMove> label="Move to" value={move} onChange={setMove} options={callMoves({ status: row.status as RegistrationStatus, partPending: row.partPending, serviceCategory: row.businessCategory ?? undefined }).map((m) => ({ value: m, label: m === 'ACTIVE' ? 'Move to Open' : moveMeta(m).action }))} />
       <TextArea id="move-note" label="Note" value={note} onChange={setNote} max={1000} placeholder={move ? moveMeta(move).notePlaceholder : 'What was agreed with the customer?'} />
       <SaveBar label="Save status" saving={save.isPending} disabled={!move || !note.trim()} error={save.error} onSave={submit} onCancel={onCancel} />
     </div>

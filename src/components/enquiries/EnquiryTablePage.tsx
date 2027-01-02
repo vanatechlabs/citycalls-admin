@@ -5,7 +5,7 @@ import { tintVars } from '@/lib/tintCard';
 import { useMemo, useState } from 'react';
 import {
   ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Copy, Download, Eye, Inbox, Mail, MessageCircle,
-  MessageSquareText, Phone, PhoneCall, Search, Sparkles, Trash2, Wrench, X, type LucideIcon,
+  MapPin, MessageSquareText, Phone, PhoneCall, Search, Sparkles, Trash2, Wrench, X, type LucideIcon,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import type { AxiosError } from 'axios';
@@ -141,6 +141,8 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
   const config = CONFIG[type];
   // Both quick-booking lists (City Calls and Help Now) show services, not subjects.
   const isQuick = type !== 'CONTACT';
+  // Only City Calls' Quick Book form asks for the location.
+  const hasLocation = type === 'QUICK_BOOKING';
   const canEdit = usePermission('leads', 'edit');
   const { data: enquiries = [], isLoading, error } = useEnquiries(type);
   const updateStatus = useUpdateEnquiryStatus(type);
@@ -267,7 +269,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
     return scoped.filter((e) => {
       if (tab !== 'ALL' && e.status !== tab) return false;
       if (!q) return true;
-      return [e.name, e.phone, e.email, e.referenceNo, e.subject, e.message, e.services.join(' ')]
+      return [e.name, e.phone, e.email, e.referenceNo, e.subject, e.message, e.location, e.services.join(' ')]
         .some((field) => (field ?? '').toLowerCase().includes(q));
     });
   }, [scoped, tab, search]);
@@ -281,6 +283,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
       { header: 'Status', value: (e) => STATUS_LABEL[e.status], align: 'center', colors: STATUS_COLORS },
       { header: 'Name', value: (e) => e.name },
       { header: 'Phone No.', value: (e) => excelPhone(e.phone) },
+      hasLocation && { header: 'Location', value: (e) => e.location ?? '', width: 28, wrap: true },
       !isQuick && { header: 'Email', value: (e) => e.email ?? '' },
       isQuick
         ? { header: 'Services', value: (e) => e.services.join(', '), width: 34, wrap: true }
@@ -330,7 +333,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
   ];
 
   const columns = isQuick
-    ? ['S.No', 'Ref No.', 'Name', 'Phone No.', 'Services', 'Message', 'Status', 'Received']
+    ? ['S.No', 'Ref No.', 'Name', 'Phone No.', ...(hasLocation ? ['Location'] : []), 'Services', 'Message', 'Status', 'Received']
     : ['S.No', 'Ref No.', 'Name', 'Email', 'Phone No.', 'Subject', 'Status', 'Received'];
   const colSpan = columns.length + 1;
 
@@ -495,6 +498,9 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                       </td>
                       {!isQuick && <td className="whitespace-nowrap px-2.5 py-1.75 text-[12px] font-medium text-[#334155]">{enquiry.email || '—'}</td>}
                       <td className="whitespace-nowrap px-2.5 py-1.75 text-[12px] font-bold text-[#166534]">+91 {enquiry.phone}</td>
+                      {hasLocation && (
+                        <td className="max-w-45 truncate px-2.5 py-1.75 text-[12px] font-medium text-[#334155]" title={enquiry.location}>{enquiry.location || '—'}</td>
+                      )}
                       {isQuick ? (
                         <>
                           <td className="max-w-55 px-2.5 py-1.75">
@@ -603,6 +609,7 @@ export function EnquiryTablePage({ type }: { type: EnquiryType }) {
                 {[
                   { label: 'Phone Number', value: `+91 ${viewing.phone}`, icon: Phone },
                   ...(viewing.email ? [{ label: 'Email', value: viewing.email, icon: Mail }] : []),
+                  ...(viewing.location ? [{ label: 'Location', value: viewing.location, icon: MapPin }] : []),
                   ...(isQuick
                     ? [{ label: 'Services', value: viewing.services.join(', ') || '—', icon: Wrench }]
                     : [{ label: 'Subject', value: viewing.subject || '—', icon: MessageSquareText }]),

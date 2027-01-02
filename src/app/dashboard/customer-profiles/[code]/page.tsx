@@ -4,7 +4,7 @@ import { Suspense, use, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  ArrowLeft, CalendarRange, History, Loader2, Mail, NotebookPen, MapPin, Phone, PhoneIncoming, Printer, UserRound, Wrench,
+  ArrowLeft, ArrowRight, CalendarRange, History, Loader2, Mail, NotebookPen, MapPin, Phone, PhoneIncoming, Printer, UserRound, Wrench,
 } from 'lucide-react';
 
 import { DetailTable, SectionHeading, Td, Th } from '@/components/registrations/overview/DetailTable';
@@ -133,6 +133,10 @@ function ProfileView({ profile }: { profile: CustomerProfile }) {
   const kind = CUSTOMER_KIND_META[profile.kind];
   const enquiryHref = `/dashboard/call-enquiries/add?${new URLSearchParams({ phone: c.phone, name: c.name })}`;
   const latestAddress = profile.addresses[0];
+  // Their newest service call, shown like Registration Overview.
+  const latestService = profile.services.reduce<CustomerProfile['services'][number] | undefined>(
+    (newest, s) => (!newest || s.createdAt > newest.createdAt ? s : newest), undefined);
+  const enquiries = stats.callEnquiries + stats.websiteEnquiries;
   // Profile or Full Flow & History; kept in the address so Back and a refresh keep it.
   const params = useSearchParams();
   const [tab, setTab] = useState<'profile' | 'flow'>(params.get('tab') === 'flow' ? 'flow' : 'profile');
@@ -241,6 +245,43 @@ function ProfileView({ profile }: { profile: CustomerProfile }) {
         <div className="flex flex-wrap gap-2 print:hidden"><ContactLinks phone={c.phone} name={c.name} /></div>
         <PossibleDuplicates code={c.customerCode} />
 
+        {/* Who they are, in the Registration Overview's label / value grid */}
+        <div>
+          <SectionHeading>Customer Details</SectionHeading>
+          <DetailTable>
+            <tr>
+              <Th>Full Name</Th>
+              <Td className="font-semibold capitalize">{c.name}</Td>
+              <Th>Customer ID</Th>
+              <Td><span className="font-mono font-extrabold tracking-wider text-purple-950">{c.customerCode}</span></Td>
+            </tr>
+            <tr>
+              <Th>Mobile Number</Th>
+              <Td className="font-semibold">{c.phone}{c.altPhone && <span className="ml-1 text-[11px] font-medium text-slate-500">(Alt: {c.altPhone})</span>}</Td>
+              <Th>Email Address</Th>
+              <Td>{c.email}</Td>
+            </tr>
+            <tr>
+              <Th>Customer Type</Th>
+              <Td><Pill className={kind.className}>{kind.label}</Pill></Td>
+              <Th>Last Came From</Th>
+              <Td>{SOURCE_LABEL[c.lastSource as keyof typeof SOURCE_LABEL] ?? 'Booking'}</Td>
+            </tr>
+            <tr>
+              <Th>Customer Since</Th>
+              <Td>{formatDate(c.firstSeenAt)} <span className="text-[11px] text-slate-500">{formatTime(c.firstSeenAt)}</span></Td>
+              <Th>Last Activity</Th>
+              <Td>{formatDate(c.lastSeenAt)} <span className="text-[11px] text-slate-500">{formatTime(c.lastSeenAt)}</span></Td>
+            </tr>
+            <tr>
+              <Th>Services</Th>
+              <Td><b>{stats.services}</b> <span className="text-[11px] text-slate-500">· {stats.completed} completed · {stats.open} open{stats.cancelled ? ` · ${stats.cancelled} cancelled` : ''}</span></Td>
+              <Th>Enquiries</Th>
+              <Td><b>{enquiries}</b> <span className="text-[11px] text-slate-500">· {stats.callEnquiries} call · {stats.websiteEnquiries} website</span></Td>
+            </tr>
+          </DetailTable>
+        </div>
+
         {/* Numbers */}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8">
           <StatTile label="Total Services" value={stats.services} tone="bg-[#ecf8ee] border-[#cdeccf] text-[#2f6b0f]" />
@@ -305,29 +346,85 @@ function ProfileView({ profile }: { profile: CustomerProfile }) {
           </div>
         </div>
 
-        {/* Contact & addresses */}
+        {/* Their newest service call, like Registration Overview */}
+        {latestService && (
+          <div>
+            <SectionHeading
+              action={
+                <Link href={`/dashboard/registrations/${latestService._id}`} className="flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline print:hidden">
+                  Open call <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              }
+            >
+              Latest Service Call
+            </SectionHeading>
+            <DetailTable>
+              <tr>
+                <Th>Registration No</Th>
+                <Td><Link href={`/dashboard/registrations/${latestService._id}`} className="font-mono font-bold text-blue-600 hover:underline">{latestService.registrationNo}</Link></Td>
+                <Th>Status</Th>
+                <Td><StatusBadge status={latestService.status} /></Td>
+              </tr>
+              <tr>
+                <Th>Selected Service</Th>
+                <Td className="font-semibold">{latestService.serviceName}</Td>
+                <Th>Service Category</Th>
+                <Td>{displayCategoryName(latestService.serviceCategory)}</Td>
+              </tr>
+              <tr>
+                <Th>Date of Registration</Th>
+                <Td>{formatDate(latestService.createdAt)} <span className="text-[11px] text-slate-500">{formatTime(latestService.createdAt)}</span></Td>
+                <Th>Preferred Visit</Th>
+                <Td>{latestService.preferredDate ? formatDate(latestService.preferredDate) : undefined}{latestService.timeSlot && <span className="ml-1 text-[11px] text-slate-500">{latestService.timeSlot}</span>}</Td>
+              </tr>
+              <tr>
+                <Th>Brand / Type</Th>
+                <Td>{[latestService.brand, latestService.applianceType].filter(Boolean).join(' · ')}</Td>
+                <Th>Reported Issues</Th>
+                <Td>{latestService.issues.join(', ')}</Td>
+              </tr>
+              <tr>
+                <Th>Source</Th>
+                <Td>{latestService.source}</Td>
+                <Th>{latestService.closedAt ? 'Closed On' : 'Reopens'}</Th>
+                <Td>{latestService.closedAt ? formatDate(latestService.closedAt) : String(latestService.reopens)}</Td>
+              </tr>
+            </DetailTable>
+          </div>
+        )}
+
+        {/* Where they are, like Registration Overview's Address & Location */}
         <div>
-          <SectionHeading>Contact &amp; Addresses</SectionHeading>
+          <SectionHeading>Address &amp; Location</SectionHeading>
           <DetailTable>
             <tr>
-              <Th>Mobile Number</Th>
-              <Td className="font-semibold">{c.phone}{c.altPhone && <span className="ml-1 text-[11px] font-medium text-slate-500">(Alt: {c.altPhone})</span>}</Td>
-              <Th>Email Address</Th>
-              <Td>{c.email}</Td>
+              <Th>Complete Address</Th>
+              <Td colSpan={3}>
+                {latestAddress?.address || c.address}
+                {latestAddress && <span className="ml-2 text-[11px] text-slate-500">used {latestAddress.times}× · last {formatDate(latestAddress.lastUsedAt)}</span>}
+              </Td>
             </tr>
-            {profile.addresses.length === 0 ? (
-              <tr><Th>Address</Th><Td colSpan={3} /></tr>
-            ) : (
-              profile.addresses.map((a, i) => (
-                <tr key={`${a.address}-${a.pincode}`}>
-                  <Th>{i === 0 ? 'Latest Address' : `Address ${i + 1}`}</Th>
-                  <Td colSpan={3}>
-                    {a.address}, {a.city}, {a.state} – {a.pincode}
-                    <span className="ml-2 text-[11px] text-slate-500">used {a.times}× · last {formatDate(a.lastUsedAt)}</span>
-                  </Td>
-                </tr>
-              ))
-            )}
+            <tr>
+              <Th>City</Th>
+              <Td>{latestAddress?.city || c.city}</Td>
+              <Th>State</Th>
+              <Td>{latestAddress?.state || c.state}</Td>
+            </tr>
+            <tr>
+              <Th>Pincode</Th>
+              <Td>{latestAddress?.pincode || c.pincode}</Td>
+              <Th>Addresses Used</Th>
+              <Td>{profile.addresses.length || undefined}</Td>
+            </tr>
+            {profile.addresses.slice(1).map((a, i) => (
+              <tr key={`${a.address}-${a.pincode}`}>
+                <Th>{`Address ${i + 2}`}</Th>
+                <Td colSpan={3}>
+                  {[a.address, a.city, a.state].filter(Boolean).join(', ')}{a.pincode ? ` – ${a.pincode}` : ''}
+                  <span className="ml-2 text-[11px] text-slate-500">used {a.times}× · last {formatDate(a.lastUsedAt)}</span>
+                </Td>
+              </tr>
+            ))}
           </DetailTable>
         </div>
           </>

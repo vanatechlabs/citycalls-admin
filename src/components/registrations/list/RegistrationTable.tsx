@@ -125,8 +125,8 @@ export function RegistrationTable({
 
       <div className="thin-scrollbar overflow-x-auto bg-white">
         <table className="w-full min-w-335 whitespace-nowrap text-sm">
-          <thead className="bg-[#233D4D]">
-            <tr>
+          <thead>
+            <tr className="list-head bg-gradient-to-r from-[#1f3d17] via-[#2a5a17] to-[#2f6b0f]">
               <th className={`${TH} w-17.5`}>
                 <div className="flex items-center gap-2">
                   <input
@@ -152,7 +152,7 @@ export function RegistrationTable({
               {showStatus && <th className={TH}>Status</th>}
               {showNotes && <th className={TH}>Notes</th>}
               <th className={TH}>Updated By</th>
-              <th className={`${TH} ${STICKY} bg-[#233D4D] text-right`}>Actions</th>
+              <th className={`${TH} ${STICKY} bg-[#2f6b0f] text-right`}>Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
