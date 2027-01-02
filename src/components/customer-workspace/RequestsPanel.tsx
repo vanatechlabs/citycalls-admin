@@ -21,7 +21,7 @@ import {
 import { useIsSuperAdmin, useOnboardingOptions } from '@/lib/hooks/useSkills';
 import { apiErrorMessage } from '@/lib/hooks/useStorefront';
 import { downloadExcel, excelDate, excelPhone } from '@/lib/excel';
-import { formatDate } from '@/lib/registrations/format';
+import { formatDate, formatTime } from '@/lib/registrations/format';
 import { tintVars } from '@/lib/tintCard';
 import { BrandTabs } from './BrandTabs';
 import { ChannelFilter } from './ChannelFilter';
@@ -372,7 +372,7 @@ export function RequestsPanel() {
                       <td className="px-2.5 py-2 font-semibold text-slate-400">{start + i + 1}</td>
                       <td className="whitespace-nowrap px-2.5 py-2">
                         <Link href={href} onClick={(e) => e.stopPropagation()} className="font-mono text-[10.5px] font-bold text-[#3e8914] hover:underline">{row.number}</Link>
-                        <span className="block text-[10px] font-medium text-slate-900">{formatDate(row.createdAt)}</span>
+                        <span className="block text-[10px] font-medium text-slate-900" title="When this booking came in">{formatDate(row.createdAt)}<span className="ml-1 font-bold text-[#0e7490]">{formatTime(row.createdAt)}</span></span>
                       </td>
                       {/* Name (their profile) and mobile (tap to call) */}
                       <td className="max-w-40 px-2.5 py-2">
