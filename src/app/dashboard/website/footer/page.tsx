@@ -181,7 +181,7 @@ function FooterForm({ saved }: { saved: FooterSaved }) {
               </div>
             </div>
             <p className="mt-2 flex items-start gap-1 text-[10px] font-medium text-gray-400">
-              <Info className="mt-px h-3 w-3 shrink-0" /> Social icons come from SEO Section → Social Media.
+              <Info className="mt-px h-3 w-3 shrink-0" /> Social icons come from Website Section → SEO → Social Media.
             </p>
           </section>
           <SaveBar saving={save.isPending} label="Save Footer" onUndo={() => setForm(initial)} />

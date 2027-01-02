@@ -22,7 +22,18 @@ import { AskCancellationForm, CancelForm, DecideCancellationForm, MoveCallForm, 
 import { Timeline } from './Timeline';
 import { customerKey, GROUP, placeText, requestPage, SOURCE, statusWords, technicianOf, telLink, visitText, whatsAppLink } from './requestText';
 
-export type SheetView = 'DETAILS' | Exclude<RequestAction, 'CONTACT'>;
+// STATUS: a choice of the status moves a job has (a step, reopen, cancel).
+export type SheetView = 'DETAILS' | 'STATUS' | Exclude<RequestAction, 'CONTACT'>;
+
+/** The actions that change where a booking stands, for All Bookings → Change status. */
+export const STATUS_ACTIONS = ['MOVE_CALL', 'CHANGE_STATUS', 'REOPEN', 'CANCEL', 'REQUEST_CANCELLATION'] as const;
+/** What Change status opens: a call's own status form, the one move a job has, or a choice. */
+export function statusView(row: RequestRow): SheetView | null {
+  const moves = STATUS_ACTIONS.filter((a) => row.actions.includes(a));
+  if (!moves.length) return null;
+  if (moves.includes('MOVE_CALL')) return 'MOVE_CALL';
+  return moves.length === 1 ? moves[0] : 'STATUS';
+}
 export interface SheetTarget { key: string; view: SheetView; row?: RequestRow }
 
 export const ACTION: Record<Exclude<RequestAction, 'CONTACT'>, { label: string; icon: LucideIcon; title: string }> = {
@@ -76,6 +87,7 @@ function Body({ target, onClose, showHistory }: { target: SheetTarget; onClose: 
   const panel = (): ReactNode => {
     switch (view) {
       case 'DETAILS': return <Details row={row} onAct={setView} showHistory={showHistory} onOpenRequest={(next) => { setKey(next); setView('DETAILS'); }} />;
+      case 'STATUS': return <StatusChooser row={row} onPick={setView} />;
       case 'CONVERT': return <ConvertForm row={row} thenAssign={false} onDone={(id) => openJob(id, 'DETAILS')} onCancel={back} />;
       case 'ASSIGN':
         // A call has to be a job first; then the same sheet goes on to the technicians.
@@ -105,7 +117,7 @@ function Body({ target, onClose, showHistory }: { target: SheetTarget; onClose: 
     <div className="space-y-4 p-4 sm:p-5">
       {view !== 'DETAILS' && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold text-[#23471d]">{view === 'ASSIGN' && row.kind === 'registration' ? 'Check the booking, then choose who goes' : ACTION[view].title}</h3>
+          <h3 className="text-base font-bold text-[#23471d]">{view === 'STATUS' ? 'Change status' : view === 'ASSIGN' && row.kind === 'registration' ? 'Check the booking, then choose who goes' : ACTION[view].title}</h3>
           <button type="button" onClick={() => setView('DETAILS')} className="flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline"><ArrowLeft className="h-3.5 w-3.5" />Request details</button>
         </div>
       )}
@@ -132,6 +144,30 @@ function AssignSection({ row, mode, onDone }: { row: RequestRow; mode: 'assign' 
       )}
       {mode === 'assign' && !branchId && <AutoAssignLine serviceRequestId={row.id} />}
       {(branchId || mode === 'reopen') && <AssignPanel key={`${row.id}:${branchId}`} serviceRequestId={row.id} mode={mode} branchId={branchId || null} hideJob onDone={onDone} />}
+    </div>
+  );
+}
+
+const STATUS_CHOICES: { action: (typeof STATUS_ACTIONS)[number]; label: string; hint: string; icon: LucideIcon; tone: string }[] = [
+  { action: 'CHANGE_STATUS', label: 'Mark a step', hint: 'Accepted, on the way, arrived, work started, on hold, work done…', icon: ClipboardCheck, tone: 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-400' },
+  { action: 'REOPEN', label: 'Reopen', hint: 'Send a technician again for this job', icon: RotateCcw, tone: 'border-violet-200 bg-violet-50 text-violet-800 hover:border-violet-400' },
+  { action: 'CANCEL', label: 'Cancel booking', hint: 'Cancelled by the customer, the partner or the office', icon: Ban, tone: 'border-red-200 bg-red-50 text-red-700 hover:border-red-400' },
+  { action: 'REQUEST_CANCELLATION', label: 'Ask to cancel', hint: 'The manager decides', icon: Ban, tone: 'border-red-200 bg-red-50 text-red-700 hover:border-red-400' },
+];
+
+/** All Bookings → Change status on a job: the moves it has now. */
+function StatusChooser({ row, onPick }: { row: RequestRow; onPick: (view: SheetView) => void }) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {STATUS_CHOICES.filter((c) => row.actions.includes(c.action)).map(({ action, label, hint, icon: Icon, tone }) => (
+        <button key={action} type="button" onClick={() => onPick(action)} className={`flex items-start gap-2.5 rounded-lg border-2 px-3 py-2.5 text-left transition-colors ${tone}`}>
+          <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            <span className="block text-sm font-bold">{label}</span>
+            <span className="block text-xs font-medium opacity-80">{hint}</span>
+          </span>
+        </button>
+      ))}
     </div>
   );
 }

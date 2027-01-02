@@ -478,7 +478,7 @@ function CustomersView() {
                           <Phone className="h-3 w-3 text-[#0e7490]" /> {c.phone}
                         </a>
                       </td>
-                      <td className="max-w-32 truncate px-3 py-2 text-slate-700" title={c.city}>{c.city || <span className="text-slate-300">—</span>}</td>
+                      <td className="max-w-32 truncate px-3 py-2 font-medium text-[#0f172a]" title={c.city}>{c.city || <span className="text-slate-300">—</span>}</td>
                       {/* Website, Mobile App or Office */}
                       <td className="whitespace-nowrap px-3 py-2">
                         {c.source ? (() => {

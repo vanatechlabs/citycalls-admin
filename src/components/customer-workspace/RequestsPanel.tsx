@@ -25,7 +25,7 @@ import { formatDate } from '@/lib/registrations/format';
 import { tintVars } from '@/lib/tintCard';
 import { ChannelFilter } from './ChannelFilter';
 import { LatestRequestButtons, LatestTechnician } from './LatestRequest';
-import { RequestSheet, type SheetTarget } from './RequestSheet';
+import { RequestSheet, statusView, type SheetTarget } from './RequestSheet';
 import { placeText, statusWords, visitDay } from './requestText';
 
 const PAGE_SIZE = 20;
@@ -360,6 +360,7 @@ export function RequestsPanel() {
                   const href = bookingPath(row.key);
                   const picked = selection.selected.has(row.key);
                   const cancelled = row.statusGroup === 'CANCELLED';
+                  const moveTo = statusView(row);
                   const business = categoryLabel(row.businessCategory);
                   return (
                     <tr
@@ -388,7 +389,7 @@ export function RequestsPanel() {
                           <Phone className="h-3 w-3 text-[#3e8914]" /> {row.customer.phone}
                         </a>
                       </td>
-                      <td className="max-w-28 truncate px-2.5 py-2 text-slate-700" title={placeText(row)}>{row.address.city || <span className="text-slate-300">—</span>}</td>
+                      <td className="max-w-28 truncate px-2.5 py-2 font-medium text-[#0f172a]" title={placeText(row)}>{row.address.city || <span className="text-slate-300">—</span>}</td>
                       <td className="px-2.5 py-2">
                         <span className={`inline-block whitespace-nowrap text-[11.5px] font-bold ${SOURCE_STYLE[row.source]}`}>{sourceText(row)}</span>
                       </td>
@@ -415,9 +416,9 @@ export function RequestsPanel() {
                       <td className={`sticky right-0 px-2.5 py-2 shadow-[-6px_0_8px_-6px_rgba(35,61,77,0.15)] group-hover:bg-[#f6faf3] ${picked ? 'bg-red-50' : 'bg-white'}`}>
                         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <LatestRequestButtons row={row} iconOnly onOpen={(r, v) => setTarget({ key: r.key, view: v, row: r })} />
-                          {row.actions.includes('MOVE_CALL') && (
-                            // Website / phone calls: Open, Pending, Part Pending, Closed or Cancelled, with a note
-                            <button type="button" title="Change status (with a note)" aria-label={`Change status: ${row.number}`} onClick={() => setTarget({ key: row.key, view: 'MOVE_CALL', row })} className={`${ICON_BUTTON} border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}>
+                          {/* Calls: Open / Pending / Part Pending / Close / Cancel with a note; jobs: a step, reopen or cancel */}
+                          {moveTo && (
+                            <button type="button" title="Change status" aria-label={`Change status: ${row.number}`} onClick={() => setTarget({ key: row.key, view: moveTo, row })} className={`${ICON_BUTTON} border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}>
                               <ArrowRightLeft className="h-3.5 w-3.5" />
                             </button>
                           )}

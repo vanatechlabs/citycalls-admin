@@ -32,8 +32,6 @@ import {
   Users2,
   Wrench,
   Tags,
-  Phone,
-  PhoneCall,
   Target,
   Upload,
   Ticket,
@@ -56,16 +54,13 @@ import {
   BarChart4,
   FileKey,
   FileStack,
-  FilePlus2,
   Database,
   Sparkles,
   MessageSquareWarning,
   ChevronDown,
   ChevronLeft,
   LogOut,
-  GalleryHorizontal,
   Search,
-  Share2,
   Cog,
   HelpCircle,
   Server,
@@ -80,12 +75,10 @@ import {
   SprayCan,
   LayoutGrid,
   Layers,
-  ImagePlus,
   Images,
   Smartphone,
   Zap,
   Mail,
-  MessageSquareQuote,
   Newspaper,
   Bath,
   ChefHat,
@@ -184,6 +177,19 @@ const MOVED_MENUS: Record<string, string | string[]> = {
   'Blog Section::City Cards': 'Website Section::City Cards',
   'Blog Section::Add Sub Location Page': 'Website Section::Add Sub Location Page',
   'Blog Section::Sub Location Page List': 'Website Section::Sub Location Page List',
+  // Background / SEO / Pages Section became the Backgrounds / SEO / Pages
+  // dropdowns of Website Section.
+  'Background Section::Add BG Image': 'Website Section::Add BG Image',
+  'Background Section::BG List': 'Website Section::BG List',
+  'Background Section::Add Parallax Image': 'Website Section::Add Parallax Image',
+  'Background Section::Parallax List': 'Website Section::Parallax List',
+  'SEO Section::SEO Manager': ['Website Section::Add Meta', 'Website Section::Meta List', 'Website Section::Advanced SEO'],
+  'SEO Section::Social Media': 'Website Section::Social Media',
+  'Pages Section::Add Page': 'Website Section::Add Page',
+  'Pages Section::Page List': 'Website Section::Page List',
+  'Pages Section::Launch Spotlight': 'Website Section::Launch Spotlight',
+  'Pages Section::Testimonials': 'Website Section::Testimonials',
+  'Pages Section::All Services': 'Website Section::All Services',
 };
 
 /** A saved Menu Access list as a set, with moved menus under their new key. */
@@ -355,42 +361,51 @@ export const navItems: { group: string; items: NavItem[] }[] = [
           { title: 'Sub Location Page List', url: '/dashboard/sub-location-pages/list', module: 'marketing' },
         ],
       },
-    ],
-  },
-  {
-    group: 'Background Section',
-    items: [
-      { title: 'Add BG Image', url: '/dashboard/backgrounds/add', icon: ImagePlus, module: 'marketing' },
-      { title: 'BG List', url: '/dashboard/backgrounds/list', icon: Images, module: 'marketing' },
-      { title: 'Add Parallax Image', url: '/dashboard/backgrounds/parallax-add', icon: ImagePlus, module: 'marketing' },
-      { title: 'Parallax List', url: '/dashboard/backgrounds/parallax-list', icon: Images, module: 'marketing' },
-    ],
-  },
-  {
-    group: 'SEO Section',
-    items: [
       {
-        title: 'SEO Manager',
-        icon: Search,
+        // citycalls.in service pages (made from navbar links), plus the home
+        // page's Launch Spotlight / Testimonials and the All Services cards.
+        // (Was its own "Pages Section".)
+        title: 'Pages',
+        icon: FileStack,
         module: 'marketing',
+        childAccess: true,
         children: [
-          { title: 'Add Meta', url: '/dashboard/seo/add-meta' },
-          { title: 'Meta List', url: '/dashboard/seo/meta-list' },
-          { title: 'Advanced SEO', url: '/dashboard/seo/advanced-seo' },
+          { title: 'Add Page', url: '/dashboard/pages/add', module: 'marketing' },
+          { title: 'Page List', url: '/dashboard/pages/list', module: 'marketing' },
+          { title: 'Launch Spotlight', url: '/dashboard/pages/launch-spotlight', module: 'marketing' },
+          { title: 'Testimonials', url: '/dashboard/pages/testimonials', module: 'marketing' },
+          // A card for every service (image, description, price).
+          { title: 'All Services', url: '/dashboard/pages/all-services', module: 'marketing' },
         ],
       },
-      { title: 'Social Media', url: '/dashboard/seo/social-media', icon: Share2, module: 'marketing' },
-    ],
-  },
-  {
-    group: 'Pages Section',
-    items: [
-      { title: 'Add Page', url: '/dashboard/pages/add', icon: FilePlus2, module: 'marketing' },
-      { title: 'Page List', url: '/dashboard/pages/list', icon: FileStack, module: 'marketing' },
-      { title: 'Launch Spotlight', url: '/dashboard/pages/launch-spotlight', icon: GalleryHorizontal, module: 'marketing' },
-      { title: 'Testimonials', url: '/dashboard/pages/testimonials', icon: MessageSquareQuote, module: 'marketing' },
-      // A card for every service (image, description, price); shown on the website later.
-      { title: 'All Services', url: '/dashboard/pages/all-services', icon: LayoutGrid, module: 'marketing' },
+      {
+        // The hero background and the parallax banner of each service page.
+        // (Was its own "Background Section".)
+        title: 'Backgrounds',
+        icon: Images,
+        module: 'marketing',
+        childAccess: true,
+        children: [
+          { title: 'Add BG Image', url: '/dashboard/backgrounds/add', module: 'marketing' },
+          { title: 'BG List', url: '/dashboard/backgrounds/list', module: 'marketing' },
+          { title: 'Add Parallax Image', url: '/dashboard/backgrounds/parallax-add', module: 'marketing' },
+          { title: 'Parallax List', url: '/dashboard/backgrounds/parallax-list', module: 'marketing' },
+        ],
+      },
+      {
+        // Page meta tags, robots / sitemap files and the social links.
+        // (Was its own "SEO Section": SEO Manager + Social Media.)
+        title: 'SEO',
+        icon: Search,
+        module: 'marketing',
+        childAccess: true,
+        children: [
+          { title: 'Add Meta', url: '/dashboard/seo/add-meta', module: 'marketing' },
+          { title: 'Meta List', url: '/dashboard/seo/meta-list', module: 'marketing' },
+          { title: 'Advanced SEO', url: '/dashboard/seo/advanced-seo', module: 'marketing' },
+          { title: 'Social Media', url: '/dashboard/seo/social-media', module: 'marketing' },
+        ],
+      },
     ],
   },
   {
@@ -476,14 +491,6 @@ export const navItems: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
-    group: 'Beauty & Salon',
-    items: [
-      { title: 'Beauty Services', url: '/dashboard/catalog/services?vertical=BEAUTY', icon: Sparkles, module: 'catalog' },
-      { title: 'Beauty Customers', url: '/dashboard/customers?vertical=BEAUTY', icon: Sparkles, module: 'customers' },
-      { title: 'Beauty Requests', url: '/dashboard/service-requests?vertical=BEAUTY', icon: Sparkles, module: 'serviceRequests' },
-    ],
-  },
-  {
     group: 'Customers',
     items: [
       { title: 'Duplicate Review', url: '/dashboard/customers/duplicate-review', icon: Users2, module: 'customers' },
@@ -495,13 +502,6 @@ export const navItems: { group: string; items: NavItem[] }[] = [
       { title: 'Services', url: '/dashboard/catalog/services', icon: Wrench, module: 'catalog' },
       { title: 'Brands & Models', url: '/dashboard/catalog/brands', icon: Tags, module: 'catalog' },
       { title: 'Service Area Waitlist', url: '/dashboard/customers/waitlist', icon: Clock, module: 'customers' },
-    ],
-  },
-  {
-    group: 'Calls',
-    items: [
-      { title: 'Call Logs', url: '/dashboard/calls', icon: Phone, module: 'calls' },
-      { title: 'New Call', url: '/dashboard/calls/entry', icon: PhoneCall, module: 'calls', action: 'create' },
     ],
   },
   {

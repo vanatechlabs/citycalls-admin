@@ -11,7 +11,7 @@ import { apiErrorMessage } from '@/lib/hooks/useStorefront';
 
 const APPS: { value: TextApp; label: string }[] = [{ value: 'customer', label: 'Customer app' }, { value: 'vendor', label: 'Partner app' }];
 const ELSEWHERE: Record<TextApp, string> = {
-  customer: 'The home page’s headline and sections are in App Storefront, support numbers in SEO Section → Social Media.',
+  customer: 'The home page’s headline and sections are in App Storefront, support numbers in Website Section → SEO → Social Media.',
   vendor: 'Support numbers and the headings of the home sections are in Vendor App → App Settings.',
 };
 
