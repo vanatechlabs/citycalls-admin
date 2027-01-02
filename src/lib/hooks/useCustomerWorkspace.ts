@@ -12,6 +12,10 @@ const BASE = '/customer-profiles';
 const REQUESTS = `${BASE}/requests`;
 
 export type RequestSource = 'WEBSITE' | 'MOBILE_APP' | 'CRM' | 'REOPEN';
+/** All Bookings → brand tabs (same values as All Customer List). */
+export type RequestBrand = 'CITY_CALLS' | 'HIGLOW' | 'HELP_NOW';
+/** All Bookings → "Came from" (reopened jobs are only in All). */
+export type RequestChannel = 'WEBSITE' | 'MOBILE_APP' | 'CRM';
 export type RequestGroup = 'UNASSIGNED' | 'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 export type RequestView = 'UNASSIGNED' | 'TODAY' | 'IN_PROGRESS' | 'COMPLETED' | 'PAYMENT_DUE' | 'CANCELLATION_REQUESTS' | 'REOPEN_REQUESTS' | 'HAPPY_CALLS_DUE';
 export type RequestAction =
@@ -55,6 +59,7 @@ export interface RequestRow {
 export interface RequestFilters {
   q?: string;
   source?: RequestSource;
+  brand?: RequestBrand;
   status?: RequestGroup;
   assigned?: 'yes' | 'no';
   from?: string;
@@ -96,6 +101,38 @@ export function useRequestCounts(filters: Omit<RequestFilters, 'view'>) {
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
+}
+
+export interface RequestOriginCounts {
+  brands: Record<RequestBrand | 'ALL', number>;
+  channels: Record<RequestChannel | 'ALL', number>;
+}
+
+/** Numbers on All Bookings' brand tabs and "Came from" pills. */
+export function useRequestOrigins(filters: Omit<RequestFilters, 'view'>) {
+  return useQuery({
+    queryKey: [...workspaceKeys.counts, 'origins', filters],
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<ApiSuccessEnvelope<RequestOriginCounts>>(`${REQUESTS}/origin-summary`, { params: filters, signal, skipGlobalToast: true })).data.data,
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  });
+}
+
+// An Excel of more than this many bookings is too big to be of use; narrow the filters.
+const EXPORT_MAX = 5000;
+
+/** Every booking the filters match (not just one page), for Export Excel. */
+export async function fetchAllRequests(filters: RequestFilters): Promise<{ rows: RequestRow[]; total: number }> {
+  const rows: RequestRow[] = [];
+  let total = 0;
+  for (let page = 1; rows.length < EXPORT_MAX; page += 1) {
+    const res = await apiClient.get<ApiSuccessEnvelope<RequestRow[]>>(REQUESTS, { params: { ...filters, page, limit: 100 }, skipGlobalToast: true });
+    rows.push(...res.data.data);
+    total = res.data.meta?.total ?? rows.length;
+    if (!res.data.data.length || page >= (res.data.meta?.totalPages ?? 1)) break;
+  }
+  return { rows: rows.slice(0, EXPORT_MAX), total };
 }
 
 const fetchRow = async (key: string) => (await apiClient.get<ApiSuccessEnvelope<RequestRow>>(`${REQUESTS}/${key}`, { skipGlobalToast: true })).data.data;

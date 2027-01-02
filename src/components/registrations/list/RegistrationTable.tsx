@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import {
-  ArrowRightLeft, Edit, Eye, Plus, StickyNote, X,
+  ArrowRightLeft, Edit, Eye, StickyNote, UserRoundCog, UserRoundPlus, X,
 } from 'lucide-react';
 import type { Registration, RegistrationStatus } from '@/lib/hooks/useRegistrations';
 import { OWNER_TYPE_LABEL } from '@/lib/registrations/callOwner';
@@ -25,7 +25,7 @@ interface RegistrationTableProps {
   // Help Now Call Section: a Payment column in place of Brand.
   showPayment?: boolean;
   onChangeStatus: (row: Registration) => void;
-  // Click on the Call Owner cell; left out for people who can't edit calls.
+  // Actions → Assign call owner; left out for people who can't edit calls.
   onAssignOwner?: (row: Registration) => void;
 }
 
@@ -36,8 +36,9 @@ const TD = 'px-3 py-2.5 align-middle';
 const STICKY = 'sticky right-0 z-[1] shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.2)]';
 
 // Glassy action buttons, as in the Arogya admin's list.
-const actionButton = (tone: 'blue' | 'amber' | 'green') => {
+const actionButton = (tone: 'blue' | 'amber' | 'green' | 'purple') => {
   const tones = {
+    purple: 'text-purple-700 from-purple-400/30 to-purple-600/10 hover:shadow-[0_4px_15px_rgba(147,51,234,0.3)]',
     blue: 'text-blue-700 from-blue-400/30 to-blue-600/10 hover:shadow-[0_4px_15px_rgba(59,130,246,0.3)]',
     amber: 'text-amber-700 from-amber-400/30 to-amber-600/10 hover:shadow-[0_4px_15px_rgba(245,158,11,0.3)]',
     green: 'text-[#2f6b0f] from-[#3e8914]/30 to-[#3e8914]/10 hover:shadow-[0_4px_15px_rgba(62,137,20,0.35)]',
@@ -96,7 +97,7 @@ export function RegistrationTable({
   // New calls have no notes yet.
   const showNotes = stage !== 'NEW';
   const showStatus = !stage;
-  const columnCount = 12 + (showNotes ? 1 : 0) + (showStatus ? 1 : 0);
+  const columnCount = 11 + (showNotes ? 1 : 0) + (showStatus ? 1 : 0);
   // Rows whose "+N" issues chip was clicked to show every issue.
   const [expandedIssues, setExpandedIssues] = useState<string[]>([]);
   const [notesRow, setNotesRow] = useState<Registration | null>(null);
@@ -146,7 +147,6 @@ export function RegistrationTable({
               <th className={TH}>{showPayment ? 'Payment' : 'Brand'}</th>
               <th className={TH}>Call Owner</th>
               <th className={TH}>Visit</th>
-              <th className={TH}>Coupon</th>
               {/* WEBSITE = booked on citycalls.in, ADMIN = added from New Registration */}
               <th className={TH}>Source</th>
               {showStatus && <th className={TH}>Status</th>}
@@ -247,41 +247,21 @@ export function RegistrationTable({
                     </td>
                   )}
 
-                  {/* Click to give the call to a branch or a person */}
+                  {/* Who has the call; Actions → Assign gives it to a branch or a person */}
                   <td className={TD}>
-                    <button
-                      type="button"
-                      onClick={() => onAssignOwner?.(row)}
-                      disabled={!onAssignOwner}
-                      title={onAssignOwner ? (row.callOwner ? 'Change call owner' : 'Assign a call owner') : undefined}
-                      className="text-left enabled:cursor-pointer enabled:hover:underline"
-                    >
-                      {row.callOwner ? (
-                        <>
-                          <span className="block text-[10px] font-bold text-indigo-700">{row.callOwner.name}</span>
-                          <span className="block text-[9px] font-medium text-slate-500">{OWNER_TYPE_LABEL[row.callOwner.type]}</span>
-                        </>
-                      ) : onAssignOwner ? (
-                        <span className="flex items-center gap-0.5 rounded border border-dashed border-gray-300 px-1.5 py-0.5 text-[9px] font-semibold text-gray-500">
-                          <Plus className="h-2.5 w-2.5" /> Assign
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-gray-400">—</span>
-                      )}
-                    </button>
+                    {row.callOwner ? (
+                      <>
+                        <span className="block text-[10px] font-bold text-indigo-700">{row.callOwner.name}</span>
+                        <span className="block text-[9px] font-medium text-slate-500">{OWNER_TYPE_LABEL[row.callOwner.type]}</span>
+                      </>
+                    ) : (
+                      <span className="text-[10px] font-semibold text-red-600">Not assigned</span>
+                    )}
                   </td>
 
                   <td className={TD}>
                     <p className="text-[10px] font-medium text-slate-800">{row.preferredDate ? formatDate(row.preferredDate) : 'Not set'}</p>
                     {row.timeSlot && <p className="text-[9px] font-medium text-blue-600">{row.timeSlot}</p>}
-                  </td>
-
-                  <td className={TD}>
-                    {row.couponCode ? (
-                      <span className="rounded border border-dashed border-[#3e8914]/60 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#2f6b0f]">{row.couponCode}</span>
-                    ) : (
-                      <span className="text-[10px] text-gray-400">—</span>
-                    )}
                   </td>
 
                   <td className={TD}><SourceBadge source={row.source} /></td>
@@ -321,6 +301,17 @@ export function RegistrationTable({
 
                   <td className={`${TD} ${STICKY} text-right group-hover:bg-[#f5f9f3] ${selectedIds.has(row._id) ? 'bg-[#f5f9f3]' : 'bg-white'}`}>
                     <div className="flex items-center justify-end gap-1.5">
+                      {onAssignOwner && (
+                        <button
+                          type="button"
+                          onClick={() => onAssignOwner(row)}
+                          className={actionButton('purple')}
+                          title={row.callOwner ? `Change call owner (${row.callOwner.name})` : 'Assign a call owner'}
+                          aria-label={row.callOwner ? 'Change call owner' : 'Assign a call owner'}
+                        >
+                          {row.callOwner ? <UserRoundCog className="h-3 w-3" /> : <UserRoundPlus className="h-3 w-3" />}
+                        </button>
+                      )}
                       {canMove && (
                         <button
                           type="button"

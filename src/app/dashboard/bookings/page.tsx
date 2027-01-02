@@ -30,7 +30,7 @@ function AllBookings() {
         </div>
       }
     >
-      <RequestsPanel urlBase={{}} selectable />
+      <RequestsPanel />
     </PageShell>
   );
 }
